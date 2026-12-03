@@ -1,0 +1,8 @@
+graph LR
+  T["Other teams' agents"] -- "report fee over x402<br/>HBAR first, USDC later" --> CPA["CPA account"]
+  CPA -- "HCS message fees" --> NET["Hedera network"]
+  CPA -- "inference" --> LLM["LLM provider"]
+  CPA -- "paid inputs over x402<br/>allowlisted providers" --> S["Data and service sellers"]
+  CPA -- "refunds for failed jobs" --> T
+  CPA -- "every entry" --> LEDGER["CPA ledger topic on HCS"]
+  LEDGER --> PAGE["/cpa page<br/>HashScan link per row"]

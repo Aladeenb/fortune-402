@@ -1,0 +1,27 @@
+gantt
+  title Fortune 402 build window, times in UTC
+  dateFormat YYYY-MM-DD HH:mm
+  axisFormat %d %H:%M
+  todayMarker off
+  section Hemang
+  Indexer and provenance H1 H2          :h1, 2026-12-03 20:00, 12h
+  Books and hard links H3 H4            :h2, after h1, 6h
+  Board, pages, hosting H5-H8           :h3, 2026-12-04 10:00, 14h
+  Indicators, methodology, fixtures H9-H11 :h4, 2026-12-05 05:00, 9h
+  Demo video H12                        :crit, h5, 2026-12-05 23:00, 8h
+  section Aladeen
+  Setup, accounts, first payment A1-A3  :a1, 2026-12-03 20:00, 9h
+  Orders, verification, report A4-A6    :a2, after a1, 11h
+  HCS, ledger, signer, input, limits A7-A11 :a3, 2026-12-04 12:00, 13h
+  Mainnet and lookup A12 A13            :a4, 2026-12-05 01:00, 8h
+  Stretch after G1 only A14 A15         :a5, 2026-12-05 14:00, 9h
+  README and form S6 S10                :crit, a6, 2026-12-05 23:00, 10h
+  section Both
+  Customer discovery and outreach S2-S5 :s1, 2026-12-03 20:00, 50h
+  End to end rehearsal S7               :crit, s2, 2026-12-05 09:00, 5h
+  section Gates
+  M2 public board and paid report :milestone, m2, 2026-12-04 16:00, 0h
+  Q1 qualification gate           :crit, milestone, q1, 2026-12-05 05:00, 0h
+  M4 freeze                       :milestone, m4, 2026-12-05 23:00, 0h
+  M6 submit                       :crit, milestone, m6, 2026-12-06 11:00, 0h
+  Hard deadline                   :crit, milestone, dl, 2026-12-06 17:00, 0h
