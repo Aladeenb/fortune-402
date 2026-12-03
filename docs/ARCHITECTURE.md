@@ -108,7 +108,7 @@ sleep 10 seconds, then run again
 - **Watermark**: the oldest cursor across facilitators for a network. The board prints it. A report is not built until the watermark has passed the report's window end.
 - **Coverage registry**: the `FACILITATORS` table is public on the coverage page with the time each one has been indexed from. The board's claim is "payments settled through these facilitators", not "every agent". A seller using a private facilitator does not appear until its fee payer is added. An account we have no data for is shown as "not indexed", never as zero.
 
-A transfer sponsored by a facilitator is an *observed x402-pattern settlement*. It is not proof that work was delivered. The board says "observed", and only our own orders and sampled purchases carry delivery evidence.
+A transfer sponsored by a facilitator is an *observed x402-pattern settlement*. It is not proof that work was delivered. The board says "observed", and only our own orders and paid inputs carry delivery evidence.
 
 ## 6. Books and rules
 
@@ -204,7 +204,7 @@ Endpoints on `apps/agent`:
 | `POST /orders/{id}/pay` | x402 | Settles the quoted price, queues the job, returns `202` with a status URL. |
 | `GET /orders/{id}` | No | Order state, and the report URL once it is delivered. |
 | `GET /reports/{id}` | No | The stored report. |
-| `GET /lookup/{account}` | x402 (P1) | A few tinybars for one account's observed cash flow and links as JSON. Made for another agent to call before it pays a seller. No job, no LLM, no HCS write. |
+| `GET /lookup/{account}` | x402 (P1) | About 0.1 HBAR for one account's observed cash flow and links as JSON. Made for another agent to call before it pays a seller. No job, no LLM, no HCS write. |
 | `GET /health` | No | Liveness, watermark, balance band. |
 
 **Who can buy a report about whom.** Anyone can order a report on any account, because the data is public. What happens to it depends on who paid:
@@ -229,16 +229,16 @@ QUOTED ─► PAYING ─► PAID ─► BUILDING ─► PUBLISHING ─► DELIVE
 EXPIRED   (settlement failed: back to QUOTED)
 ```
 
-- The order row is written as `PAYING` before the facilitator is asked to settle.
-- On start-up the agent resumes every order in `PAID`, `BUILDING` or `PUBLISHING`.
-- Calling `pay` on a `DELIVERED` order returns the stored report with no new charge.
+- Before settling, the agent decodes the client's signed transfer, checks its amount, asset and recipient against the order, and stores its transaction ID on the order row as `PAYING`. Only then is the facilitator asked to settle.
+- On start-up the agent resumes every order in `PAID`, `BUILDING` or `PUBLISHING`. For each order left in `PAYING` it looks the stored transaction ID up on the mirror node: found and successful means `PAID`; not found once the transaction's validity window has passed means back to `QUOTED`.
+- Calling `pay` on an order that is already paid returns its status and report URL with no new charge.
 - A job that cannot finish within 10 minutes of payment moves to `REFUND_DUE`. The refund goes to the purchaser, for the order price, once.
 - The price is fixed when the order is created. A later price change affects new orders only.
 
 Limits that protect the agent from a cheap flood:
 
 - two jobs at a time; further orders are quoted with a later start or refused
-- one report per subject per hour; a repeat order inside that hour is answered with the existing report before any payment is taken
+- one report per subject and purchaser per hour; a repeat order inside that hour is answered with that purchaser's existing report before any payment is taken
 - 2,000 transactions and one LLM call of bounded size per report
 - a daily LLM budget, with a hard spend limit set at the provider as well; when it runs out, reports ship without the note
 - the agent stops quoting when the remaining budget cannot cover a worst-case job
@@ -250,7 +250,7 @@ Testnet payments cost the caller nothing and cost us real money to serve. These 
 
 The facilitator's response is not trusted for identity. After settlement the agent:
 
-1. Converts the returned `transactionId` (`0.0.X@seconds.nanos`) to the mirror-node form (`0.0.X-seconds-nanos`) and fetches the transaction, retrying for up to 15 seconds while the mirror node catches up.
+1. Converts the returned `transactionId` (`0.0.X@seconds.nanos`) to the mirror-node form (`0.0.X-seconds-nanos`) and fetches the transaction, retrying for up to 15 seconds while the mirror node catches up. The lookup can return several records for one ID (an executor settlement returns three); the agent uses the one that credits our `payTo` account.
 2. Requires `result == SUCCESS`.
 3. Requires a credit to our `payTo` account, in the order's asset, for exactly the order's price.
 4. Reads the debited account from the transfer list. That account is the **purchaser**.

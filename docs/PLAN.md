@@ -152,9 +152,9 @@ P0 = needed to qualify. P1 = needed to place. P2 = stretch after G1. Task IDs ch
 | A8 | P0 | CPA ledger: receipts, refunds, inputs with measured inference cost, network fees, capital, subsidies, unsolicited inbound; HCS ledger topic; reconciliation | Ledger total equals the balance change within fees |
 | A9 | P0 | Signer boundary: three operations, allowlists, caps, maximum fee, stop switch; no keys in web; LLM code cannot import it | A refund over the order price is refused in a test |
 | A10 | P0 | Paid input: pick a provider that is not a customer by Dec 4 06:00 UTC, pay it from the CPA account, use its output in a report | Ledger shows an `input` entry tied to an order |
-| A11 | P0 | Limits: one report per subject per hour, two jobs at a time, transaction cap, daily LLM budget with a no-note fallback, provider-side spend limit | Twenty orders in a minute stay inside the budget |
+| A11 | P0 | Limits: one report per subject and purchaser per hour, two jobs at a time, transaction cap, daily LLM budget with a no-note fallback, provider-side spend limit | Twenty orders in a minute stay inside the budget |
 | A12 | P1 | Mainnet go-live of the paid endpoint | First mainnet settlement |
-| A13 | P1 | Paid lookup endpoint: one account's observed cash flow and links as JSON for a few tinybars | Another agent's script pays and reads it |
+| A13 | P1 | Paid lookup endpoint: one account's observed cash flow and links as JSON for about 0.1 HBAR | Another agent's script pays and reads it |
 | A14 | P2 | Identity and discovery: `bazaar` listing first, then HCS-14 or ERC-8004 | Another agent can find and pay it from the listing alone |
 | A15 | P2 | Price that follows settled revenue, with a floor above measured cost, each change logged to HCS | Two logged changes |
 
@@ -190,6 +190,8 @@ P0 = needed to qualify. P1 = needed to place. P2 = stretch after G1. Task IDs ch
 | M5 | Dec 6 07:00 | Dec 6 15:00 | Video and README done; validator run |
 | M6 | Dec 6 11:00 | Dec 6 19:00 | **Submitted.** Fixes only after this. |
 
+M0 and M1 assume work starts within a few hours of Dec 3 19:00 UTC. If the first call is later, move M0 and M1 and keep M2 and Q1 where they are. If M2 slips, the feedback session still shows the board and collects account IDs.
+
 Keep every process running through Dec 8. The brief says the agent should keep running without us topping it up.
 
 ## 10. Getting customers
@@ -202,7 +204,7 @@ Revenue from other teams is the one thing we cannot build. It starts now.
 3. **Feedback session**, Dec 4 18:00 UTC. Show the live board and take an order on the call.
 4. **Direct outreach (S5).** Each team that replied gets its account page link and the one-command buyer script.
 5. **Why a team buys.** The report is the ledger the track requires, it is published on HCS (an extra-points item), and paying for it is a real input cost for their agent.
-6. **A second, smaller product (A13).** Another agent can call the lookup endpoint before it pays a seller. It costs a few tinybars and needs no order.
+6. **A second, smaller product (A13).** Another agent can call the lookup endpoint before it pays a seller. It costs about 0.1 HBAR and needs no order.
 7. **Evidence we keep per customer:** order ID, report URL, HashScan link, and the Discord message where they asked. This is how we show the customer is independent.
 8. **We do not buy from customers.** The CPA's paid input comes from a seller that has not paid us.
 
@@ -249,7 +251,7 @@ Do not name another team's account in the video unless its owner has agreed.
 |---|---|
 | No outside team pays | Discovery starts before the product. The report is buyable on day 1. Q1 is a hard gate with a named response and a fallback list. |
 | No paid input exists to buy | Decide by Dec 4 06:00 UTC (A10). See open question 2 for the fallbacks. |
-| A loop of free testnet payments runs up our LLM bill | One report per subject per hour, daily budget, no-note fallback, provider spend limit (A11). |
+| A loop of free testnet payments runs up our LLM bill | One report per subject and purchaser per hour, daily budget, no-note fallback, provider spend limit (A11). |
 | A paid job fails after payment | Order states, resume on start, refund after 10 minutes (A4). |
 | A hostile team tries to frame a competitor | Hard links come only from account creation. Indicators never move revenue. Third-party reports are private. |
 | Judges see a contestant ranking its rivals | The CPA is unranked, the rules are public, wording is neutral, every number links to evidence, there is a dispute link. |
