@@ -1,0 +1,22 @@
+# secrets: never commit keys or env files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# dependencies and build output
+node_modules/
+.next/
+dist/
+out/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# local tooling
+.DS_Store
+.vercel/
+.gstack/
+*.log
