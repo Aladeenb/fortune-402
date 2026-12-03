@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant C as Customer agent
+  participant A as CPA agent
+  participant F as Facilitator
+  participant H as Hedera
+  participant M as Mirror node
+  participant L as LLM
+  C->>A: POST /orders with subject and window
+  A-->>C: Order id, fixed price, expiry, pay URL
+  C->>A: POST pay URL
+  A-->>C: 402 with price, payTo, feePayer
+  C->>A: Retry with signed transfer
+  A->>A: Check the transfer, store its id, order PAYING
+  A->>F: verify, then settle
+  F->>H: Submit as fee payer
+  F-->>A: Transaction id
+  A->>M: Fetch transaction by id
+  M-->>A: One matching record, purchaser identified
+  A-->>C: 202 with status URL
+  A->>A: Order PAID, books snapshot at watermark
+  A->>L: Account ids and numbers only
+  L-->>A: Short note
+  A->>A: Drop the note if any number is not in the evidence
+  A->>H: HCS message with report hash and rule version
+  C->>A: GET status URL
+  A-->>C: DELIVERED with report URL
+  Note over C,A: Paying again returns the stored report, no second charge
+  Note over A,H: A job that fails after payment resumes, or refunds and logs it

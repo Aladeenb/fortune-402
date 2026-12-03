@@ -1,0 +1,96 @@
+erDiagram
+  FACILITATORS ||--o{ TRANSACTIONS : "is fee payer of"
+  TRANSACTIONS ||--o{ PAYMENTS : "normalizes to"
+  ACCOUNTS ||--o{ PAYMENTS : "pays or is paid"
+  ACCOUNTS ||--o{ LINKS : "has"
+  ACCOUNTS ||--o{ BOOKS : "has per window"
+  ACCOUNTS ||--o{ ORDERS : "is subject of"
+  ORDERS ||--o| REPORTS : "produces"
+  ORDERS ||--o{ LEDGER_ENTRIES : "explains"
+  FACILITATORS {
+    string network PK
+    string fee_payer PK
+    string name
+    string indexed_since
+    string scanned_through
+  }
+  TRANSACTIONS {
+    string network PK
+    string consensus_ts PK
+    string tx_id
+    string result
+    json raw
+  }
+  PAYMENTS {
+    string network PK
+    string consensus_ts PK
+    int leg PK
+    string payer
+    string payee
+    string asset
+    string amount_raw
+    string amount_usd
+    string rate_id
+  }
+  ACCOUNTS {
+    string network PK
+    string account_id PK
+    string created_ts
+    string creator
+    string initial_funder
+    string provenance_confidence
+    string claimed_name
+  }
+  LINKS {
+    string network PK
+    string seller PK
+    string payer PK
+    string rule PK
+    string kind
+    string evidence_ts
+    string rule_version
+  }
+  BOOKS {
+    string network PK
+    string account_id PK
+    string window_start PK
+    string window_end PK
+    string external_usd
+    string related_usd
+    string paid_out_usd
+    int payer_count
+    string watermark
+  }
+  ORDERS {
+    string order_id PK
+    string network
+    string subject
+    string purchaser
+    string asset
+    string price_raw
+    string state
+    string visibility
+    string pay_tx_id
+    string paid_consensus_ts UK
+    string refund_tx_id
+    string expires_at
+  }
+  REPORTS {
+    string report_id PK
+    string order_id FK
+    string sha256
+    json body
+    string hcs_topic
+    int hcs_seq
+    string supersedes
+  }
+  LEDGER_ENTRIES {
+    string entry_id PK
+    string kind
+    string asset
+    string amount_raw
+    string amount_usd
+    string consensus_ts
+    string order_id FK
+    int hcs_seq
+  }

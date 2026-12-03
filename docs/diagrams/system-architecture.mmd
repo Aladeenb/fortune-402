@@ -1,0 +1,34 @@
+graph TB
+  CUST["Other teams' agents"]
+  VIEW["Judges and teams"]
+  FAC["x402 facilitators<br/>Blocky402, x402.org, Launa"]
+  subgraph HEDERA["Hedera testnet + mainnet"]
+    NET["Consensus nodes"]
+    HCS["HCS topics<br/>report hashes, CPA ledger"]
+    MN["Mirror node REST"]
+  end
+  subgraph F402["Fortune 402"]
+    AGENT["apps/agent<br/>CPA: orders, paid reports, no keys"]
+    SIGN["apps/signer<br/>separate process, holds keys"]
+    IDX["apps/indexer"]
+    DB[("Postgres")]
+    BOOKS["packages/books<br/>cash flow + rules"]
+    WEB["apps/web<br/>board, no keys"]
+  end
+  LLM["LLM provider"]
+  CUST -- "pay sellers per request" --> FAC
+  CUST -- "order, then x402 payment" --> AGENT
+  AGENT -- "verify, settle" --> FAC
+  FAC -- "settle as fee payer" --> NET
+  NET --> MN
+  HCS --> MN
+  MN -- "poll by fee payer" --> IDX
+  MN -- "confirm each payment" --> AGENT
+  IDX --> DB
+  DB <--> BOOKS
+  AGENT -- "orders, reports, ledger" --> DB
+  AGENT -- "three allowed requests" --> SIGN
+  SIGN -- "publish, refund" --> NET
+  AGENT -- "ids and numbers in, note out" --> LLM
+  DB --> WEB
+  WEB --> VIEW
