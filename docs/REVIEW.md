@@ -9,6 +9,7 @@ This file records how the plan was reviewed, what the reviewers found, what peop
 | Research and first plan | Claude Code (Claude Fable 5.2), directed by Hemang | Read the ETHGlobal prize and rules pages, the Hedera workshop transcript and the Hedera x402 docs; ran read-only queries against the public mirror node |
 | Outside review 1 | Codex CLI 0.153.1, model `gpt-6-astra`, high effort, read-only | Prompt in [reviews/codex-prompt.md](reviews/codex-prompt.md); full output in [reviews/codex-review.md](reviews/codex-review.md) |
 | Outside review 2 | A second Claude instance with a fresh context | Same brief; it also ran its own mirror-node queries |
+| Outside review 3 | Codex again, on the rewritten plan and architecture | Full output in [reviews/codex-review-2.md](reviews/codex-review-2.md) |
 | Online sentiment | Web search, then the primary articles | Sources at the end of this file |
 | Rewrite | Claude Code | PLAN.md and ARCHITECTURE.md were rewritten around the findings |
 
@@ -82,9 +83,27 @@ Verdict: revise before merge. One finding was rated Critical (the selling window
 
 The first commit on this branch still contains the example account's ID. It is public ledger data, but we should not point at it again.
 
-## Where the two reviews agree
+## Review 3: Codex, second pass on the rewritten documents (11 findings)
 
-Both said, independently: qualification is the main risk; the LLM must not decide anything; soft signals must not be verdicts; the agent's own books and the key handling were too weak; and the stretch work should be cut. Those five drove the rewrite.
+Verdict: findings, 7 of them blocking. All were accepted and fixed in the documents. **These fixes have not been reviewed again.**
+
+| # | Finding | Where it landed |
+|---|---|---|
+| 1 | An idle facilitator freezes the watermark, so recent reports never build | The scan boundary advances on every completed scan, even an empty one (ARCH 5) |
+| 2 | Recovery strands orders in `PAYING` and `REFUND_DUE`; a refund could go out twice | Payment and refund transaction IDs are stored before sending; a reconciler resolves both states (ARCH 7) |
+| 3 | A signer library in the agent process is not a boundary | The signer is a separate process that checks each refund against the mirror node (ARCH 11), with an honest fallback if there is no time |
+| 4 | Payment verification could pick the wrong record or debit | One settlement matcher shared by the indexer and the verifier (ARCH 8) |
+| 5 | The ledger cannot reconcile; fee entries recurse | On-ledger and off-ledger kinds are separate; hourly fee entries; reconciliation per asset at a cutoff (ARCH 10) |
+| 6 | Free testnet traffic can occupy the workers | No future windows, bounded queue, separate mainnet workers (ARCH 7) |
+| 7 | Booking inference as a subsidy does not meet the paid-input rule | Stated in PLAN 6 and 15; option (c) no longer counts |
+| 8 | The timeline put launch prerequisites after launch and overlapped work | Timeline rebuilt around the paid slice; M2 scope spelled out (PLAN 9) |
+| 9 | The repeat-order shortcut could hand a private report to another caller | Only public reports are reused; private ones need the order secret (ARCH 7) |
+| 10 | An allowance payment could trigger public publication without consent | Public only when the subject's own key signed the payment (ARCH 7) |
+| 11 | Creating six accounts switched off the sibling rule | Intermediaries come from a list with evidence, never from a count (ARCH 6) |
+
+## Where the first two reviews agree
+
+Codex's first pass and the second reviewer both said, independently: qualification is the main risk; the LLM must not decide anything; soft signals must not be verdicts; the agent's own books and the key handling were too weak; and the stretch work should be cut. Those five drove the rewrite.
 
 ## Checks we ran ourselves
 

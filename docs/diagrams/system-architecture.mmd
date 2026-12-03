@@ -8,8 +8,8 @@ graph TB
     MN["Mirror node REST"]
   end
   subgraph F402["Fortune 402"]
-    AGENT["apps/agent<br/>CPA: orders, paid reports"]
-    SIGN["packages/signer<br/>allowlist + caps"]
+    AGENT["apps/agent<br/>CPA: orders, paid reports, no keys"]
+    SIGN["apps/signer<br/>separate process, holds keys"]
     IDX["apps/indexer"]
     DB[("Postgres")]
     BOOKS["packages/books<br/>cash flow + rules"]
@@ -27,7 +27,7 @@ graph TB
   IDX --> DB
   DB <--> BOOKS
   AGENT -- "orders, reports, ledger" --> DB
-  AGENT --> SIGN
+  AGENT -- "three allowed requests" --> SIGN
   SIGN -- "publish, refund" --> NET
   AGENT -- "ids and numbers in, note out" --> LLM
   DB --> WEB

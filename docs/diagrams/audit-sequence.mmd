@@ -10,12 +10,12 @@ sequenceDiagram
   C->>A: POST pay URL
   A-->>C: 402 with price, payTo, feePayer
   C->>A: Retry with signed transfer
-  A->>A: Lock order, save as PAYING
+  A->>A: Check the transfer, store its id, order PAYING
   A->>F: verify, then settle
   F->>H: Submit as fee payer
   F-->>A: Transaction id
   A->>M: Fetch transaction by id
-  M-->>A: SUCCESS, transfer matches the order
+  M-->>A: One matching record, purchaser identified
   A-->>C: 202 with status URL
   A->>A: Order PAID, books snapshot at watermark
   A->>L: Account ids and numbers only

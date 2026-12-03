@@ -12,7 +12,7 @@ erDiagram
     string fee_payer PK
     string name
     string indexed_since
-    string cursor_ts
+    string scanned_through
   }
   TRANSACTIONS {
     string network PK
@@ -69,7 +69,10 @@ erDiagram
     string asset
     string price_raw
     string state
+    string visibility
+    string pay_tx_id
     string paid_consensus_ts UK
+    string refund_tx_id
     string expires_at
   }
   REPORTS {

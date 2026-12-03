@@ -60,13 +60,15 @@ Two adversarial reviews read the first version of this plan: Codex (34 findings)
 8. **Orders bind payment to work.** A quote fixes subject, window, price and expiry; one settled payment pays for one order; a paid job resumes after a crash or refunds.
 9. **A report is public only when the account itself paid for it.** A report bought about someone else stays private to the buyer and is not published on HCS.
 10. **The LLM writes a note and decides nothing.** It sees account IDs and numbers only, and has no tools.
-11. **A signer boundary** with allowlists and caps, a small operating balance, and secret scanning before any key exists.
+11. **A signer in its own process** with allowlists and caps, a small operating balance, and secret scanning before any key exists.
 12. **The indexer filters harder.** The fee-payer listing also contains failed attempts and transfers anyone sent to the fee payer; a settlement must be successful and paid for by the facilitator.
 13. **Testnet is shown in HBAR, mainnet in USD.** They are never combined.
 14. **Work was rebalanced.** The README and the submission form moved from Hemang to Aladeen; indicators moved out of the first public release.
 15. **Cut:** the Smartest DeFi track, the treasury swap and ENS.
 
 One correction to numbers quoted earlier: the mainnet facilitator's history is 66 successful settlements, not 82. The other 16 records were failed attempts and transfers sent to the fee payer.
+
+**Second Codex pass.** Codex then read the rewritten plan and architecture and found 11 further problems, 7 of them blocking. They are fixed in ARCHITECTURE.md: an idle facilitator no longer freezes the watermark; payments and refunds store their transaction IDs before they are sent, so a crash cannot strand or repeat them; the signer is a separate process; the payment verifier and the indexer share one settlement matcher; the ledger reconciles per asset at a cutoff; orders for future windows are refused and the queue is bounded; a private report is never returned to another caller; a report is public only when the subject's own key signed the payment; intermediaries come from a list, not a count; and the timeline no longer schedules launch prerequisites after launch. These fixes have not been reviewed again.
 
 ## 4. Clock
 
@@ -98,7 +100,7 @@ One correction to numbers quoted earlier: the mainnet facilitator's history is 6
 |---|---|---|
 | An agent with its own Hedera account that earns and spends | CPA account on testnet and mainnet; ledger | A2, A8 |
 | Receives at least one payment for work done | A paid order from another team: order row, report, HashScan link | A4 to A7, S2, S5 |
-| Pays for at least one of its own inputs | HCS fees, plus one paid input from a non-customer used in a report (open question 2) | A7, A10 |
+| Pays for at least one of its own inputs | HCS fees, plus one input the CPA account itself pays for and uses in a report (open question 2). A cost we pay ourselves and book as a subsidy does not meet this. | A7, A10 |
 | Revenue and cost ledger for the demo period, viewable on HashScan | `/cpa` page and the HCS ledger topic, reconciled against the account balance | A8, H7 |
 | Revenue from counterparties other than the builder | Purchasers we did not create or fund; our own rules applied to our own account; the seed booked once as capital | Rule 1, A8 |
 | README with setup, architecture and economic model | README and these docs | S6 |
@@ -125,8 +127,8 @@ P0 = needed to qualify. P1 = needed to place. P2 = stretch after G1. Task IDs ch
 
 | ID | P | Task | Done when |
 |---|---|---|---|
-| H1 | P0 | Indexer: durable backfill and tail for the four fee payers; raw records kept; a settlement is successful and paid for by the facilitator; child records handled; `next` followed through empty pages; cursor committed with the data | Restart mid-backfill loses and duplicates nothing; three payees match a hand check that includes a failed record and a transfer sent to the fee payer |
-| H2 | P0 | Account provenance: creation time, creator, initial funder, confidence; intermediary list | The known testnet example resolves to "created and funded by seller"; two portal-created accounts resolve to "inconclusive" |
+| H1 | P0 | Indexer: durable backfill and tail for the four fee payers; raw records kept; a settlement is successful and paid for by the facilitator; child records handled; `next` followed through empty pages; the scan boundary advances even when a scan finds nothing | Restart mid-backfill loses and duplicates nothing; three payees match a hand check that includes a failed record and a transfer sent to the fee payer |
+| H2 | P0 | Account provenance: creation time, creator, initial funder, confidence; intermediary list with evidence per entry | The known testnet example resolves to "created and funded by seller"; two portal-created accounts resolve to "inconclusive" |
 | H3 | P0 | Books: receipts, related-party, paid out, payer counts per account and window; integer amounts; HBAR and USDC by token ID only; versioned HBAR rate; testnet in HBAR, mainnet in USD | Three accounts match a hand check on HashScan |
 | H4 | P0 | Hard-link rules R0, R1a to R1c, with rule version and evidence on every row | Fixtures pass, including "dust after creation makes no link" |
 | H5 | P0 | Board v0: one table per network, watermark, coverage link, neutral wording, operator disclosure panel | Public URL loads on a phone |
@@ -145,14 +147,14 @@ P0 = needed to qualify. P1 = needed to place. P2 = stretch after G1. Task IDs ch
 | A1 | P0 | Repo setup: CLAUDE.md, Hedera Skills, Docs MCP, workspace layout, env template, `@hiero-ledger/sdk`; secret scanner as a pre-commit hook; GitHub push protection on | Both of us can run `install` and `dev`; a test commit containing a fake key is blocked |
 | A2 | P0 | CPA accounts on testnet and mainnet (ECDSA, different keys per network); report and ledger topics with a separate submit key; seed booked as the first ledger entry | Account and topic IDs in the README; keys only in the host's secret store |
 | A3 | P0 | First x402 payment: HBAR on testnet through Blocky402, paid by the buyer script from a clean machine; confirm per-order pricing and whether we can require direct transfers | One settled payment with a HashScan link; findings written into ARCHITECTURE.md section 3 |
-| A4 | P0 | Orders and jobs: `POST /orders`, `POST /orders/{id}/pay` returning 202, status endpoint, states, row lock, unique settlement, resume on start, refund | Kill the agent mid-job, restart: one charge and one report |
-| A5 | P0 | Payment verification from the mirror node: success, amount, asset, payTo, debited account, approval flag | A reused or mismatched payment is rejected in a test |
-| A6 | P0 | Report builder: evidence object from `packages/books`, bounded LLM note, number check, stored JSON with hash; private reports for third-party purchases | A public report for a self-purchase and a private one for a third-party purchase |
+| A4 | P0 | Orders and jobs: `POST /orders` with visibility and an order secret, `POST /orders/{id}/pay` returning 202, status endpoint, states, row lock, transaction IDs stored before settle and before refund, a reconciler for `PAYING` and `REFUNDING` | Kill the agent just before and just after settle, HCS submit and refund: one charge, one report, at most one refund |
+| A5 | P0 | Payment verification with the settlement matcher shared with the indexer: one successful record, exact asset, amount and payTo, one debit, approval flag | A reused, mismatched or ambiguous payment is rejected in a test; an executor payment with three records is matched |
+| A6 | P0 | Report builder: evidence object from `packages/books`, bounded LLM note, number check, stored JSON with hash; public only when the subject's own key signed the payment | A public report for a direct self-purchase; a private one for a third-party purchase and for an executor payment; a second caller cannot read the private one |
 | A7 | P0 | HCS publication: versioned message under 1 KB, retries, supersede records | Message visible on HashScan and matching the report hash |
-| A8 | P0 | CPA ledger: receipts, refunds, inputs with measured inference cost, network fees, capital, subsidies, unsolicited inbound; HCS ledger topic; reconciliation | Ledger total equals the balance change within fees |
-| A9 | P0 | Signer boundary: three operations, allowlists, caps, maximum fee, stop switch; no keys in web; LLM code cannot import it | A refund over the order price is refused in a test |
+| A8 | P0 | CPA ledger with the entry kinds in ARCHITECTURE.md section 10; hourly fee entries; HCS ledger topic; reconciliation per asset at a cutoff | On-ledger entries equal the balance change at the cutoff |
+| A9 | P0 | Signer as a separate process: three operations, its own check of each refund against the mirror node, caps, maximum fee, stop switch; the agent and web hold no keys | The signer refuses a refund that does not match a real payment |
 | A10 | P0 | Paid input: pick a provider that is not a customer by Dec 4 06:00 UTC, pay it from the CPA account, use its output in a report | Ledger shows an `input` entry tied to an order |
-| A11 | P0 | Limits: one report per subject and purchaser per hour, two jobs at a time, transaction cap, daily LLM budget with a no-note fallback, provider-side spend limit | Twenty orders in a minute stay inside the budget |
+| A11 | P0 | Limits: no window past the watermark, at most 20 unpaid orders and 10 queued jobs, separate mainnet and testnet workers, transaction cap, daily LLM budget with a no-note fallback, provider-side spend limit | Twenty orders with rotating subjects and a stalled mirror node leave the queue bounded and mainnet served |
 | A12 | P1 | Mainnet go-live of the paid endpoint | First mainnet settlement |
 | A13 | P1 | Paid lookup endpoint: one account's observed cash flow and links as JSON for about 0.1 HBAR | Another agent's script pays and reads it |
 | A14 | P2 | Identity and discovery: `bazaar` listing first, then HCS-14 or ERC-8004 | Another agent can find and pay it from the listing alone |
@@ -182,8 +184,8 @@ P0 = needed to qualify. P1 = needed to place. P2 = stretch after G1. Task IDs ch
 |---|---|---|---|
 | M0 | Dec 3 23:00 | Dec 4 07:00 | S11 decided; A1, A2, S1, S2 done; the contract in ARCHITECTURE.md sections 4 and 7 agreed; skeleton hosted |
 | M1 | Dec 4 05:00 | Dec 4 13:00 | A3 has one settled payment from the buyer script; H1 has rows for all four fee payers |
-| M2 | Dec 4 16:00 | Dec 5 00:00 | A paid report works end to end on testnet and can be bought by a stranger; board v0 is public with hard links; S4 posted before the feedback session |
-| **Q1** | **Dec 5 05:00** | **Dec 5 13:00** | **Qualification gate:** one outside team has paid and received a report; a paid input was used; the ledger reconciles; mainnet endpoint is live. If not, both of us stop everything else and work on S5, starting with the list of non-contestant sellers. |
+| M2 | Dec 4 16:00 | Dec 5 00:00 | A stranger can buy a report on testnet: orders, verification, the signer, a deterministic report without the note, its HCS hash, a ledger row, basic limits, and A4's crash test passed. Refunds may still be done by hand. Board v0 is public with hard links. S4 posted before the feedback session. |
+| **Q1** | **Dec 5 05:00** | **Dec 5 13:00** | **Qualification gate:** one outside team has paid and received a report; a paid input was used; the ledger reconciles; refunds are automatic; mainnet endpoint is live. If not, both of us stop everything else and work on S5, starting with the list of non-contestant sellers. |
 | M3 | Dec 5 14:00 | Dec 5 22:00 | Restart recovery, refunds and limits work; fixtures green; S7 rehearsal passed |
 | G1 | Dec 5 14:00 | Dec 5 22:00 | Stretch gate: Q1 and M3 both met. Then A14, then A15. Otherwise polish and outreach. |
 | M4 | Dec 5 23:00 | Dec 6 07:00 | Feature freeze; backup demo take recorded |
@@ -191,6 +193,8 @@ P0 = needed to qualify. P1 = needed to place. P2 = stretch after G1. Task IDs ch
 | M6 | Dec 6 11:00 | Dec 6 19:00 | **Submitted.** Fixes only after this. |
 
 M0 and M1 assume work starts within a few hours of Dec 3 19:00 UTC. If the first call is later, move M0 and M1 and keep M2 and Q1 where they are. If M2 slips, the feedback session still shows the board and collects account IDs.
+
+Day 1 is the crunch: M2 needs about 16 working hours from each of us before Dec 4 16:00 UTC, and the timeline leaves one sleep gap per day. If that is not realistic, M2 moves; Q1 does not.
 
 Keep every process running through Dec 8. The brief says the agent should keep running without us topping it up.
 
@@ -251,7 +255,7 @@ Do not name another team's account in the video unless its owner has agreed.
 |---|---|
 | No outside team pays | Discovery starts before the product. The report is buyable on day 1. Q1 is a hard gate with a named response and a fallback list. |
 | No paid input exists to buy | Decide by Dec 4 06:00 UTC (A10). See open question 2 for the fallbacks. |
-| A loop of free testnet payments runs up our LLM bill | One report per subject and purchaser per hour, daily budget, no-note fallback, provider spend limit (A11). |
+| Free testnet traffic runs up our bill or blocks paying customers | No note on testnet reports, bounded queue, separate mainnet workers, daily budget, provider spend limit (A11). |
 | A paid job fails after payment | Order states, resume on start, refund after 10 minutes (A4). |
 | A hostile team tries to frame a competitor | Hard links come only from account creation. Indicators never move revenue. Third-party reports are private. |
 | Judges see a contestant ranking its rivals | The CPA is unranked, the rules are public, wording is neutral, every number links to evidence, there is a dispute link. |
@@ -265,7 +269,7 @@ Do not name another team's account in the video unless its owner has agreed.
 Decisions this plan made that either of you can overturn: reports about someone else's account are private; the CPA is unranked; indicators never change a bucket; the Smartest track and ENS are cut.
 
 1. Hosting: where do the web app, indexer, agent and database run?
-2. How does the CPA pay for inference? In order of preference: (a) an x402 inference seller on Hedera that is not a customer, if one is live; (b) the CPA sends us the exact invoice amount on the ledger, booked as a related-party expense with the invoice attached; (c) we pay and book it as a subsidy.
+2. How does the CPA pay for inference? In order of preference: (a) an x402 inference seller on Hedera that is not a customer, if one is live; (b) the CPA sends us the exact invoice amount on the ledger, booked as a related-party expense with the invoice attached; (c) we pay and book it as a subsidy. Option (c) is honest bookkeeping but does not meet the paid-input requirement, so (a) or (b) must be in place by A10's deadline unless the judge confirms that HCS fees are enough.
 3. Price per report. Proposal: 2 HBAR on both networks (about $0.10 on mainnet on Dec 3), confirmed against the measured cost of the first report.
 4. Who covers which hours, given our time zones? Each of us needs sleep in a 70-hour window.
 5. Who has mainnet HBAR today (S9)?

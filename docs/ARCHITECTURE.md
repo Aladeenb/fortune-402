@@ -28,8 +28,8 @@ Words used in this document:
 | `apps/indexer` | Long-running worker | No | Pulls facilitator-settled transfers from the mirror node into Postgres. |
 | `packages/books` | Library | No | Pure functions: payments and account provenance in, cash-flow rows, links and indicators out. |
 | `apps/web` | Next.js app | No | Board, account page, report page, CPA books page, coverage and methodology pages. |
-| `apps/agent` | Long-running HTTP service | Through `packages/signer` only | Orders, x402 payment, payment verification, report building, HCS publication, ledger, refunds. |
-| `packages/signer` | Library inside the agent process | Yes | The only code that touches private keys. Exposes three allowlisted operations with caps. |
+| `apps/agent` | Long-running HTTP service | No | Orders, x402 payment, payment verification, report building, ledger. Asks the signer to publish and refund. |
+| `apps/signer` | Separate small process, reachable only from the agent | Yes | The only process that reads private keys. Exposes three operations, checks each request against the ledger itself, and enforces its own caps. |
 | `packages/shared` | Library | No | Types and schema versions shared by all of the above. |
 | Postgres | Managed database | No | All state. |
 
@@ -78,23 +78,23 @@ Rules that apply to every table:
 - The primary key of a transaction is `(network, consensus_ts)`. A consensus timestamp is unique per transaction; a transaction ID is not.
 - Every derived row records the `rule_version` and the `watermark` it was computed at.
 
-`ORDERS.paid_consensus_ts` has a unique index. One settled payment can pay for exactly one order.
+`ORDERS.paid_consensus_ts` has a unique index. One settled payment can pay for exactly one order. The order also stores the payment's transaction ID before settlement and the refund's transaction ID before it is sent.
 
 ## 5. Indexer
 
 ```
 for each facilitator (network, fee_payer):
-  cursor = facilitators.cursor_ts            # last committed consensus timestamp
+  from    = facilitators.scanned_through - overlap
+  horizon = now - 15 seconds                 # the mirror node lags the network
   url = /api/v1/transactions?account.id={fee_payer}
-        &transactiontype=CRYPTOTRANSFER&order=asc&limit=100&timestamp=gt:{cursor - overlap}
+        &transactiontype=CRYPTOTRANSFER&order=asc&limit=100
+        &timestamp=gt:{from}&timestamp=lte:{horizon}
   repeat:
     page = GET url
-    in ONE database transaction:
-      upsert each raw transaction by (network, consensus_ts)
-      normalize successful ones into payment legs (below)
-      set cursor to the last consensus_ts on the page
+    in ONE database transaction: upsert raw records and normalized payments
     url = page.links.next
   until no next link
+  set facilitators.scanned_through = horizon   # even when nothing was found
 sleep 10 seconds, then run again
 ```
 
@@ -105,7 +105,7 @@ sleep 10 seconds, then run again
 - **Executor settlements**: child records (nonce above 0) are normal rows. Three records can share a transaction ID, which is why the key is the consensus timestamp.
 - **Normalizing a transaction into payments**: take the HBAR transfer list and the token transfer list. Drop legs for the fee payer and for network accounts (entity number below 1000; these are fee and reward legs). If what remains for one asset is exactly one debit and one credit of equal size, that is one payment. Anything else is quarantined with its raw JSON and shown as "unclassified", never guessed.
 - **Facilitator changes**: poll each `/supported` endpoint hourly and record new fee payers and executors.
-- **Watermark**: the oldest cursor across facilitators for a network. The board prints it. A report is not built until the watermark has passed the report's window end.
+- **Watermark**: the oldest `scanned_through` across facilitators for a network. It advances on every completed scan, including a scan that finds nothing, so an idle facilitator does not hold it back. The board prints it. An order is accepted only when its window ends at or before the watermark.
 - **Coverage registry**: the `FACILITATORS` table is public on the coverage page with the time each one has been indexed from. The board's claim is "payments settled through these facilitators", not "every agent". A seller using a private facilitator does not appear until its fee payer is added. An account we have no data for is shown as "not indexed", never as zero.
 
 A transfer sponsored by a facilitator is an *observed x402-pattern settlement*. It is not proof that work was delivered. The board says "observed", and only our own orders and paid inputs carry delivery evidence.
@@ -154,7 +154,7 @@ Unclassified movements are listed, not labelled as revenue or cost.
 | R1b | The payer and the seller have the same creator, and that creator is not an intermediary. |
 | R1c | The seller supplied the payer's initial balance in its creation transaction. |
 
-An **intermediary** is a faucet, portal, exchange or any creator with more than 5 created accounts in our data. A shared intermediary is recorded as "inconclusive" and changes nothing.
+An **intermediary** is an account on a list kept in the repo, each entry with its evidence: the testnet portal account, a facilitator, a named exchange. A shared intermediary is recorded as "inconclusive" and changes nothing. The number of accounts a creator has made is shown as an indicator and never makes it an intermediary; otherwise a seller could create six accounts to switch R1b off. Each report names the list version it used.
 
 A transfer sent to an account after it was created never produces a hard link. This is deliberate: otherwise anyone could send a few tinybars to a competitor and its customers and make them look related.
 
@@ -200,23 +200,23 @@ Endpoints on `apps/agent`:
 
 | Endpoint | Paid | Purpose |
 |---|---|---|
-| `POST /orders` | No | Body: `{network, subject, window}`. Returns `{order_id, asset, price_raw, expires_at, pay_url}`. The order stores a hash of the body. |
+| `POST /orders` | No | Body: `{network, subject, window, visibility}`. Returns `{order_id, order_secret, asset, price_raw, expires_at, pay_url}`. The window must end at or before the current watermark. The order stores a hash of the body. |
 | `POST /orders/{id}/pay` | x402 | Settles the quoted price, queues the job, returns `202` with a status URL. |
-| `GET /orders/{id}` | No | Order state, and the report URL once it is delivered. |
-| `GET /reports/{id}` | No | The stored report. |
+| `GET /orders/{id}` | No, needs the order secret | Order state, and the report URL once it is delivered. |
+| `GET /reports/{id}` | No | The stored report. A private report also needs the order secret. |
 | `GET /lookup/{account}` | x402 (P1) | About 0.1 HBAR for one account's observed cash flow and links as JSON. Made for another agent to call before it pays a seller. No job, no LLM, no HCS write. |
 | `GET /health` | No | Liveness, watermark, balance band. |
 
 **Who can buy a report about whom.** Anyone can order a report on any account, because the data is public. What happens to it depends on who paid:
 
-| | Paid from the subject account | Paid from any other account |
+| | Paid by a direct transfer signed by the subject account, with `visibility: public` | Anything else |
 |---|---|---|
 | Listed on the board as "reviewed" | Yes | No |
 | Hash published on HCS | Yes | No |
 | Profile claim (display name) | Allowed | Not allowed |
 | Report URL | Public | Unlisted, known to the purchaser |
 
-This stops one team from buying a permanent public record about another.
+This stops one team from buying a permanent public record about another. A payment made by an approved spender or through an executor contract counts as "anything else", even when the money leaves the subject's account, because the subject's key did not sign it.
 
 A Hedera transaction is valid for at most about three minutes after it is signed, so the agent settles first and does the work afterwards. That is why the job is asynchronous and why a failed job ends in a refund.
 
@@ -225,20 +225,26 @@ Order states:
 ```
 QUOTED ─► PAYING ─► PAID ─► BUILDING ─► PUBLISHING ─► DELIVERED
    │         │                 │            │
-   ▼         ▼                 └────────────┴──► REFUND_DUE ─► REFUNDED
-EXPIRED   (settlement failed: back to QUOTED)
+   ▼         ▼                 └────────────┴──► REFUND_DUE ─► REFUNDING ─► REFUNDED
+EXPIRED   (transaction never appeared: back to QUOTED)
 ```
 
 - Before settling, the agent decodes the client's signed transfer, checks its amount, asset and recipient against the order, and stores its transaction ID on the order row as `PAYING`. Only then is the facilitator asked to settle.
-- On start-up the agent resumes every order in `PAID`, `BUILDING` or `PUBLISHING`. For each order left in `PAYING` it looks the stored transaction ID up on the mirror node: found and successful means `PAID`; not found once the transaction's validity window has passed means back to `QUOTED`.
+- On start-up the agent resumes every order in `PAID`, `BUILDING` or `PUBLISHING`. For each order left in `PAYING` it looks the stored transaction ID up on the mirror node: found and successful means `PAID`; not found once the transaction's validity window has passed means back to `QUOTED`. A reconciler repeats this every minute, so a slow mirror node leaves an order in `PAYING` instead of failing it.
 - Calling `pay` on an order that is already paid returns its status and report URL with no new charge.
-- A job that cannot finish within 10 minutes of payment moves to `REFUND_DUE`. The refund goes to the purchaser, for the order price, once.
+- A job that cannot finish within 10 minutes of payment moves to `REFUND_DUE`. The signer builds the refund with a fixed transaction ID; the ID is stored and the order becomes `REFUNDING`; only then is it submitted. After a crash the stored ID is looked up: successful means `REFUNDED`, never appeared means it is sent again under a new ID. A refund cannot go out twice.
 - The price is fixed when the order is created. A later price change affects new orders only.
+- Crash tests cover the moment just before and just after each outside call: settle, HCS submit, refund.
 
 Limits that protect the agent from a cheap flood:
 
 - two jobs at a time; further orders are quoted with a later start or refused
-- one report per subject and purchaser per hour; a repeat order inside that hour is answered with that purchaser's existing report before any payment is taken
+- a repeat order for a subject that already has a public report for the same network, window and rule version is answered with that report's URL, free; a private report is never reused, and nobody sees it without its order secret
+- an order whose window ends after the current watermark is refused, so no job waits on the future
+- at most 20 unpaid orders and 10 queued jobs at a time; beyond that new orders are refused
+- capacity and budget are reserved in the same database transaction that marks an order `PAID`
+- mainnet and testnet have separate workers, so free testnet traffic cannot hold up mainnet customers
+- testnet reports carry no LLM note
 - 2,000 transactions and one LLM call of bounded size per report
 - a daily LLM budget, with a hard spend limit set at the provider as well; when it runs out, reports ship without the note
 - the agent stops quoting when the remaining budget cannot cover a worst-case job
@@ -250,11 +256,10 @@ Testnet payments cost the caller nothing and cost us real money to serve. These 
 
 The facilitator's response is not trusted for identity. After settlement the agent:
 
-1. Converts the returned `transactionId` (`0.0.X@seconds.nanos`) to the mirror-node form (`0.0.X-seconds-nanos`) and fetches the transaction, retrying for up to 15 seconds while the mirror node catches up. The lookup can return several records for one ID (an executor settlement returns three); the agent uses the one that credits our `payTo` account.
-2. Requires `result == SUCCESS`.
-3. Requires a credit to our `payTo` account, in the order's asset, for exactly the order's price.
-4. Reads the debited account from the transfer list. That account is the **purchaser**.
-5. Stores `paid_consensus_ts`. The unique index rejects a payment that was already used.
+1. Converts the returned `transactionId` (`0.0.X@seconds.nanos`) to the mirror-node form (`0.0.X-seconds-nanos`) and fetches every record under it. An executor settlement returns three.
+2. Runs the same settlement matcher the indexer uses, from `packages/books`: the record must be `SUCCESS`; after dropping the fee payer's legs and network-account legs, exactly one debit and one credit must remain for the order's asset; the credit must be to our `payTo` account for exactly the order's price.
+3. The account on that one remaining debit is the **purchaser**. If more than one record matches, or the legs are ambiguous, the payment is not accepted automatically and is flagged for a person.
+4. Stores the network and consensus timestamp of the matched record on the order. The unique index rejects a payment that was already used.
 
 The order row is locked while this runs, so the same payment header sent twice at once produces one job.
 
@@ -307,29 +312,32 @@ Ledger topic, one message per entry in the CPA's own books:
  "usd":"0.10","ts":"…","counterparty":"0.0.x","order":"…"}
 ```
 
-`kind` is one of `receipt`, `refund`, `input`, `network_fee`, `capital`, `subsidy`.
+`kind` is one of `receipt`, `refund`, `input`, `fees`, `capital`, `draw`, `unsolicited`, and, for costs that never touched the account, `offledger_input` and `subsidy`.
 
-- `capital` is the seed we put in. It is the first ledger entry, it is never revenue, and we do not top up again.
-- `subsidy` is a cost we paid off the ledger for the agent (for example hosting). It is listed so the books are complete.
-- Each report's measured inference cost is an `input` entry tied to its order.
+- `capital` is the seed we put in. It is the first ledger entry, it is never revenue, and we do not top up again. `draw` is money a person moves out above the operating balance.
+- `unsolicited` is anything sent to the account outside an order. It is not revenue.
+- `fees` is one entry per hour summing the network fees the account paid up to a stated cutoff. Publishing a message costs a fee too; that fee falls into the next hour's entry, so the books never chase their own tail.
+- `input` is a cost the account paid on the ledger. `offledger_input` (for example inference billed to a card) and `subsidy` (for example hosting) are costs that never moved the account's balance. They are listed so the books are complete, and they are left out of the reconciliation.
 - A refund is its own kind so that it is never read as money returning to a payer.
 - A wrong report is corrected by publishing a new one whose `supersedes` names the old one. Nothing is edited.
-- A reconciliation job compares the sum of ledger entries with the account's balance change on the mirror node and raises an alert when they differ.
+- Reconciliation is per asset, at a fixed consensus cutoff: the on-ledger entries up to the cutoff must equal the account's balance change on the mirror node. A difference raises an alert and shows on the `/cpa` page.
 
 ## 11. Signer boundary
 
-`packages/signer` is the only place private keys are read. It exposes:
+`apps/signer` is a separate process and the only one that reads private keys. The agent reaches it over a private connection and holds no keys of its own. It exposes:
 
 | Operation | Limits |
 |---|---|
 | `publish(topic, bytes)` | Topic must be one of ours; at most 1 KB; daily message cap |
-| `refund(order_id)` | Recipient and amount come from the order row; once per order |
+| `refund(payment)` | The signer looks the original payment up on the mirror node itself: the refund goes to the account that paid, for no more than it paid, and a payment is refunded once. It does not rely on the agent's database for this. |
 | `payInput(provider_id, amount)` | Provider must be on a hand-maintained allowlist; per-payment and daily caps |
 
-- The web app has no keys. The LLM code cannot import the signer.
+- The web app and the agent have no keys. A bug or an injected instruction in the agent can ask the signer only for these three operations, inside these caps. The signer keeps its own durable record of caps used and refunds sent.
 - The operating balance is kept small (target: under 100 HBAR on mainnet, about $5 on Dec 3). The balance is the real spending cap; revenue above it is moved out by a person and booked as an owner draw.
 - Keys come from the host's secret store, are never logged, and differ per network. Every transaction sets a maximum fee.
 - A single environment switch stops all signing.
+
+If there is no time to split the signer out, keep it as a library, say so plainly in the README, and rely on the small balance. A library inside the agent process is a convention, not a boundary.
 
 The repo is public and both of us commit often with AI tools, so before any key exists: `.gitignore` covers env files (added with this plan), a secret scanner runs as a pre-commit hook, and GitHub push protection is switched on by the repo owner.
 
@@ -347,10 +355,11 @@ The repo is public and both of us commit often with AI tools, so before any key 
 |---|---|---|
 | `apps/web` | Database read access | Any Next.js host |
 | `apps/indexer` | Database write access | One instance; restart-safe by design |
-| `apps/agent` | Database, signer secrets, LLM key | One instance; resumes paid orders on start |
+| `apps/agent` | Database, LLM key, private route to the signer | One instance; resumes paid orders on start |
+| `apps/signer` | Signer secrets only | Not reachable from the internet |
 | Postgres | | Managed, with backups on |
 
-Checks before the first outside customer: kill and restart each process during a job; confirm the job resumes and the customer is charged once. An uptime check pings `/health`. A balance alert fires below a floor.
+Checks before the first outside customer: kill and restart each process during a job; confirm the job resumes and the customer is charged once. An uptime check pings `/health`. A balance alert fires below a floor. Before mainnet, the refund path has been run once on testnet.
 
 ## 14. Tests that matter
 
@@ -362,6 +371,11 @@ Unit fixtures for `packages/books` and the indexer:
 - an executor settlement: three records with one transaction ID (one payment, keyed by consensus timestamp)
 - forty empty pages with a `next` link, then data (must keep going)
 - the same page delivered twice (no duplicates)
+- an idle facilitator (the watermark must still advance)
+- a crash just before and just after settle, HCS submit and refund
+- a creator with six created accounts (still not an intermediary)
+- a second caller ordering a subject that has a private report (must not see it)
+- twenty orders with rotating subjects while the mirror node stalls (the queue stays bounded and mainnet is still served)
 - a payer funded by dust from an attacker after creation (no hard link)
 - two honest accounts created by the same portal account (inconclusive, not related)
 - a token named USDC with a different ID (not valued)
