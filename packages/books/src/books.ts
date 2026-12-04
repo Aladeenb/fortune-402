@@ -39,6 +39,8 @@ interface Acc {
   external: Map<AssetId, bigint>;
   related: Map<AssetId, bigint>;
   paidOut: Map<AssetId, bigint>;
+  externalPayers: Set<AccountId>;
+  externalPaymentCount: number;
   payers: Set<AccountId>;
   paymentCount: number;
 }
@@ -70,6 +72,9 @@ export function findLinks(
  *   token are left out of the totals and the counts.
  * - A payment is "related" when a hard link of kind "related" joins payee and payer;
  *   an "inconclusive" link changes nothing.
+ * - `payerCount`, `paymentCount` and `notEnoughHistory` look at external payments only,
+ *   so a seller cannot clear the threshold with accounts it created itself. The counts
+ *   that include related-party payments are in `totalPayerCount` and `totalPaymentCount`.
  * - Totals are integer strings in the asset's smallest unit. USD fields are left null.
  * - Payments with the same (consensusTs, leg) are counted once.
  */
@@ -90,7 +95,12 @@ export function buildBooks(
   const acc = (id: AccountId): Acc => {
     let a = accounts.get(id);
     if (!a) {
-      a = { external: new Map(), related: new Map(), paidOut: new Map(), payers: new Set(), paymentCount: 0 };
+      a = { external: new Map(), related: new Map(), paidOut: new Map(),
+        externalPayers: new Set(),
+        externalPaymentCount: 0,
+        payers: new Set(),
+        paymentCount: 0,
+      };
       accounts.set(id, a);
     }
     return a;
@@ -121,7 +131,13 @@ export function buildBooks(
     const amount = BigInt(p.amountRaw);
 
     const payee = acc(p.payee);
-    bump(related(p.payee, p.payer) ? payee.related : payee.external, p.asset, amount);
+    if (related(p.payee, p.payer)) {
+      bump(payee.related, p.asset, amount);
+    } else {
+      bump(payee.external, p.asset, amount);
+      payee.externalPayers.add(p.payer);
+      payee.externalPaymentCount += 1;
+    }
     payee.payers.add(p.payer);
     payee.paymentCount += 1;
     bump(acc(p.payer).paidOut, p.asset, amount);
@@ -143,11 +159,13 @@ export function buildBooks(
       externalUsd: null,
       relatedUsd: null,
       paidOutUsd: null,
-      payerCount: a.payers.size,
-      paymentCount: a.paymentCount,
+      payerCount: a.externalPayers.size,
+      paymentCount: a.externalPaymentCount,
+      totalPayerCount: a.payers.size,
+      totalPaymentCount: a.paymentCount,
       indicators: [],
       watermark: window.watermark ?? window.end,
       ruleVersion: RULE_VERSION,
-      notEnoughHistory: a.payers.size < MIN_PAYERS || a.paymentCount < MIN_PAYMENTS,
+      notEnoughHistory: a.externalPayers.size < MIN_PAYERS || a.externalPaymentCount < MIN_PAYMENTS,
     }));
 }

@@ -67,12 +67,14 @@ describe("buildBooks", () => {
       externalUsd: null,
       relatedUsd: null,
       paidOutUsd: null,
-      payerCount: 4,
-      paymentCount: 5,
+      payerCount: 3,
+      paymentCount: 3,
+      totalPayerCount: 4,
+      totalPaymentCount: 5,
       indicators: [],
       watermark: WINDOW.end,
       ruleVersion: "1",
-      notEnoughHistory: false,
+      notEnoughHistory: true,
     });
     expect(row(rows, OWNED)).toMatchObject({
       paidOutRaw: { [HBAR]: "700000", [U]: "2000000" },
@@ -145,6 +147,30 @@ describe("buildBooks", () => {
     expect(row(buildBooks(fourPayments, PROVENANCE, WINDOW, NET), SELLER).notEnoughHistory).toBe(true);
     const enough = [...fourPayments, pay(A, SELLER, "1")];
     expect(row(buildBooks(enough, PROVENANCE, WINDOW, NET), SELLER).notEnoughHistory).toBe(false);
+  });
+
+  it("related-party payers and payments do not count towards enough history", () => {
+    // Five payments from two payers the seller created, plus one external payer.
+    const OWNED2 = "0.0.11000006";
+    const provenance = [...PROVENANCE, prov(OWNED2, SELLER)];
+    const payments = [
+      pay(OWNED, SELLER, "1"),
+      pay(OWNED, SELLER, "1"),
+      pay(OWNED, SELLER, "1"),
+      pay(OWNED2, SELLER, "1"),
+      pay(OWNED2, SELLER, "1"),
+      pay(A, SELLER, "1"),
+    ];
+    expect(row(buildBooks(payments, provenance, WINDOW, NET), SELLER)).toMatchObject({
+      notEnoughHistory: true,
+      payerCount: 1,
+      paymentCount: 1,
+      totalPayerCount: 3,
+      totalPaymentCount: 6,
+    });
+    // Portal-created payers are inconclusive, not related, so they do count.
+    const honest = [pay(A, SELLER, "1"), pay(A, SELLER, "1"), pay(B, SELLER, "1"), pay(B, SELLER, "1"), pay(C, SELLER, "1")];
+    expect(row(buildBooks([...payments, ...honest], provenance, WINDOW, NET), SELLER).notEnoughHistory).toBe(false);
   });
 
   it("keeps to the window: after start, up to and including end", () => {

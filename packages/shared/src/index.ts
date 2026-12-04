@@ -101,12 +101,18 @@ export interface BooksRow {
   externalUsd: string | null;
   relatedUsd: string | null;
   paidOutUsd: string | null;
+  /** External payers only: payers with no "related" hard link to this account. */
   payerCount: number;
+  /** External payments only. */
   paymentCount: number;
+  /** Every payer, related-party ones included. */
+  totalPayerCount?: number;
+  /** Every payment received, related-party ones included. */
+  totalPaymentCount?: number;
   indicators: Indicator[];
   watermark: ConsensusTs;
   ruleVersion: string;
-  /** Fewer than three payers or five payments. */
+  /** Fewer than three external payers or five external payments. */
   notEnoughHistory: boolean;
 }
 
