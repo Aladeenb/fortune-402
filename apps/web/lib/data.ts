@@ -13,7 +13,7 @@ import type {
   Link,
   Network,
 } from "@fortune402/shared";
-import type { Snapshot } from "@fortune402/books";
+import type { PayerCluster, Snapshot } from "@fortune402/books";
 import { accountFromSnapshot, boardFromSnapshot, disconnectedBoard } from "./from-snapshot";
 import { readDatabase } from "./source-db";
 import { readSnapshotFile } from "./source-file";
@@ -47,7 +47,7 @@ export interface Board {
   window: WindowKey;
   /** False when no data source is configured or the configured one could not be read. */
   connected: boolean;
-  /** Ranked by external revenue, highest first. */
+  /** Ranked by external revenue from unclustered payers, then by clustered revenue. */
   rows: BoardRow[];
   /** The coverage registry for this network, each entry with its scan boundary. */
   facilitators: Facilitator[];
@@ -71,6 +71,19 @@ export interface Counterparty {
   firstSeenTs: ConsensusTs;
   /** Null means no link found. */
   link: Link | null;
+  /** Rule R6: the payer cluster this payer is in. Null when it is in none. */
+  cluster: CounterpartyCluster | null;
+}
+
+export interface CounterpartyCluster {
+  /** The account the cluster's payers trace back to. */
+  creator: AccountId;
+  /** Payer accounts in the cluster. */
+  size: number;
+  /** Creation steps from this payer up to `creator`; 0 when this payer is `creator`. */
+  steps: number;
+  /** The creation transaction by `creator` on this payer's path, when there is one. */
+  evidenceTs: ConsensusTs | null;
 }
 
 export interface ReviewReport {
@@ -90,6 +103,8 @@ export interface AccountView {
   /** Null means not indexed. Never shown as zero. */
   fees: Money | null;
   links: Link[];
+  /** Rule R6: clusters among the external payers, largest first. */
+  clusters: PayerCluster[];
   counterparties: Counterparty[];
   reports: ReviewReport[];
 }
