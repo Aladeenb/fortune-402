@@ -1,0 +1,258 @@
+"use client";
+
+import { Drawer } from "@base-ui/react/drawer";
+import Link from "next/link";
+import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import type { Network } from "@fortune402/shared";
+import type { AccountView, BoardRow, Money, Scenario, WindowKey } from "@/lib/data";
+import { accountHref, cleanName, formatCount, isZero, moneyParts, sameMoney } from "@/lib/format";
+import { rowChips } from "@/lib/labels";
+import { AccountDetail } from "./AccountDetail";
+import { Amount, AmountText, Count } from "./Amount";
+import { ChipTip, ChipTipGroup } from "./ChipTip";
+import { CopyButton } from "./CopyButton";
+
+/** Rows whose figures roll when they change. A 300-row board froze for seconds with all of them rolling. */
+const ROLLING_ROWS = 40;
+
+/** Below this width the account detail opens in a drawer instead of a new page. */
+const NARROW = "(max-width: 720px)";
+
+// Account views already fetched in this tab. A press starts the fetch, so by the time the
+// drawer has opened its content is usually there and nothing has to arrive late.
+const cache = new Map<string, AccountView>();
+const pending = new Map<string, Promise<AccountView>>();
+
+function load(key: string, url: string): Promise<AccountView> {
+  const hit = cache.get(key);
+  if (hit) return Promise.resolve(hit);
+  let request = pending.get(key);
+  if (!request) {
+    request = fetch(url)
+      .then((res) => (res.ok ? (res.json() as Promise<AccountView>) : Promise.reject(new Error(String(res.status)))))
+      .then((view) => {
+        cache.set(key, view);
+        return view;
+      })
+      .finally(() => pending.delete(key));
+    pending.set(key, request);
+  }
+  return request;
+}
+
+type Detail = { key: string; view: AccountView; late: boolean } | { key: string; error: true };
+
+interface Props {
+  network: Network;
+  window: WindowKey;
+  scenario: Scenario;
+  rows: BoardRow[];
+}
+
+export function BoardTable({ network, window: win, scenario, rows }: Props) {
+  const [selected, setSelected] = useState<BoardRow | null>(null);
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<Detail | null>(null);
+
+  const keyOf = (accountId: string) => `${scenario}/${network}/${accountId}/${win}`;
+  const urlOf = (accountId: string) => {
+    const params = new URLSearchParams({ window: win });
+    if (scenario !== "demo") params.set("data", scenario);
+    return `/api/account/${network}/${encodeURIComponent(accountId)}?${params.toString()}`;
+  };
+
+  const selectedId = selected?.books.accountId ?? null;
+  const key = selectedId ? keyOf(selectedId) : null;
+
+  useEffect(() => {
+    if (!open || !selectedId || !key) return;
+    let stale = false;
+    const hit = cache.get(key);
+    if (hit) {
+      setDetail({ key, view: hit, late: false });
+      return;
+    }
+    load(key, urlOf(selectedId))
+      .then((view) => {
+        if (!stale) setDetail({ key, view, late: true });
+      })
+      .catch((err: unknown) => {
+        console.error(err);
+        if (!stale) setDetail({ key, error: true });
+      });
+    return () => {
+      stale = true;
+    };
+    // urlOf depends only on the values listed here.
+  }, [open, selectedId, key]);
+
+  function isNarrow() {
+    return globalThis.matchMedia(NARROW).matches;
+  }
+
+  function onAgentPress(event: PointerEvent<HTMLAnchorElement>, row: BoardRow) {
+    if (event.button !== 0 || !isNarrow()) return;
+    const id = row.books.accountId;
+    void load(keyOf(id), urlOf(id)).catch(() => undefined);
+  }
+
+  function onAgentClick(event: MouseEvent<HTMLAnchorElement>, row: BoardRow) {
+    // Wide screens, and any modified click, follow the link as usual.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (!isNarrow()) return;
+    event.preventDefault();
+    setSelected(row);
+    setOpen(true);
+  }
+
+  // Equal external revenue shares a rank: 1, 2, 2, 4.
+  const ranks: number[] = [];
+  rows.forEach((row, i) => {
+    const prev = rows[i - 1];
+    const tied =
+      prev !== undefined &&
+      sameMoney(
+        { raw: prev.books.externalRaw, usd: prev.books.externalUsd },
+        { raw: row.books.externalRaw, usd: row.books.externalUsd },
+      );
+    ranks.push(tied ? (ranks[i - 1] ?? i + 1) : i + 1);
+  });
+  const tiedRanks = new Set(ranks.filter((r, i) => ranks.indexOf(r) !== i));
+  const rankText = (i: number) => {
+    const rank = ranks[i] ?? i + 1;
+    return `${formatCount(rank)}${tiedRanks.has(rank) ? "=" : ""}`;
+  };
+
+  const agentLink = (row: BoardRow, className: string, children: ReactNode) => (
+    <Link
+      className={className}
+      href={accountHref(network, row.books.accountId, win, scenario)}
+      onPointerDown={(e) => onAgentPress(e, row)}
+      onClick={(e) => onAgentClick(e, row)}
+    >
+      {children}
+    </Link>
+  );
+
+  const current = detail && detail.key === key ? detail : null;
+  const selectedName = selected ? cleanName(selected.name) : null;
+
+  return (
+    <>
+      <ChipTipGroup>
+        <div className="table-wrap">
+          <table className="board">
+            <thead>
+              <tr>
+                <th className="l">#</th>
+                <th className="l">Agent</th>
+                <th>External revenue</th>
+                <th className="wide-only">Related-party or self-test</th>
+                <th className="wide-only mid-hide">Paid out</th>
+                <th>
+                  <span className="wide-only">Independent </span>payers
+                </th>
+                <th className="l wide-only">Indicators</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => {
+                const { books } = row;
+                const name = cleanName(row.name);
+                // Rolling digits cost a custom element each. Past the first screens, plain text.
+                const rolls = i < ROLLING_ROWS;
+                const Figure = rolls ? Amount : AmountText;
+                const external: Money = { raw: books.externalRaw, usd: books.externalUsd };
+                const related: Money = { raw: books.relatedRaw, usd: books.relatedUsd };
+                return (
+                  <tr key={books.accountId}>
+                    <td className="l rank">{rankText(i)}</td>
+                    <td className="l agent-cell">
+                      {agentLink(
+                        row,
+                        "agent",
+                        <>
+                          <strong dir="auto" title={name ?? undefined}>
+                            {name ?? "unclaimed"}
+                          </strong>
+                          <span className="id pair">
+                            <span>{books.accountId}</span>
+                            <span>{row.reviewed ? "reviewed" : "unreviewed"}</span>
+                          </span>
+                        </>,
+                      )}
+                    </td>
+                    <td className="pos">
+                      <Figure parts={moneyParts(network, external)} />
+                    </td>
+                    <td className={isZero(related) ? "dim wide-only" : "neg wide-only"}>
+                      <Figure parts={moneyParts(network, related)} />
+                    </td>
+                    <td className="wide-only mid-hide">
+                      <Figure parts={moneyParts(network, { raw: books.paidOutRaw, usd: books.paidOutUsd })} />
+                    </td>
+                    <td>
+                      {rolls ? <Count value={books.payerCount} /> : formatCount(books.payerCount)}
+                    </td>
+                    <td className="l wide-only">
+                      <span className="chips">
+                        {rowChips(row).map((chip) => (
+                          <ChipTip key={chip.key} chip={chip} />
+                        ))}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </ChipTipGroup>
+
+      <Drawer.Root open={open} onOpenChange={setOpen}>
+        <Drawer.Portal>
+          <Drawer.Backdrop className="drawer-backdrop" />
+          <Drawer.Viewport className="drawer-viewport">
+            <Drawer.Popup className="drawer">
+              <div className="drawer-handle" aria-hidden="true" />
+              {selected && (
+                <Drawer.Content className="drawer-content">
+                  <div className="drawer-head">
+                    <Drawer.Title className="drawer-title" dir="auto">
+                      {selectedName ?? "unclaimed"}
+                    </Drawer.Title>
+                    <Drawer.Description className="drawer-sub">
+                      {network} · {selected.books.accountId} · {selected.reviewed ? "reviewed" : "unreviewed"}
+                    </Drawer.Description>
+                    <div className="actions">
+                      <CopyButton value={selected.books.accountId} done="Account id copied" className="btn quiet">
+                        Copy id
+                      </CopyButton>
+                      <Link className="btn quiet" href={accountHref(network, selected.books.accountId, win, scenario)}>
+                        Open full page
+                      </Link>
+                      <Drawer.Close className="btn quiet push">Close</Drawer.Close>
+                    </div>
+                  </div>
+                  <div className="drawer-body">
+                    {current === null && <p className="note loading">Loading the account…</p>}
+                    {current !== null && "error" in current && (
+                      <p className="note">Could not load this account. Open the full page instead.</p>
+                    )}
+                    {current !== null && "view" in current && (
+                      // Content that was ready when the drawer opened rides in with it.
+                      // Only content that arrives after it fades in, so it does not pop.
+                      <div className={current.late ? "arrive" : undefined}>
+                        <AccountDetail view={current.view} />
+                      </div>
+                    )}
+                  </div>
+                </Drawer.Content>
+              )}
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    </>
+  );
+}
