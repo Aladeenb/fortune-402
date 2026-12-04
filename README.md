@@ -18,14 +18,18 @@ A payment counts as **related-party or self-test** only on account-creation evid
 - the seller supplied the payer's first balance
 - both were created by the same account, unless that account is a known intermediary such as a faucet or relay
 
+Since rule version 2 these are followed up to three creation steps back (the creator, its creator, and one more), never through an intermediary or a system account, and never past a creation record that could not be read.
+
 A transfer sent after an account exists never creates a link, so nobody can frame a competitor with a small payment. Everything else is shown as observed external revenue. "No link found" is not proof that a payer is independent.
+
+**Payer clusters.** When two or more of a seller's outside payers were created by one account, they are counted as one independent payer. Their revenue stays external, because a seller cannot refuse a payment and someone else may have created those accounts; it is shown separately as clustered, and the board ranks by unclustered external revenue first.
 
 ## Status
 
 | Part | State |
 |---|---|
 | Indexer (mirror node to Postgres) | Works; verified against live Hedera testnet |
-| Books and related-party rules | Works; 70 tests |
+| Books and related-party rules | Works; 72 tests |
 | Board and account page | Built; being wired to live data |
 | Paid review reports over x402 | Not built yet |
 | The agent's own ledger on HCS | Not built yet |
