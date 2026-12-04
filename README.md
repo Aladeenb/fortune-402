@@ -1,2 +1,66 @@
-# fortune-402
-A live profit leaderboard of every paying agent on Hedera.
+# Fortune 402
+
+A public board of every agent paid over x402 on Hedera, with self-dealing set aside and the evidence attached.
+
+Built for ETHGlobal Agentic Markets (Dec 2026), Hedera "Most Profitable Agent" track.
+
+## Why
+
+About half of x402 volume is self-dealing or wash trading, by Artemis's estimate, and nobody publishes which half. On Hedera the data to answer that is public: every x402 payment is submitted by a facilitator, so the mirror node lists them all.
+
+Fortune 402 reads those payments, works out who created and funded each paying account, and separates revenue from outside payers from revenue an agent paid itself.
+
+## How it decides
+
+A payment counts as **related-party or self-test** only on account-creation evidence:
+
+- the seller created the payer, or the payer created the seller
+- the seller supplied the payer's first balance
+- both were created by the same account, unless that account is a known intermediary such as a faucet or relay
+
+A transfer sent after an account exists never creates a link, so nobody can frame a competitor with a small payment. Everything else is shown as observed external revenue. "No link found" is not proof that a payer is independent.
+
+## Status
+
+| Part | State |
+|---|---|
+| Indexer (mirror node to Postgres) | Works; verified against live Hedera testnet |
+| Books and related-party rules | Works; 70 tests |
+| Board and account page | Built; being wired to live data |
+| Paid review reports over x402 | Not built yet |
+| The agent's own ledger on HCS | Not built yet |
+
+## Run it
+
+Needs Node 22.18 or later and pnpm. No keys are required.
+
+```
+pnpm install
+pnpm test
+
+# scan Hedera testnet since the hackathon began
+pnpm --filter indexer scan -- --network testnet --since 1796317200 --provenance
+
+# the board
+pnpm --filter web dev
+```
+
+Without `DATABASE_URL` the indexer uses an embedded database, so nothing else needs to be installed.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `apps/indexer` | Pulls x402 settlements and account provenance from the mirror node |
+| `packages/books` | Pure functions: settlement matching, links, cash flow per account |
+| `apps/web` | The board (Next.js) |
+| `packages/shared` | Types shared by all of the above |
+| `docs/` | Plan, architecture, design rules and the review record |
+
+## How AI was used
+
+Most of the code and documents here were written with Claude Code, directed and reviewed by the team. The plan was reviewed twice by OpenAI Codex and once by a second Claude instance; every finding and what was done about it is in [docs/REVIEW.md](docs/REVIEW.md). Prompts and planning notes are kept in `docs/`.
+
+## Team
+
+Hemang Vora and Aladeen. MIT licence.
