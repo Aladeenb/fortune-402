@@ -27,4 +27,7 @@ Read `docs/PLAN.md` and `docs/ARCHITECTURE.md` before changing anything. Task co
 pnpm install
 pnpm test
 pnpm typecheck
+pnpm dev          # web, agent and signer together
 ```
+
+`pnpm install` sets up a pre-commit hook that scans staged changes with gitleaks (`.gitleaks.toml`, including Hedera key formats). The hook refuses every commit when gitleaks is missing: `brew install gitleaks`. Never bypass it with `--no-verify`; CI scans every push as well.
