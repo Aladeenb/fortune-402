@@ -1,0 +1,105 @@
+// Turns a snapshot (from the file or built from Postgres) into what the pages show.
+// Pure: no file or network access here.
+
+import { SNAPSHOT_VERSION, rankRows, type Snapshot } from "@fortune402/books";
+import type { AccountId, Link, Network } from "@fortune402/shared";
+import type { AccountView, Board, Counterparty, WindowKey } from "./data";
+
+export function disconnectedBoard(network: Network, window: WindowKey): Board {
+  return {
+    network,
+    window,
+    connected: false,
+    rows: [],
+    facilitators: [],
+    watermark: null,
+    ruleVersion: null,
+    intermediaryListVersion: null,
+  };
+}
+
+/** Throws when the value is not a snapshot this build understands. */
+export function assertSnapshot(value: unknown): Snapshot {
+  const s = value as Partial<Snapshot> | null;
+  if (!s || typeof s !== "object") throw new Error("snapshot is not an object");
+  if (s.version !== SNAPSHOT_VERSION) throw new Error(`snapshot version ${String(s.version)} is not ${SNAPSHOT_VERSION}`);
+  if (typeof s.ruleVersion !== "string" || typeof s.intermediaryListVersion !== "string") {
+    throw new Error("snapshot has no rule or intermediary-list version");
+  }
+  for (const network of ["testnet", "mainnet"] as const) {
+    const n = s.networks?.[network];
+    if (!n || !Array.isArray(n.facilitators)) throw new Error(`snapshot has no ${network} section`);
+    if (n.windows !== null) {
+      for (const key of ["hackathon", "7d", "all"] as const) {
+        const w = n.windows?.[key];
+        if (!w || !Array.isArray(w.rows) || typeof w.accounts !== "object" || w.accounts === null) {
+          throw new Error(`snapshot has no ${network} ${key} window`);
+        }
+      }
+    }
+  }
+  return s as Snapshot;
+}
+
+export function boardFromSnapshot(snapshot: Snapshot, network: Network, window: WindowKey): Board {
+  const net = snapshot.networks[network];
+  const win = net.windows?.[window];
+  return {
+    network,
+    window,
+    connected: true,
+    rows: win
+      ? rankRows(win.rows).map((books) => ({
+          books,
+          name: null,
+          reviewed: false,
+          links: win.accounts[books.accountId]?.links ?? [],
+        }))
+      : [],
+    facilitators: net.facilitators,
+    watermark: net.watermark,
+    ruleVersion: snapshot.ruleVersion,
+    intermediaryListVersion: snapshot.intermediaryListVersion,
+  };
+}
+
+/** The link shown for a payer: one that moves revenue first, then an inconclusive one. */
+function mainLink(links: readonly Link[]): Link | null {
+  return links.find((l) => l.kind === "related") ?? links[0] ?? null;
+}
+
+/** Null when the account has no indexed x402 activity on that network in the window. */
+export function accountFromSnapshot(
+  snapshot: Snapshot,
+  network: Network,
+  accountId: AccountId,
+  window: WindowKey,
+): AccountView | null {
+  const win = snapshot.networks[network].windows?.[window];
+  const books = win?.rows.find((r) => r.accountId === accountId);
+  if (!win || !books) return null;
+  const account = win.accounts[accountId] ?? { links: [], counterparties: [] };
+  const counterparties: Counterparty[] = account.counterparties.map((c) => ({
+    payer: c.payer,
+    name: null,
+    memo: null,
+    paymentCount: c.paymentCount,
+    amount: { raw: c.amountRaw, usd: null },
+    creator: c.creator,
+    creatorIsSeller: c.creator === accountId,
+    createdTs: c.createdTs,
+    firstSeenTs: c.firstSeenTs,
+    link: mainLink(c.links),
+  }));
+  return {
+    window,
+    books,
+    name: null,
+    reviewed: false,
+    // Fees the account paid itself are not indexed; the facilitator pays for a settlement.
+    fees: null,
+    links: account.links,
+    counterparties,
+    reports: [],
+  };
+}
