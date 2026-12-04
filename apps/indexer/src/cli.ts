@@ -8,7 +8,7 @@ import type { Network } from "@fortune402/shared";
 import { openDb } from "./db/index";
 import type { Db } from "./db/index";
 import { MirrorClient } from "./mirror-client";
-import { resolveMissingProvenance } from "./provenance";
+import { resolveMissingAncestry, resolveMissingProvenance } from "./provenance";
 import { scanFacilitator, secondsToTs } from "./scan";
 import { ensureFacilitator, listFacilitators, listPayments, listProvenance, storedCounts, watermark } from "./store";
 
@@ -105,6 +105,16 @@ async function scan(argv: string[]): Promise<void> {
         if (r.resolved === 0) break;
       }
       console.log(JSON.stringify({ provenance: { resolved: total, unknown } }, null, 2));
+      // Then the creators of those accounts, one step per pass, up to three steps back.
+      let ancestors = 0;
+      let ancestorsUnknown = 0;
+      for (;;) {
+        const r = await resolveMissingAncestry(db, client, network, 100);
+        ancestors += r.resolved;
+        ancestorsUnknown += r.unknown;
+        if (r.resolved === 0) break;
+      }
+      console.log(JSON.stringify({ ancestry: { resolved: ancestors, unknown: ancestorsUnknown } }, null, 2));
     }
     log(`mirror-node requests: ${client.requests}`);
   } finally {
@@ -191,6 +201,8 @@ async function scanAll(db: Db, clients: Map<Network, MirrorClient>, networks: Ne
     try {
       const p = await resolveMissingProvenance(db, client, network, 50);
       if (p.resolved > 0) log(`${network}: provenance for ${p.resolved} accounts (${p.unknown} unknown)`);
+      const a = await resolveMissingAncestry(db, client, network, 50);
+      if (a.resolved > 0) log(`${network}: ancestry, ${a.resolved} creators resolved (${a.unknown} unknown)`);
     } catch (err) {
       log(`${network}: provenance failed, will retry: ${(err as Error).message}`);
     }

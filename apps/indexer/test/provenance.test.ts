@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { hardLinks } from "@fortune402/books";
+import { ancestryOf, hardLinks, provenanceIndex } from "@fortune402/books";
 import { openDb } from "../src/db/index";
 import type { OpenDb } from "../src/db/index";
-import { resolveMissingProvenance, resolveProvenance } from "../src/provenance";
+import { resolveMissingAncestry, resolveMissingProvenance, resolveProvenance } from "../src/provenance";
 import { accountsWithoutProvenance, listProvenance, upsertRecords } from "../src/store";
 import { FEE_PAYER, fakeMirror, settlement } from "./helpers";
 
@@ -186,5 +186,87 @@ describe("resolveMissingProvenance", () => {
     expect(rules(OWNED)).toEqual(["R1a:related", "R1c:related"]);
     expect(rules(HONEST)).toEqual(["R1b:inconclusive"]);
     expect(rules("0.0.99999999")).toEqual([]);
+  });
+});
+
+describe("resolveMissingAncestry", () => {
+  let handle: OpenDb;
+  beforeEach(async () => {
+    handle = await openDb();
+  });
+  afterEach(async () => {
+    await handle.close();
+  });
+
+  const PAYER = "0.0.11000010";
+  const C1 = "0.0.11000011";
+  const C2 = "0.0.11000012";
+  const C3 = "0.0.11000013";
+  const C4 = "0.0.11000014";
+  const at = (n: number) => `17960001${n}0.000000001`;
+  const CHAIN: Record<string, Creation> = {
+    [SELLER]: { createdTs: at(0), creator: PORTAL, initial: 1 },
+    [PAYER]: { createdTs: at(1), creator: C1, initial: 1 },
+    [C1]: { createdTs: at(2), creator: C2, initial: 1 },
+    [C2]: { createdTs: at(3), creator: C3, initial: 1 },
+    [C3]: { createdTs: at(4), creator: C4, initial: 1 },
+    [C4]: { createdTs: at(5), creator: PORTAL, initial: 1 },
+  };
+
+  it("stores the creation chain one step per pass, stops after three steps and at the portal", async () => {
+    await upsertRecords(handle.db, "testnet", FEE_PAYER, [
+      settlement(1796320001, {
+        transfers: [
+          { account: FEE_PAYER, amount: -383141 },
+          { account: "0.0.802", amount: 383141 },
+          { account: SELLER, amount: 100000 },
+          { account: PAYER, amount: -100000 },
+        ],
+      }),
+    ]);
+    const { client, calls } = mirrorWith(CHAIN);
+    // Nothing to do before the payer and payee themselves are resolved.
+    expect(await resolveMissingAncestry(handle.db, client, "testnet")).toEqual({ resolved: 0, unknown: 0 });
+    await resolveMissingProvenance(handle.db, client, "testnet");
+
+    expect(await resolveMissingAncestry(handle.db, client, "testnet")).toEqual({ resolved: 1, unknown: 0 });
+    expect(await resolveMissingAncestry(handle.db, client, "testnet")).toEqual({ resolved: 1, unknown: 0 });
+    const requests = calls.length;
+    expect(await resolveMissingAncestry(handle.db, client, "testnet")).toEqual({ resolved: 0, unknown: 0 });
+    expect(calls).toHaveLength(requests);
+
+    const provenance = await listProvenance(handle.db, "testnet");
+    // The payer, the seller, and the creators one and two steps back. C3 is named in C2's
+    // row; its own record and C4 are beyond three steps, and the portal is never fetched.
+    expect(provenance.map((p) => p.accountId).sort()).toEqual([SELLER, PAYER, C1, C2].sort());
+    expect(calls.some((c) => c.includes(C3) || c.includes(C4) || c.includes(`/accounts/${PORTAL}?`))).toBe(false);
+
+    const chain = ancestryOf(PAYER, provenanceIndex(provenance, "testnet"), "testnet");
+    expect(chain.end).toBe("limit");
+    expect(chain.steps).toEqual([
+      { account: PAYER, creator: C1, createdTs: at(1) },
+      { account: C1, creator: C2, createdTs: at(2) },
+      { account: C2, creator: C3, createdTs: at(3) },
+    ]);
+  });
+
+  it("stores an ancestor it cannot read as unknown and does not ask again", async () => {
+    await upsertRecords(handle.db, "testnet", FEE_PAYER, [
+      settlement(1796320001, {
+        transfers: [
+          { account: FEE_PAYER, amount: -383141 },
+          { account: "0.0.802", amount: 383141 },
+          { account: SELLER, amount: 100000 },
+          { account: PAYER, amount: -100000 },
+        ],
+      }),
+    ]);
+    const { client } = mirrorWith({ [SELLER]: CHAIN[SELLER]!, [PAYER]: CHAIN[PAYER]! });
+    await resolveMissingProvenance(handle.db, client, "testnet");
+    expect(await resolveMissingAncestry(handle.db, client, "testnet")).toEqual({ resolved: 1, unknown: 1 });
+    expect(await resolveMissingAncestry(handle.db, client, "testnet")).toEqual({ resolved: 0, unknown: 0 });
+    const chain = ancestryOf(PAYER, provenanceIndex(await listProvenance(handle.db, "testnet"), "testnet"), "testnet");
+    expect(chain).toMatchObject({ end: "unknown" });
+    expect(chain.steps).toHaveLength(1);
   });
 });
