@@ -157,28 +157,52 @@ describe("provenanceFromCreation", () => {
     }
   });
 
-  it("an auto-created account takes its funder from the parent transfer and is marked inferred", () => {
-    const parentTs = "1796100000.000000004";
+  describe("an account created as a side effect (nonce above 0)", () => {
     const txId = `${OWNER}-1796099990-000000001`;
-    const child = creation({ transaction_id: txId, nonce: 1, parent_consensus_timestamp: parentTs, transfers: [] });
-    const parent = record({
-      consensus_timestamp: parentTs,
-      transaction_id: txId,
-      transfers: [
-        { account: "0.0.98", amount: 500000 },
-        { account: OWNER, amount: -1000500000 },
-        { account: PAYER, amount: 1000000000 },
-      ],
+    const child = creation({ transaction_id: txId, nonce: 1, transfers: [] });
+    const main = (over = {}) =>
+      record({
+        consensus_timestamp: "1796100000.000000006",
+        transaction_id: txId,
+        transfers: [
+          { account: "0.0.98", amount: 500000 },
+          { account: OWNER, amount: -1000500000 },
+          { account: PAYER, amount: 1000000000 },
+        ],
+        ...over,
+      });
+
+    it("a transfer to an alias: creator from the transaction id, funder from the transfer, inferred", () => {
+      expect(provenanceFromCreation("testnet", PAYER, createdTs, [child], [child, main()])).toMatchObject({
+        creator: OWNER,
+        initialFunder: OWNER,
+        confidence: "inferred",
+      });
     });
-    expect(provenanceFromCreation("testnet", PAYER, createdTs, [child], [parent])).toMatchObject({
-      creator: OWNER,
-      initialFunder: OWNER,
-      confidence: "inferred",
+
+    it("through a relay: the transaction id names the relay, so the creator is the sender that paid", () => {
+      const relay = "0.0.7314364";
+      const relayTx = `${relay}-1796099990-000000001`;
+      const viaRelay = [
+        creation({ transaction_id: relayTx, nonce: 1, transfers: [] }),
+        main({ transaction_id: relayTx, name: "ETHEREUMTRANSACTION" }),
+      ];
+      expect(provenanceFromCreation("testnet", PAYER, createdTs, viaRelay, viaRelay)).toMatchObject({
+        creator: OWNER,
+        initialFunder: OWNER,
+        confidence: "inferred",
+      });
     });
-    expect(provenanceFromCreation("testnet", PAYER, createdTs, [child])).toMatchObject({
-      creator: OWNER,
-      initialFunder: null,
-      confidence: "inferred",
+
+    it("unknown without the nonce-0 record, when it failed, or when it is some other kind", () => {
+      const cases = [[], [child], [child, main({ result: "FAIL_INVALID" })], [child, main({ name: "CONTRACTCALL" })]];
+      for (const same of cases) {
+        expect(provenanceFromCreation("testnet", PAYER, createdTs, [child], same)).toMatchObject({
+          creator: null,
+          initialFunder: null,
+          confidence: "unknown",
+        });
+      }
     });
   });
 

@@ -122,4 +122,15 @@ export class MirrorClient {
     const page = await this.get<TransactionsPage>(`/api/v1/transactions?timestamp=${consensusTs}`);
     return page.transactions ?? [];
   }
+
+  /** Every record that shares this transaction id (parent and child records). */
+  async getTransactionsById(transactionId: string): Promise<MirrorTransaction[]> {
+    try {
+      const page = await this.get<TransactionsPage>(`/api/v1/transactions/${transactionId}`);
+      return page.transactions ?? [];
+    } catch (err) {
+      if (err instanceof MirrorHttpError && err.status === 404) return [];
+      throw err;
+    }
+  }
 }

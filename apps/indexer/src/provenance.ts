@@ -10,6 +10,7 @@ import { accountsWithoutProvenance, upsertProvenance } from "./store";
  *
  *   GET /api/v1/accounts/{id}                      -> created_timestamp
  *   GET /api/v1/transactions?timestamp={created}   -> the CRYPTOCREATEACCOUNT record
+ *   GET /api/v1/transactions/{transaction id}      -> only when that record is a child
  *
  * Returns "unknown" when the account or its creation record cannot be found. It never
  * guesses, and it never looks at anything after creation. Network errors are thrown so
@@ -26,11 +27,11 @@ export async function resolveProvenance(
 
   const atCreation = await client.getTransactionsAt(createdTs);
   const creation = atCreation.find((r) => r.name === "CRYPTOCREATEACCOUNT" && r.entity_id === accountId);
-  let parent: MirrorTransaction[] = [];
-  if (creation && creation.nonce > 0 && creation.parent_consensus_timestamp) {
-    parent = await client.getTransactionsAt(creation.parent_consensus_timestamp);
+  let sameTransaction: MirrorTransaction[] = [];
+  if (creation && creation.nonce > 0) {
+    sameTransaction = await client.getTransactionsById(creation.transaction_id);
   }
-  return provenanceFromCreation(network, accountId, createdTs, atCreation, parent);
+  return provenanceFromCreation(network, accountId, createdTs, atCreation, sameTransaction);
 }
 
 /** Resolve and store provenance for payers and payees that have none yet. */

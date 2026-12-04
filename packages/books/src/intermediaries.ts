@@ -11,13 +11,13 @@ import type { AccountId, Network } from "@fortune402/shared";
 export interface Intermediary {
   network: Network;
   accountId: AccountId;
-  kind: "portal" | "facilitator" | "exchange";
+  kind: "portal" | "facilitator" | "relay" | "exchange";
   label: string;
   evidence: string;
 }
 
 /** Bump on every change to the list. Reports name the version they used. */
-export const INTERMEDIARY_LIST_VERSION = "1";
+export const INTERMEDIARY_LIST_VERSION = "2";
 
 export const INTERMEDIARIES: ReadonlyArray<Intermediary> = [
   {
@@ -55,6 +55,14 @@ export const INTERMEDIARIES: ReadonlyArray<Intermediary> = [
     kind: "facilitator",
     label: "Launa fee payer",
     evidence: "Listed as fee payer by the Launa testnet /supported endpoint.",
+  },
+  {
+    network: "testnet",
+    accountId: "0.0.7314364",
+    kind: "relay",
+    label: "JSON-RPC relay operator",
+    evidence:
+      "Live probe, Dec 4: the account in the transaction id of ETHEREUMTRANSACTION records that auto-created five unrelated accounts and three contracts, each paid for by a different sender.",
   },
 ];
 

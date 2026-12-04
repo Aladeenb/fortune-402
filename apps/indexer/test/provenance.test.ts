@@ -107,6 +107,46 @@ describe("resolveProvenance", () => {
   });
 });
 
+describe("resolveProvenance for a portal-style account", () => {
+  it("fetches the whole transaction when the creation record is a child", async () => {
+    const txId = "0.0.2-1796000000-000000001";
+    const child = {
+      consensus_timestamp: "1796000040.000000001",
+      transaction_id: txId,
+      name: "CRYPTOCREATEACCOUNT",
+      result: "SUCCESS",
+      nonce: 1,
+      entity_id: HONEST,
+      transfers: [],
+    };
+    const main = {
+      consensus_timestamp: "1796000040.000000002",
+      transaction_id: txId,
+      name: "CRYPTOTRANSFER",
+      result: "SUCCESS",
+      nonce: 0,
+      entity_id: null,
+      transfers: [
+        { account: "0.0.98", amount: 100 },
+        { account: PORTAL, amount: -100000000100 },
+        { account: HONEST, amount: 100000000000 },
+      ],
+    };
+    const { client, calls } = fakeMirror((path) => {
+      if (path.startsWith("/api/v1/accounts/")) return { body: { account: HONEST, created_timestamp: child.consensus_timestamp } };
+      if (path.includes("?timestamp=")) return { body: { transactions: [child], links: { next: null } } };
+      if (path === `/api/v1/transactions/${txId}`) return { body: { transactions: [child, main] } };
+      return undefined;
+    });
+    expect(await resolveProvenance(client, "testnet", HONEST)).toMatchObject({
+      creator: PORTAL,
+      initialFunder: PORTAL,
+      confidence: "inferred",
+    });
+    expect(calls).toHaveLength(3);
+  });
+});
+
 describe("resolveMissingProvenance", () => {
   let handle: OpenDb;
   beforeEach(async () => {
