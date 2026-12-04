@@ -12,6 +12,9 @@ import type {
   Network,
 } from "@fortune402/shared";
 import { fixtureSource } from "./fixtures";
+import { STRESS_SOURCES, type Scenario } from "./fixtures-stress";
+
+export type { Scenario };
 
 export type WindowKey = "hackathon" | "7d" | "all";
 
@@ -104,6 +107,25 @@ const source: DataSource = fixtureSource;
 export const getBoard: DataSource["getBoard"] = (network, window) => source.getBoard(network, window);
 export const getAccount: DataSource["getAccount"] = (network, accountId, window) =>
   source.getAccount(network, accountId, window);
+
+/**
+ * Worst-case data sets for layout testing ("?data=worst"). Never on in production unless
+ * the server is started with F402_STRESS=1, which is how the production build is checked.
+ */
+export function stressEnabled(): boolean {
+  return process.env.NODE_ENV !== "production" || process.env.F402_STRESS === "1";
+}
+
+export const SCENARIOS: readonly Scenario[] = ["demo", "worst", "empty", "one", "many"];
+
+export function parseScenario(value: unknown): Scenario {
+  if (!stressEnabled()) return "demo";
+  return SCENARIOS.find((s) => s === value) ?? "demo";
+}
+
+export function dataFor(scenario: Scenario): DataSource {
+  return scenario === "demo" ? source : STRESS_SOURCES[scenario];
+}
 
 export function parseNetwork(value: unknown): Network | null {
   return value === "mainnet" || value === "testnet" ? value : null;

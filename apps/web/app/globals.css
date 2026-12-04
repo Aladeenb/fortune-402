@@ -1,4 +1,5 @@
-/* Fortune 402. Look and motion rules: docs/DESIGN.md. Ported from docs/wireframes/wireframe.css. */
+/* Fortune 402. Look: docs/DESIGN.md, ported from docs/wireframes/wireframe.css.
+   Reasons for the interaction details are in the comments beside them. */
 
 :root {
   --paper: #f6f1e6;
@@ -14,10 +15,20 @@
   --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Motion. Nothing runs longer than 300 ms. */
-  --press: 120ms;
-  --tip: 160ms;
-  --drawer: 280ms;
+  /* Easing. Strong variants of ease-out and ease-in-out; the built-in keywords are too soft. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Durations. Nothing runs longer than 300 ms (docs/DESIGN.md). */
+  --press: 140ms;
+  --hover: 120ms;
+  --tip: 150ms;
+  --arrive: 200ms;
+  --drawer-in: 300ms;
+  --drawer-out: 240ms;
+
+  color-scheme: light;
 }
 
 * {
@@ -26,6 +37,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* The browser's grey flash on tap fights the press states below. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -33,17 +46,31 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 15px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+a,
+button {
+  /* No double-tap zoom on controls, so a tap fires at once. */
+  touch-action: manipulation;
+}
+
+button,
+.btn,
+.tabs a,
+.stress a {
+  /* A long press on a control should not select its label. Content stays selectable. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 a {
   color: inherit;
   text-underline-offset: 2px;
   text-decoration-color: var(--rule);
-  transition: text-decoration-color var(--press) ease;
-}
-
-a:hover {
-  text-decoration-color: currentColor;
+  transition: text-decoration-color var(--hover) ease;
 }
 
 :focus-visible {
@@ -51,10 +78,20 @@ a:hover {
   outline-offset: 2px;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
 .wrap {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 28px 32px 40px;
+  padding: 28px max(32px, env(safe-area-inset-right, 0px)) 40px max(32px, env(safe-area-inset-left, 0px));
 }
 
 /* Sample-data marker. Stays on screen while fixtures are in use. */
@@ -82,6 +119,7 @@ a:hover {
 .mast {
   display: inline-block;
   font: 700 44px/1 var(--serif);
+  /* Open tracking is the newspaper nameplate. Other headings are set tighter. */
   letter-spacing: 0.02em;
   text-decoration: none;
   margin: 0;
@@ -99,6 +137,7 @@ a:hover {
   color: var(--muted);
   margin: 6px 0 0;
   font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 .tag .mono {
@@ -107,7 +146,7 @@ a:hover {
   color: var(--ink);
 }
 
-/* Tabs. They switch at once: no transition, by rule. */
+/* Tabs. They switch at once: no transition and no sliding indicator, by rule. */
 .bar {
   display: flex;
   gap: 12px 18px;
@@ -119,6 +158,7 @@ a:hover {
 
 .tabs {
   display: flex;
+  flex: none;
   border: 1px solid var(--ink);
   border-radius: 4px;
   overflow: hidden;
@@ -130,6 +170,11 @@ a:hover {
   text-decoration: none;
   white-space: nowrap;
   transition: none;
+}
+
+/* Feedback the moment the finger or button goes down; the switch itself follows on release. */
+.tabs a:active {
+  background: rgba(23, 21, 15, 0.12);
 }
 
 .tabs a[aria-current="page"] {
@@ -147,6 +192,7 @@ a:hover {
 
 .meta {
   color: var(--muted);
+  min-width: 0;
 }
 
 /* Layout */
@@ -157,14 +203,30 @@ a:hover {
   align-items: start;
 }
 
+.grid > * {
+  min-width: 0;
+}
+
 .two {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 22px;
   align-items: start;
 }
 
 /* Tables */
+.table-wrap {
+  /* A row of very large figures scrolls sideways inside the card instead of widening the page. */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background: var(--card);
+  border: 1px solid var(--rule);
+}
+
+.table-wrap table {
+  border: 0;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -200,25 +262,44 @@ td.l {
   text-align: left;
 }
 
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
+/* Figures are never cut or wrapped mid-number: people compare them. */
 .line {
   display: block;
   white-space: nowrap;
+}
+
+.unit {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+number-flow-react {
+  font-variant-numeric: tabular-nums;
+  /* The digit mask adds height above and below; keep rows the height of their text. */
+  --number-flow-mask-height: 0.15em;
+  line-height: 1.2;
+}
+
+number-flow-react::part(suffix) {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.02em;
 }
 
 .id {
   display: block;
   font: 12px/1.4 var(--mono);
   color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.id.pair span {
+  display: block;
 }
 
 .rank {
   font: 700 20px/1.1 var(--serif);
   width: 1%;
+  white-space: nowrap;
 }
 
 .pos {
@@ -237,28 +318,26 @@ td.l {
 .agent {
   display: block;
   text-decoration: none;
-}
-
-.agent strong,
-.id.pair span {
-  display: block;
-  white-space: nowrap;
-}
-
-.unit {
-  font: 600 11px/1 var(--mono);
-  letter-spacing: 0.02em;
+  /* Names wrap rather than push the figures off the row. */
+  min-width: 8.5em;
+  max-width: 16em;
 }
 
 .agent strong {
+  /* Two lines identify an agent; the full name is on the account page and in the title. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 2px;
-  transition: text-decoration-color var(--press) ease;
+  transition: text-decoration-color var(--hover) ease;
 }
 
-.agent:hover strong {
-  text-decoration-color: currentColor;
+.agent:active {
+  opacity: 0.6;
 }
 
 /* Chips */
@@ -266,10 +345,12 @@ td.l {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  min-width: 11em;
 }
 
 .chip {
   display: inline-block;
+  flex: none;
   font: 600 11px/1 var(--mono);
   padding: 4px 7px;
   border-radius: 3px;
@@ -295,41 +376,53 @@ td.l {
 }
 
 button.chip {
+  position: relative;
   cursor: help;
-  transition: background-color var(--press) ease;
+  transition: background-color var(--hover) ease;
 }
 
-button.chip:hover,
-button.chip[aria-expanded="true"] {
+/* A larger target than the 19 px chip, without moving its neighbours. */
+button.chip::after {
+  content: "";
+  position: absolute;
+  inset: -3px -2px;
+}
+
+button.chip[data-popup-open] {
   background: var(--paper);
 }
 
-/* Tooltips. The first waits, then fades in from its chip. A neighbour opens at once (no .anim). */
-.tip-anchor {
-  position: relative;
-  display: inline-block;
-}
-
+/* Tooltips (Base UI). The first waits, then grows 150 ms from its chip. Once one is open a
+   neighbour is marked data-instant and appears with no animation at all. */
 .tip {
-  position: absolute;
-  z-index: 10;
-  bottom: calc(100% + 7px);
-  left: 0;
   width: max-content;
-  max-width: 260px;
+  max-width: min(280px, calc(100vw - 20px));
   padding: 8px 10px;
   background: var(--ink);
   color: var(--paper);
   border-radius: 4px;
   font: 12.5px/1.4 var(--sans);
   text-align: left;
-  white-space: normal;
-  pointer-events: none;
-  transform-origin: 16px 100%;
+  overflow-wrap: anywhere;
+  transform-origin: var(--transform-origin);
+  transition:
+    transform var(--tip) var(--ease-out),
+    opacity var(--tip) var(--ease-out);
 }
 
-.tip.anim {
-  animation: tip-in var(--tip) ease-out;
+.tip[data-starting-style],
+.tip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+/* Leaving is quicker than arriving. */
+.tip[data-ending-style] {
+  transition-duration: 100ms;
+}
+
+.tip[data-instant] {
+  transition-duration: 0ms;
 }
 
 .tip b {
@@ -345,17 +438,6 @@ button.chip[aria-expanded="true"] {
   opacity: 0.75;
 }
 
-@keyframes tip-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 /* Cards */
 .card {
   background: var(--card);
@@ -368,12 +450,14 @@ button.chip[aria-expanded="true"] {
 .card h3 {
   margin: 0 0 8px;
   font: 700 17px/1.25 var(--serif);
+  letter-spacing: -0.005em;
 }
 
 .card p {
   margin: 0 0 10px;
   color: var(--muted);
   font-size: 13.5px;
+  max-width: 65ch;
 }
 
 .card p:last-child {
@@ -388,14 +472,19 @@ button.chip[aria-expanded="true"] {
 .card p.reason {
   color: var(--ink);
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 8px;
   align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.card.empty {
+  padding: 28px 20px;
 }
 
 .kv {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   gap: 5px 10px;
   font-size: 13.5px;
   margin: 0;
@@ -407,9 +496,16 @@ button.chip[aria-expanded="true"] {
 
 .kv dd {
   margin: 0;
+  min-width: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* In a narrow card a very long figure may take a second line; it is never cut. */
+.kv dd .line {
+  white-space: normal;
 }
 
 .kv dd.mono {
@@ -417,10 +513,23 @@ button.chip[aria-expanded="true"] {
   font-size: 12.5px;
 }
 
+.kv dd .sub {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.kv.report + .kv.report {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
 .note {
   font-size: 12.5px;
   color: var(--muted);
   margin: 8px 0 0;
+  max-width: 76ch;
 }
 
 .narrow-only {
@@ -429,6 +538,7 @@ button.chip[aria-expanded="true"] {
 
 h2.section {
   font: 700 22px/1.2 var(--serif);
+  letter-spacing: -0.01em;
   margin: 22px 0 10px;
 }
 
@@ -442,7 +552,7 @@ h2.section {
   background: #1d1b16;
   color: #efe9da;
   padding: 12px;
-  padding-bottom: 44px;
+  padding-bottom: 48px;
   border-radius: 4px;
   font: 11.5px/1.5 var(--mono);
   white-space: pre-wrap;
@@ -455,13 +565,15 @@ h2.section {
   bottom: 8px;
 }
 
-/* Buttons. Press scales to 0.97. */
+/* Buttons. A press scales to 0.97 so the page feels like it heard the click. */
 .btn {
   appearance: none;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-height: 30px;
   font: 600 12px/1 var(--mono);
   letter-spacing: 0.04em;
   padding: 7px 10px;
@@ -471,15 +583,12 @@ h2.section {
   color: var(--ink);
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
   transition:
-    transform var(--press) ease-out,
-    background-color var(--press) ease,
-    color var(--press) ease;
-}
-
-.btn:hover {
-  background: var(--ink);
-  color: var(--paper);
+    transform var(--press) var(--ease-out),
+    background-color var(--hover) ease,
+    color var(--hover) ease,
+    border-color var(--hover) ease;
 }
 
 .btn:active {
@@ -492,21 +601,12 @@ h2.section {
   color: #efe9da;
 }
 
-.btn.on-dark:hover {
-  background: #efe9da;
-  color: #1d1b16;
-}
-
 .btn.quiet {
   border-color: var(--rule);
   background: transparent;
+  min-height: 26px;
   padding: 4px 7px;
   font-size: 11px;
-}
-
-.btn.quiet:hover {
-  background: var(--ink);
-  border-color: var(--ink);
 }
 
 .actions {
@@ -515,6 +615,60 @@ h2.section {
   gap: 8px;
   align-items: center;
   margin-top: 10px;
+}
+
+.actions .push {
+  margin-left: auto;
+}
+
+/* Hover styles only where a pointer can hover. On touch a tap would leave them stuck. */
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .agent:hover strong {
+    text-decoration-color: currentColor;
+  }
+
+  .tabs a:not([aria-current="page"]):hover {
+    background: rgba(23, 21, 15, 0.06);
+  }
+
+  button.chip:hover {
+    background: var(--paper);
+  }
+
+  .btn:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .btn.on-dark:hover {
+    background: #efe9da;
+    color: #1d1b16;
+  }
+
+  .btn.quiet:hover {
+    border-color: var(--ink);
+  }
+}
+
+/* Touch: grow the target to about 44 px without changing how the control looks. */
+@media (pointer: coarse) {
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
+
+  .tabs a {
+    padding-block: 11px;
+  }
+
+  .footer nav a {
+    padding-block: 8px;
+  }
 }
 
 /* Footer */
@@ -537,31 +691,69 @@ h2.section {
   gap: 4px 14px;
 }
 
-/* Drawer (Vaul). Account detail on a phone. */
-.drawer-overlay {
+/* Drawer (Base UI). Account detail on a phone. It rises from the bottom edge and leaves
+   through it; a swipe down dismisses it, faster the harder the flick. */
+.drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(23, 21, 15, 0.45);
+  min-height: 100dvh;
+  background: var(--ink);
+  opacity: calc(0.45 * (1 - var(--drawer-swipe-progress, 0)));
+  transition: opacity var(--drawer-in) var(--ease-drawer);
+}
+
+.drawer-backdrop[data-starting-style],
+.drawer-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.drawer-backdrop[data-swiping] {
+  transition-duration: 0ms;
+}
+
+.drawer-backdrop[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * var(--drawer-out));
+}
+
+.drawer-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
 }
 
 .drawer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 21;
-  display: flex;
-  flex-direction: column;
-  max-height: 88dvh;
+  /* Extra paper below the fold, so pulling the sheet up never shows a gap under it. */
+  --bleed: 3rem;
+  width: 100%;
+  max-height: calc(88dvh + var(--bleed));
+  margin-bottom: calc(-1 * var(--bleed));
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--bleed));
   background: var(--paper);
   border-top: 3px double var(--ink);
   border-radius: 10px 10px 0 0;
-  outline: none;
+  outline: 0;
+  overflow-y: auto;
+  /* Scrolling to the end of the sheet must not drag the page behind it. */
+  overscroll-behavior: contain;
+  will-change: transform;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition: transform var(--drawer-in) var(--ease-drawer);
+}
+
+.drawer[data-starting-style],
+.drawer[data-ending-style] {
+  transform: translateY(calc(100% - var(--bleed) + 2px));
+}
+
+.drawer[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * var(--drawer-out));
 }
 
 .drawer-handle {
-  flex: none;
   width: 44px;
   height: 4px;
   border-radius: 2px;
@@ -570,44 +762,94 @@ h2.section {
 }
 
 .drawer-head {
-  flex: none;
-  padding: 6px 16px 10px;
+  padding: 6px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--rule);
 }
 
-.drawer-head h2 {
+.drawer-title {
   margin: 0;
   font: 700 20px/1.2 var(--serif);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
-.drawer-head p {
+.drawer-sub {
   margin: 2px 0 0;
   font: 12px/1.4 var(--mono);
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .drawer-body {
-  overflow-y: auto;
-  padding: 14px 16px 24px;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
 }
 
 .drawer-body .two {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
 
-/* Vaul ships 500 ms. The rule here is 300 ms at most for a drawer. */
-[data-vaul-drawer],
-[data-vaul-overlay] {
-  animation-duration: var(--drawer) !important;
-  /* While a finger drags it Vaul sets "transition: none", so this only shortens the release. */
-  transition-duration: var(--drawer) !important;
+/* Detail that was not ready when the sheet opened fades up into place instead of popping.
+   Detail that was ready simply rides in with the sheet: one entrance per container. */
+.arrive {
+  transition:
+    opacity var(--arrive) var(--ease-out),
+    transform var(--arrive) var(--ease-out);
+}
+
+@starting-style {
+  .arrive {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The loading line only shows if the wait is long enough to notice. */
+.loading {
+  animation: f402-fade-in 150ms var(--ease-out) 250ms both;
+}
+
+@keyframes f402-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Sonner */
 [data-sonner-toast] {
   font-family: var(--sans) !important;
   border-radius: 4px !important;
+}
+
+/* Test-data switch. Development only; plain on purpose, it is not part of the design. */
+.stress {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  background: #d9d9d9;
+  font: 12px/1 system-ui, sans-serif;
+}
+
+.stress a {
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: #333;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: none;
+}
+
+.stress a[aria-current="page"] {
+  background: #fff;
+  color: #000;
 }
 
 @media (max-width: 1180px) {
@@ -624,7 +866,7 @@ h2.section {
 
 @media (max-width: 720px) {
   .wrap {
-    padding: 40px 14px 32px;
+    padding: 40px max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px));
   }
 
   /* The marker becomes a strip so it never covers the masthead. */
@@ -636,7 +878,7 @@ h2.section {
     border-bottom: 1.5px solid var(--red);
     border-radius: 0;
     text-align: center;
-    padding: 7px 8px;
+    padding: calc(7px + env(safe-area-inset-top, 0px)) 8px 7px;
   }
 
   .mast {
@@ -656,7 +898,7 @@ h2.section {
   }
 
   .two {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
@@ -674,12 +916,12 @@ h2.section {
     padding: 10px 8px;
   }
 
+  /* Wide enough for an account id on one line. If a huge figure needs the room, the table
+     scrolls sideways rather than squeezing the name to one letter a line. */
   .agent {
     min-height: 40px;
-  }
-
-  .agent strong {
-    white-space: normal;
+    min-width: 7em;
+    max-width: none;
   }
 
   /* Counterparties become stacked cards with their own labels. */
@@ -709,11 +951,16 @@ h2.section {
 
   table.stack td {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 12px;
     padding: 3px 0;
     border: 0;
     text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  table.stack td .line {
+    white-space: normal;
   }
 
   table.stack td::before {
@@ -741,46 +988,39 @@ h2.section {
   }
 }
 
-/* Reduced motion: keep opacity, drop movement. */
+/* Reduced motion: keep fades, drop movement. */
 @media (prefers-reduced-motion: reduce) {
   .btn:active {
     transform: none;
+    opacity: 0.7;
   }
 
-  @keyframes tip-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+  .tip[data-starting-style],
+  .tip[data-ending-style] {
+    transform: none;
   }
 
-  [data-vaul-drawer][data-state="open"] {
-    animation-name: f402-fade-in !important;
+
+  /* The sheet fades instead of sliding. A finger dragging it still moves it. */
+  .drawer {
+    transition:
+      opacity 200ms ease,
+      transform 0ms;
   }
 
-  [data-vaul-drawer][data-state="closed"] {
-    animation-name: f402-fade-out !important;
-  }
-
-  /* Sonner already drops its own transitions under this media query. */
-}
-
-@keyframes f402-fade-in {
-  from {
+  .drawer[data-starting-style],
+  .drawer[data-ending-style] {
     opacity: 0;
+    transform: translateY(0);
   }
-  to {
-    opacity: 1;
-  }
-}
 
-@keyframes f402-fade-out {
-  from {
-    opacity: 1;
+  .drawer[data-ending-style] {
+    transition-duration: 150ms, 0ms;
   }
-  to {
-    opacity: 0;
+
+  @starting-style {
+    .arrive {
+      transform: none;
+    }
   }
 }

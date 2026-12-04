@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Network } from "@fortune402/shared";
-import type { WindowKey } from "@/lib/data";
-import { NETWORKS, WINDOWS } from "@/lib/data";
+import type { Scenario, WindowKey } from "@/lib/data";
+import { NETWORKS, SCENARIOS, WINDOWS } from "@/lib/data";
 import { REPO_URL, WINDOW_LABEL } from "@/lib/format";
 
 export function SampleMarker({ show }: { show: boolean }) {
@@ -33,7 +33,11 @@ interface TabsProps<T extends string> {
   href: (item: T) => string;
 }
 
-/** Tabs are plain links, fully prefetched, with no transition: they switch at once. */
+/**
+ * Network and window tabs are navigation: each is a real, fully prefetched link whose state
+ * lives in the URL. They switch at once, with no indicator slide and no transition, because
+ * people flip them many times a minute.
+ */
 function Tabs<T extends string>({ label, items, current, text, href }: TabsProps<T>) {
   return (
     <nav className="tabs" aria-label={label}>
@@ -58,6 +62,28 @@ export function NetworkTabs({ current, href }: { current: Network; href: (n: Net
 
 export function WindowTabs({ current, href }: { current: WindowKey; href: (w: WindowKey) => string }) {
   return <Tabs label="Time window" items={WINDOWS} current={current} text={(w) => WINDOW_LABEL[w]} href={href} />;
+}
+
+const SCENARIO_LABEL: Record<Scenario, string> = {
+  demo: "Demo data",
+  worst: "Worst case",
+  empty: "Empty",
+  one: "One",
+  many: "300 rows",
+};
+
+/** Dev-only switch between the demo fixtures and the worst-case ones. Plain on purpose. */
+export function StressToggle({ show, current, href }: { show: boolean; current: Scenario; href: (s: Scenario) => string }) {
+  if (!show) return null;
+  return (
+    <nav className="stress" aria-label="Test data">
+      {SCENARIOS.map((s) => (
+        <Link key={s} href={href(s)} scroll={false} aria-current={s === current ? "page" : undefined}>
+          {SCENARIO_LABEL[s]}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 const DOCS = `${REPO_URL}/blob/main/docs/ARCHITECTURE.md`;

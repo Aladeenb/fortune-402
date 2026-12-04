@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccountDetail } from "@/components/AccountDetail";
 import { CopyButton } from "@/components/CopyButton";
-import { Footer, Masthead, SampleMarker, WindowTabs } from "@/components/Shell";
-import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
-import { accountHref, boardHref, formatTs } from "@/lib/format";
+import { Footer, Masthead, SampleMarker, StressToggle, WindowTabs } from "@/components/Shell";
+import { DEFAULT_WINDOW, dataFor, isAccountId, parseNetwork, parseScenario, parseWindow, stressEnabled } from "@/lib/data";
+import { accountHref, boardHref, cleanName, formatTs } from "@/lib/format";
 import Link from "next/link";
 
 interface Props {
@@ -25,7 +25,8 @@ export default async function AccountPage({ params, searchParams }: Props) {
   if (!network || !isAccountId(accountId)) notFound();
   const window = parseWindow(search.window) ?? DEFAULT_WINDOW;
 
-  const view = await getAccount(network, accountId, window);
+  const scenario = parseScenario(search.data);
+  const view = await dataFor(scenario).getAccount(network, accountId, window);
   if (!view) notFound();
   const { books } = view;
 
@@ -34,16 +35,17 @@ export default async function AccountPage({ params, searchParams }: Props) {
       <SampleMarker show={view.sample} />
       <div className="wrap">
         <Masthead small>
-          Hedera {network} · <span className="mono">{books.accountId}</span> · {view.name ?? "unclaimed"} ·{" "}
+          Hedera {network} · <span className="mono">{books.accountId}</span> ·{" "}
+          <span dir="auto">{cleanName(view.name) ?? "unclaimed"}</span> ·{" "}
           {view.reviewed ? "reviewed" : "unreviewed"} · window {formatTs(books.windowStart)} to{" "}
           {formatTs(books.windowEnd)}
         </Masthead>
 
         <div className="bar">
-          <Link className="btn" href={boardHref(network, window)}>
+          <Link className="btn" href={boardHref(network, window, scenario)}>
             ← Board
           </Link>
-          <WindowTabs current={window} href={(w) => accountHref(network, accountId, w)} />
+          <WindowTabs current={window} href={(w) => accountHref(network, accountId, w, scenario)} />
           <CopyButton value={books.accountId} done="Account id copied">
             Copy account id
           </CopyButton>
@@ -61,6 +63,8 @@ export default async function AccountPage({ params, searchParams }: Props) {
           </p>
         </Footer>
       </div>
+      {/* A stress account exists in one data set only, so the switch goes back to the board. */}
+      <StressToggle show={stressEnabled()} current={scenario} href={(s) => boardHref(network, window, s)} />
     </>
   );
 }

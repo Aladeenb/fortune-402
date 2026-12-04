@@ -1,8 +1,11 @@
 import type { AccountView, Money } from "@/lib/data";
-import { disputeHref, formatShortTs, formatTs, isZero, moneyLines } from "@/lib/format";
+import { cleanName, disputeHref, formatCount, formatShortTs, formatTs, isZero, moneyParts, plural } from "@/lib/format";
 import { linkLabel, linkSentence } from "@/lib/labels";
-import { Lines } from "./Lines";
+import { Amount, AmountText, Count } from "./Amount";
 import { Snippet } from "./Snippet";
+
+/** Longer payer lists are cut here; the page says so under the table. */
+const COUNTERPARTY_LIMIT = 100;
 
 /** The body of the account view. Used by the account page and by the phone drawer. */
 export function AccountDetail({ view }: { view: AccountView }) {
@@ -13,6 +16,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const paidOut: Money = { raw: books.paidOutRaw, usd: books.paidOutUsd };
   const hardLinks = links.filter((l) => l.kind === "related");
   const inconclusive = links.filter((l) => l.kind === "inconclusive");
+  const shown = counterparties.slice(0, COUNTERPARTY_LIMIT);
   const relatedPayments = counterparties
     .filter((c) => c.link?.kind === "related")
     .reduce((sum, c) => sum + c.paymentCount, 0);
@@ -25,24 +29,28 @@ export function AccountDetail({ view }: { view: AccountView }) {
           <dl className="kv">
             <dt>External revenue</dt>
             <dd className="pos">
-              <Lines lines={moneyLines(network, external)} />
+              <Amount parts={moneyParts(network, external)} />
             </dd>
             <dt>Related-party or self-test revenue (set aside)</dt>
             <dd className={isZero(related) ? "dim" : "neg"}>
-              <Lines lines={moneyLines(network, related)} />
+              <Amount parts={moneyParts(network, related)} />
             </dd>
             <dt>Paid out over x402</dt>
             <dd>
-              <Lines lines={moneyLines(network, paidOut)} />
+              <Amount parts={moneyParts(network, paidOut)} />
             </dd>
             <dt>Network fees paid</dt>
             <dd>
-              <Lines lines={moneyLines(network, view.fees)} />
+              <Amount parts={moneyParts(network, view.fees)} />
             </dd>
             <dt>Independent payers</dt>
-            <dd>{books.payerCount}</dd>
+            <dd>
+              <Count value={books.payerCount} />
+            </dd>
             <dt>Payments received</dt>
-            <dd>{books.paymentCount}</dd>
+            <dd>
+              <Count value={books.paymentCount} />
+            </dd>
           </dl>
           <p className="note">
             {network === "mainnet"
@@ -76,7 +84,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
             <p className="reason" key={`${ind.rule}-${i}`}>
               <span className="chip amber">{ind.rule}</span>
               <span>
-                {ind.text} <span className="dim">Sample: {ind.sampleSize} payments.</span>
+                {ind.text} <span className="dim">Sample: {plural(ind.sampleSize, "payment", "payments")}.</span>
               </span>
             </p>
           ))}
@@ -88,7 +96,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
           )}
           <p className="note">
             {hardLinks.length > 0
-              ? `Evidence: the creation transaction and ${relatedPayments} payments. A link of this kind is labelled related-party or self-test; most of it is a team testing its own service. `
+              ? `Evidence: the creation transaction and ${plural(relatedPayments, "payment", "payments")}. A link of this kind is labelled related-party or self-test; most of it is a team testing its own service. `
               : ""}
             R2 to R5 are descriptive indicators. They never move revenue. Rules v{books.ruleVersion}.
           </p>
@@ -101,6 +109,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
           <p>No payers in this window.</p>
         </div>
       ) : (
+        <div className="table-wrap">
         <table className="stack">
           <thead>
             <tr>
@@ -114,19 +123,21 @@ export function AccountDetail({ view }: { view: AccountView }) {
             </tr>
           </thead>
           <tbody>
-            {counterparties.map((c, i) => (
+            {shown.map((c, i) => (
               <tr key={c.payer}>
-                <td className="l skip">{i + 1}</td>
+                <td className="l skip">{formatCount(i + 1)}</td>
                 <td className="l head">
-                  <strong>{c.name ?? c.payer}</strong>
-                  {(c.name || c.memo) && (
-                    <span className="id">{c.name ? `${c.payer} · claimed` : `memo: ${c.memo}`}</span>
+                  <strong dir="auto">{cleanName(c.name) ?? c.payer}</strong>
+                  {(cleanName(c.name) || cleanName(c.memo)) && (
+                    <span className="id" dir="auto">
+                      {cleanName(c.name) ? `${c.payer} · claimed` : `memo: ${cleanName(c.memo)}`}
+                    </span>
                   )}
                 </td>
-                <td data-label="Payments">{c.paymentCount}</td>
+                <td data-label="Payments">{formatCount(c.paymentCount)}</td>
                 <td data-label="Amount">
                   <span>
-                    <Lines lines={moneyLines(network, c.amount)} />
+                    <AmountText parts={moneyParts(network, c.amount)} />
                   </span>
                 </td>
                 <td data-label="Created by">{c.creatorIsSeller ? "this account" : (c.creator ?? "unknown")}</td>
@@ -144,6 +155,12 @@ export function AccountDetail({ view }: { view: AccountView }) {
             ))}
           </tbody>
         </table>
+        </div>
+      )}
+      {counterparties.length > shown.length && (
+        <p className="note">
+          Showing the first {formatCount(shown.length)} of {plural(counterparties.length, "payer", "payers")}.
+        </p>
       )}
 
       <h2 className="section">Review reports</h2>
@@ -155,12 +172,12 @@ export function AccountDetail({ view }: { view: AccountView }) {
           </p>
         ) : (
           reports.map((r) => (
-            <dl className="kv" key={r.id}>
+            <dl className="kv report" key={r.id}>
               <dt>Published</dt>
               <dd>{formatTs(r.publishedTs)}</dd>
               <dt>HCS topic and sequence</dt>
               <dd className="mono">
-                {r.hcsTopic} #{r.hcsSequence}
+                {r.hcsTopic} #{formatCount(r.hcsSequence)}
               </dd>
               <dt>Report hash (SHA-256)</dt>
               <dd className="mono">

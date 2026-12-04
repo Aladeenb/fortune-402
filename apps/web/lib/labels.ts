@@ -3,6 +3,7 @@
 
 import type { HardRule, Indicator, IndicatorRule, Link } from "@fortune402/shared";
 import type { BoardRow } from "./data";
+import { plural } from "./format";
 
 export type Tone = "red" | "amber" | "green" | "plain";
 
@@ -58,7 +59,7 @@ function indicatorChip(ind: Indicator, i: number): ChipSpec {
     label: INDICATOR_LABEL[ind.rule],
     rule: ind.rule,
     detail: ind.text,
-    sample: `Sample: ${ind.sampleSize} ${ind.sampleSize === 1 ? "payment" : "payments"}. Descriptive only; it moves no revenue.`,
+    sample: `Sample: ${plural(ind.sampleSize, "payment", "payments")}. Descriptive only; it moves no revenue.`,
   };
 }
 
@@ -91,7 +92,7 @@ export function rowChips(row: BoardRow): ChipSpec[] {
       label: "not enough history",
       rule: null,
       detail: "Fewer than three payers or five payments in this window.",
-      sample: `Sample: ${row.books.payerCount} ${row.books.payerCount === 1 ? "payer" : "payers"}, ${row.books.paymentCount} payments.`,
+      sample: `Sample: ${plural(row.books.payerCount, "payer", "payers")}, ${plural(row.books.paymentCount, "payment", "payments")}.`,
     });
   }
   if (chips.length === 0) {

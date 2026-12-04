@@ -12,6 +12,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Paint under the notch; the stylesheet pads content back with env(safe-area-inset-*).
+  viewportFit: "cover",
+  // One colour scheme: the board is paper-coloured in light and dark settings alike.
+  colorScheme: "light",
   themeColor: "#f6f1e6",
 };
 

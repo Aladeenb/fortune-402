@@ -44,10 +44,10 @@ const WINDOW_START: Record<WindowKey, number> = {
 /** Longer windows hold more of the same traffic. Whole-number factors keep amounts exact. */
 const WINDOW_FACTOR: Record<WindowKey, number> = { hackathon: 1, "7d": 2, all: 3 };
 
-type Unit = "usdc" | "hbar";
+export type Unit = "usdc" | "hbar";
 
 /** Amounts in seeds are hundredths of the unit (cents, or 0.01 HBAR), as whole numbers. */
-interface LinkedPayerSeed {
+export interface LinkedPayerSeed {
   payer: AccountId;
   memo: string | null;
   amount: number;
@@ -55,7 +55,7 @@ interface LinkedPayerSeed {
   rules: HardRule[];
 }
 
-interface Seed {
+export interface Seed {
   accountId: AccountId;
   name: string | null;
   reviewed: boolean;
@@ -162,7 +162,16 @@ const SEEDS: Record<Network, Seed[]> = { mainnet: MAINNET, testnet: TESTNET };
 /** Stand-in for the testnet portal account, which creates most testnet accounts. */
 const PORTAL: Record<Network, AccountId> = { mainnet: "0.0.5550002", testnet: "0.0.5560002" };
 
-const OPERATOR: Record<Network, { accountId: AccountId; revenue: number; customers: number; costs: number; topic: string; unit: Unit }> = {
+export interface OperatorSeed {
+  accountId: AccountId;
+  revenue: number;
+  customers: number;
+  costs: number;
+  topic: string;
+  unit: Unit;
+}
+
+const OPERATOR: Record<Network, OperatorSeed> = {
   mainnet: { accountId: "0.0.5550100", revenue: 185, customers: 7, costs: 74, topic: "0.0.5550199", unit: "usdc" },
   testnet: { accountId: "0.0.5560100", revenue: 4600, customers: 5, costs: 1240, topic: "0.0.5560199", unit: "hbar" },
 };
@@ -211,10 +220,12 @@ function facilitators(network: Network): Facilitator[] {
   }));
 }
 
-function buildAccount(network: Network, seed: Seed, seedIndex: number, window: WindowKey): AccountView {
+function buildAccount(network: Network, seeds: Seed[], seedIndex: number, window: WindowKey): AccountView | null {
+  const seed = seeds[seedIndex];
+  if (!seed) return null;
   const f = WINDOW_FACTOR[window];
   const start = WINDOW_START[window];
-  const names = new Map(SEEDS[network].map((s) => [s.accountId, s.name]));
+  const names = new Map(seeds.map((s) => [s.accountId, s.name]));
 
   const linkFor = (payer: AccountId, rule: HardRule, kind: Link["kind"], offsetMin: number): Link => ({
     network,
@@ -250,7 +261,7 @@ function buildAccount(network: Network, seed: Seed, seedIndex: number, window: W
   amounts.forEach((amount, i) => {
     const payer = `0.0.${prefix(network)}${2000 + seedIndex * 40 + i}`;
     // On the sample board the top seller is also a customer of two others.
-    const known = i === 0 && seedIndex > 0 && seedIndex % 3 === 0 ? SEEDS[network][0] : undefined;
+    const known = i === 0 && seedIndex > 0 && seedIndex % 3 === 0 ? seeds[0] : undefined;
     const id = known ? known.accountId : payer;
     const inconclusive = seed.inconclusive === true && i === 0;
     const link = inconclusive ? linkFor(id, "R1b", "inconclusive", 300) : null;
@@ -342,8 +353,7 @@ function compareDesc(a: [bigint, bigint], b: [bigint, bigint]): number {
   return 0;
 }
 
-function operator(network: Network, window: WindowKey): OperatorDisclosure {
-  const o = OPERATOR[network];
+function operator(network: Network, o: OperatorSeed, window: WindowKey): OperatorDisclosure {
   const f = WINDOW_FACTOR[window];
   return {
     accountId: o.accountId,
@@ -354,27 +364,43 @@ function operator(network: Network, window: WindowKey): OperatorDisclosure {
   };
 }
 
-export const fixtureSource: DataSource = {
-  async getBoard(network, window): Promise<Board> {
-    const views = SEEDS[network].map((seed, i) => buildAccount(network, seed, i, window));
-    views.sort((a, b) => compareDesc(rankKey(a), rankKey(b)));
-    const rows: BoardRow[] = views.map((v) => ({ books: v.books, name: v.name, reviewed: v.reviewed, links: v.links }));
-    return {
-      network,
-      window,
-      rows,
-      facilitators: facilitators(network),
-      watermark: ts(WATERMARK),
-      ruleVersion: RULE_VERSION,
-      operator: operator(network, window),
-      sample: true,
-    };
-  },
+export interface SourceOptions {
+  seeds: Record<Network, Seed[]>;
+  operator?: Record<Network, OperatorSeed>;
+  /** Last touch on a built view, for shapes the seeds cannot express. */
+  patch?: (view: AccountView) => AccountView;
+}
 
-  async getAccount(network, accountId, window = "hackathon"): Promise<AccountView | null> {
-    const index = SEEDS[network].findIndex((s) => s.accountId === accountId);
-    const seed = SEEDS[network][index];
-    if (!seed) return null;
-    return buildAccount(network, seed, index, window);
-  },
-};
+/** Builds a DataSource from seeds. The stress fixtures reuse it with worst-case seeds. */
+export function makeSource({ seeds, operator: op = OPERATOR, patch = (v) => v }: SourceOptions): DataSource {
+  const build = (network: Network, index: number, window: WindowKey) => {
+    const view = buildAccount(network, seeds[network], index, window);
+    return view ? patch(view) : null;
+  };
+  return {
+    async getBoard(network, window): Promise<Board> {
+      const views = seeds[network]
+        .map((_, i) => build(network, i, window))
+        .filter((v): v is AccountView => v !== null);
+      views.sort((a, b) => compareDesc(rankKey(a), rankKey(b)));
+      const rows: BoardRow[] = views.map((v) => ({ books: v.books, name: v.name, reviewed: v.reviewed, links: v.links }));
+      return {
+        network,
+        window,
+        rows,
+        facilitators: facilitators(network),
+        watermark: ts(WATERMARK),
+        ruleVersion: RULE_VERSION,
+        operator: operator(network, op[network], window),
+        sample: true,
+      };
+    },
+
+    async getAccount(network, accountId, window = "hackathon"): Promise<AccountView | null> {
+      const index = seeds[network].findIndex((s) => s.accountId === accountId);
+      return index === -1 ? null : build(network, index, window);
+    },
+  };
+}
+
+export const fixtureSource: DataSource = makeSource({ seeds: SEEDS });
