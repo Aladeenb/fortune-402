@@ -1,5 +1,8 @@
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { buildSnapshot, rankRows } from "@fortune402/books";
 import { FACILITATORS } from "@fortune402/shared";
 import type { Network } from "@fortune402/shared";
 import { openDb } from "./db/index";
@@ -7,7 +10,7 @@ import type { Db } from "./db/index";
 import { MirrorClient } from "./mirror-client";
 import { resolveMissingProvenance } from "./provenance";
 import { scanFacilitator, secondsToTs } from "./scan";
-import { ensureFacilitator, storedCounts, watermark } from "./store";
+import { ensureFacilitator, listFacilitators, listPayments, listProvenance, storedCounts, watermark } from "./store";
 
 /** 2026-12-03 17:00 UTC. Backfills start here unless INDEXED_SINCE says otherwise. */
 const DEFAULT_INDEXED_SINCE = 1796317200;
@@ -109,6 +112,65 @@ async function scan(argv: string[]): Promise<void> {
   }
 }
 
+/**
+ * Write everything the board and the account pages show to one JSON file. The web app
+ * reads it when it cannot open the database itself: an embedded PGlite directory can be
+ * open in one process only.
+ */
+async function snapshot(argv: string[]): Promise<void> {
+  const { values } = parseArgs({ args: argv, options: { out: { type: "string" } } });
+  if (!values.out) throw new Error("--out <file> is required");
+  // pnpm runs the script in the package directory; a relative path means where the user stood.
+  const out = resolve(process.env.INIT_CWD || process.cwd(), values.out);
+
+  const { db, kind, close } = await open();
+  try {
+    const networks: Network[] = ["testnet", "mainnet"];
+    const payments = (await Promise.all(networks.map((n) => listPayments(db, n)))).flat();
+    const provenance = (await Promise.all(networks.map((n) => listProvenance(db, n)))).flat();
+    const facilitators = await listFacilitators(db);
+    const snap = buildSnapshot({ payments, provenance, facilitators });
+
+    mkdirSync(dirname(out), { recursive: true });
+    // Write beside the target and rename, so a reader never sees half a file.
+    const tmp = `${out}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify(snap));
+    renameSync(tmp, out);
+
+    console.log(
+      JSON.stringify(
+        {
+          out,
+          database: kind,
+          generatedAt: snap.generatedAt,
+          ruleVersion: snap.ruleVersion,
+          intermediaryListVersion: snap.intermediaryListVersion,
+          networks: Object.fromEntries(
+            networks.map((n) => {
+              const net = snap.networks[n];
+              return [
+                n,
+                {
+                  facilitators: net.facilitators.length,
+                  watermark: net.watermark,
+                  payments: payments.filter((p) => p.network === n).length,
+                  boardRows: Object.fromEntries(
+                    Object.entries(net.windows ?? {}).map(([key, w]) => [key, rankRows(w.rows).length]),
+                  ),
+                },
+              ];
+            }),
+          ),
+        },
+        null,
+        2,
+      ),
+    );
+  } finally {
+    await close();
+  }
+}
+
 async function scanAll(db: Db, clients: Map<Network, MirrorClient>, networks: Network[]): Promise<void> {
   for (const network of networks) {
     const client = clients.get(network)!;
@@ -170,8 +232,9 @@ async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2).filter((a) => a !== "--");
   if (command === "start") return start();
   if (command === "scan") return scan(rest);
+  if (command === "snapshot") return snapshot(rest);
   console.error(
-    "usage:\n  indexer start\n  indexer scan --network <testnet|mainnet> --since <unix seconds> [--until <unix seconds>] [--fee-payer <id>] [--provenance]",
+    "usage:\n  indexer start\n  indexer scan --network <testnet|mainnet> --since <unix seconds> [--until <unix seconds>] [--fee-payer <id>] [--provenance]\n  indexer snapshot --out <file>",
   );
   process.exitCode = 2;
 }
