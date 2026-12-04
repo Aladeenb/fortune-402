@@ -4,13 +4,14 @@ import { Drawer } from "@base-ui/react/drawer";
 import Link from "next/link";
 import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import type { Network } from "@fortune402/shared";
-import type { AccountView, BoardRow, Money, Scenario, WindowKey } from "@/lib/data";
-import { accountHref, cleanName, formatCount, isZero, moneyParts, sameMoney } from "@/lib/format";
+import type { AccountView, BoardRow, Money, WindowKey } from "@/lib/data";
+import { accountHref, cleanName, formatCount, hashscanAccount, hashscanTx, isZero, moneyParts, sameMoney } from "@/lib/format";
 import { rowChips } from "@/lib/labels";
 import { AccountDetail } from "./AccountDetail";
 import { Amount, AmountText, Count } from "./Amount";
 import { ChipTip, ChipTipGroup } from "./ChipTip";
 import { CopyButton } from "./CopyButton";
+import { Ext } from "./Ext";
 
 /** Rows whose figures roll when they change. A 300-row board froze for seconds with all of them rolling. */
 const ROLLING_ROWS = 40;
@@ -45,19 +46,17 @@ type Detail = { key: string; view: AccountView; late: boolean } | { key: string;
 interface Props {
   network: Network;
   window: WindowKey;
-  scenario: Scenario;
   rows: BoardRow[];
 }
 
-export function BoardTable({ network, window: win, scenario, rows }: Props) {
+export function BoardTable({ network, window: win, rows }: Props) {
   const [selected, setSelected] = useState<BoardRow | null>(null);
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
 
-  const keyOf = (accountId: string) => `${scenario}/${network}/${accountId}/${win}`;
+  const keyOf = (accountId: string) => `${network}/${accountId}/${win}`;
   const urlOf = (accountId: string) => {
     const params = new URLSearchParams({ window: win });
-    if (scenario !== "demo") params.set("data", scenario);
     return `/api/account/${network}/${encodeURIComponent(accountId)}?${params.toString()}`;
   };
 
@@ -126,7 +125,7 @@ export function BoardTable({ network, window: win, scenario, rows }: Props) {
   const agentLink = (row: BoardRow, className: string, children: ReactNode) => (
     <Link
       className={className}
-      href={accountHref(network, row.books.accountId, win, scenario)}
+      href={accountHref(network, row.books.accountId, win)}
       onPointerDown={(e) => onAgentPress(e, row)}
       onClick={(e) => onAgentClick(e, row)}
     >
@@ -164,6 +163,8 @@ export function BoardTable({ network, window: win, scenario, rows }: Props) {
                 const Figure = rolls ? Amount : AmountText;
                 const external: Money = { raw: books.externalRaw, usd: books.externalUsd };
                 const related: Money = { raw: books.relatedRaw, usd: books.relatedUsd };
+                // The creation transaction behind the first link that set revenue aside.
+                const evidence = row.links.find((l) => l.kind === "related");
                 return (
                   <tr key={books.accountId}>
                     <td className="l rank">{rankText(i)}</td>
@@ -175,12 +176,14 @@ export function BoardTable({ network, window: win, scenario, rows }: Props) {
                           <strong dir="auto" title={name ?? undefined}>
                             {name ?? "unclaimed"}
                           </strong>
-                          <span className="id pair">
-                            <span>{books.accountId}</span>
-                            <span>{row.reviewed ? "reviewed" : "unreviewed"}</span>
-                          </span>
+                          <span className="id">{books.accountId}</span>
                         </>,
                       )}
+                      <span className="id">
+                        {/* Reports do not exist yet, so only a bought one is worth a word. */}
+                        {row.reviewed ? "reviewed · " : ""}
+                        <Ext href={hashscanAccount(network, books.accountId)}>HashScan ↗</Ext>
+                      </span>
                     </td>
                     <td className="pos">
                       <Figure parts={moneyParts(network, external)} />
@@ -199,6 +202,11 @@ export function BoardTable({ network, window: win, scenario, rows }: Props) {
                         {rowChips(row).map((chip) => (
                           <ChipTip key={chip.key} chip={chip} />
                         ))}
+                        {evidence && (
+                          <Ext href={hashscanTx(network, evidence.evidenceTs)} className="quiet">
+                            creation evidence ↗
+                          </Ext>
+                        )}
                       </span>
                     </td>
                   </tr>
@@ -222,13 +230,15 @@ export function BoardTable({ network, window: win, scenario, rows }: Props) {
                       {selectedName ?? "unclaimed"}
                     </Drawer.Title>
                     <Drawer.Description className="drawer-sub">
-                      {network} · {selected.books.accountId} · {selected.reviewed ? "reviewed" : "unreviewed"}
+                      {network} ·{" "}
+                      <Ext href={hashscanAccount(network, selected.books.accountId)}>{selected.books.accountId} ↗</Ext> ·{" "}
+                      {selected.reviewed ? "reviewed" : "unreviewed"}
                     </Drawer.Description>
                     <div className="actions">
                       <CopyButton value={selected.books.accountId} done="Account id copied" className="btn quiet">
                         Copy id
                       </CopyButton>
-                      <Link className="btn quiet" href={accountHref(network, selected.books.accountId, win, scenario)}>
+                      <Link className="btn quiet" href={accountHref(network, selected.books.accountId, win)}>
                         Open full page
                       </Link>
                       <Drawer.Close className="btn quiet push">Close</Drawer.Close>

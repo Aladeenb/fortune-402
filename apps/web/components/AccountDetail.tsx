@@ -1,7 +1,9 @@
+import type { Link } from "@fortune402/shared";
 import type { AccountView, Money } from "@/lib/data";
-import { cleanName, disputeHref, formatCount, formatShortTs, formatTs, isZero, moneyParts, plural } from "@/lib/format";
+import { cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, plural } from "@/lib/format";
 import { linkLabel, linkSentence } from "@/lib/labels";
 import { Amount, AmountText, Count } from "./Amount";
+import { Ext } from "./Ext";
 import { Snippet } from "./Snippet";
 
 /** Longer payer lists are cut here; the page says so under the table. */
@@ -17,6 +19,11 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const hardLinks = links.filter((l) => l.kind === "related");
   const inconclusive = links.filter((l) => l.kind === "inconclusive");
   const shown = counterparties.slice(0, COUNTERPARTY_LIMIT);
+  /** "created and funded" only when both rules fired for that payer. */
+  const payerLinkLabel = (payer: string, link: Link): string => {
+    const rules = new Set(links.filter((l) => l.payer === payer && l.kind === "related").map((l) => l.rule));
+    return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "created and funded by seller" : linkLabel(link);
+  };
   const relatedPayments = counterparties
     .filter((c) => c.link?.kind === "related")
     .reduce((sum, c) => sum + c.paymentCount, 0);
@@ -40,22 +47,28 @@ export function AccountDetail({ view }: { view: AccountView }) {
               <Amount parts={moneyParts(network, paidOut)} />
             </dd>
             <dt>Network fees paid</dt>
-            <dd>
-              <Amount parts={moneyParts(network, view.fees)} />
+            <dd className={view.fees ? undefined : "dim"}>
+              {view.fees ? <Amount parts={moneyParts(network, view.fees)} /> : "not indexed"}
             </dd>
             <dt>Independent payers</dt>
             <dd>
               <Count value={books.payerCount} />
             </dd>
-            <dt>Payments received</dt>
+            <dt>Payments from independent payers</dt>
             <dd>
               <Count value={books.paymentCount} />
             </dd>
+            <dt>Payments received, related-party included</dt>
+            <dd>
+              <Count value={books.totalPaymentCount ?? books.paymentCount} />
+            </dd>
           </dl>
           <p className="note">
-            {network === "mainnet"
+            {books.externalUsd !== null
               ? "Amounts in USD at the network exchange rate at each payment. HBAR and USDC only."
-              : "Hedera testnet amounts are shown in HBAR and token units. Testnet funds are free, so no dollar figure is given."}{" "}
+              : network === "mainnet"
+                ? "Amounts are shown in HBAR and USDC units. USD values are not computed yet."
+                : "Hedera testnet amounts are shown in HBAR and USDC units. Testnet funds are free, so no dollar figure is given."}{" "}
             This is cash flow seen on one payment rail. It is not profit.
           </p>
         </section>
@@ -71,13 +84,19 @@ export function AccountDetail({ view }: { view: AccountView }) {
           {hardLinks.map((link) => (
             <p className="reason" key={`${link.rule}-${link.payer}`}>
               <span className="chip red">{link.rule}</span>
-              <span>{linkSentence(link)}</span>
+              <span>
+                {linkSentence(link)}{" "}
+                <Ext href={hashscanTx(network, link.evidenceTs)}>Creation transaction ↗</Ext>
+              </span>
             </p>
           ))}
           {inconclusive.map((link) => (
             <p className="reason" key={`inc-${link.rule}-${link.payer}`}>
               <span className="chip">{link.rule}</span>
-              <span>{linkSentence(link)}</span>
+              <span>
+                {linkSentence(link)}{" "}
+                <Ext href={hashscanTx(network, link.evidenceTs)}>Creation transaction ↗</Ext>
+              </span>
             </p>
           ))}
           {books.indicators.map((ind, i) => (
@@ -98,7 +117,8 @@ export function AccountDetail({ view }: { view: AccountView }) {
             {hardLinks.length > 0
               ? `Evidence: the creation transaction and ${plural(relatedPayments, "payment", "payments")}. A link of this kind is labelled related-party or self-test; most of it is a team testing its own service. `
               : ""}
-            R2 to R5 are descriptive indicators. They never move revenue. Rules v{books.ruleVersion}.
+            R2 to R5 are descriptive indicators that never move revenue; they are not computed yet. Rules v
+            {books.ruleVersion}.
           </p>
         </section>
       </div>
@@ -127,7 +147,9 @@ export function AccountDetail({ view }: { view: AccountView }) {
               <tr key={c.payer}>
                 <td className="l skip">{formatCount(i + 1)}</td>
                 <td className="l head">
-                  <strong dir="auto">{cleanName(c.name) ?? c.payer}</strong>
+                  <strong dir="auto">
+                    <Ext href={hashscanAccount(network, c.payer)}>{cleanName(c.name) ?? c.payer}</Ext>
+                  </strong>
                   {(cleanName(c.name) || cleanName(c.memo)) && (
                     <span className="id" dir="auto">
                       {cleanName(c.name) ? `${c.payer} · claimed` : `memo: ${cleanName(c.memo)}`}
@@ -140,13 +162,23 @@ export function AccountDetail({ view }: { view: AccountView }) {
                     <AmountText parts={moneyParts(network, c.amount)} />
                   </span>
                 </td>
-                <td data-label="Created by">{c.creatorIsSeller ? "this account" : (c.creator ?? "unknown")}</td>
-                <td data-label="First seen">{formatShortTs(c.firstSeenTs)}</td>
+                <td data-label="Created by">
+                  {c.creator ? (
+                    <Ext href={c.createdTs ? hashscanTx(network, c.createdTs) : hashscanAccount(network, c.creator)}>
+                      {c.creatorIsSeller ? "this account" : c.creator}
+                    </Ext>
+                  ) : (
+                    "unknown"
+                  )}
+                </td>
+                <td data-label="First seen">
+                  <Ext href={hashscanTx(network, c.firstSeenTs)}>{formatShortTs(c.firstSeenTs)}</Ext>
+                </td>
                 <td className="l" data-label="Link to seller">
                   {c.link ? (
-                    <span className={c.link.kind === "related" ? "chip red" : "chip"}>
-                      {c.link.kind === "related" && c.creatorIsSeller ? "created and funded by seller" : linkLabel(c.link)}
-                    </span>
+                    <Ext href={hashscanTx(network, c.link.evidenceTs)}>
+                      <span className={c.link.kind === "related" ? "chip red" : "chip"}>{payerLinkLabel(c.payer, c.link)}</span>
+                    </Ext>
                   ) : (
                     <span className="chip green">no link found</span>
                   )}
@@ -163,12 +195,14 @@ export function AccountDetail({ view }: { view: AccountView }) {
         </p>
       )}
 
-      <h2 className="section">Review reports</h2>
+      <h2 className="section">
+        Review reports <span className="soon">coming soon</span>
+      </h2>
       <div className="card">
         {reports.length === 0 ? (
           <p>
-            No report has been bought for this account. A report covers all transfers, not only x402 settlements,
-            and is published as a hash on HCS.
+            No report exists for this account. A report will cover all transfers, not only x402 settlements, and
+            be published as a hash on HCS.
           </p>
         ) : (
           reports.map((r) => (
@@ -189,8 +223,8 @@ export function AccountDetail({ view }: { view: AccountView }) {
           ))
         )}
         <p className="note">
-          Buying a report never changes rank or bucket. To order one for this account, your agent pays once over
-          x402:
+          Buying a report never changes rank or bucket. The paid endpoint is not live yet; ordering one for this
+          account will look like this:
         </p>
         <div style={{ marginTop: 10 }}>
           <Snippet subject={books.accountId} window={view.window} />
