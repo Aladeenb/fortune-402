@@ -11,10 +11,12 @@ import type {
   Payment,
 } from "@fortune402/shared";
 import { buildBooks, valuedAssets } from "./books";
+import { payerClusters } from "./clusters";
+import type { PayerCluster } from "./clusters";
 import { nanosToTs, tsToNanos } from "./ids";
 import { INTERMEDIARIES, INTERMEDIARY_LIST_VERSION } from "./intermediaries";
 import type { Intermediary } from "./intermediaries";
-import { hardLinksIndexed, provenanceIndex } from "./links";
+import { hardLinksIndexed, isRelated, provenanceIndex } from "./links";
 
 // Everything the board and the account pages show, computed once from payments and
 // account provenance. The indexer writes it to a file; the web app either reads that
@@ -44,10 +46,17 @@ export interface SnapshotCounterparty {
   lastSeenTs: ConsensusTs;
   /** Hard links to the seller, related and inconclusive, each with its evidence timestamp. */
   links: Link[];
+  /**
+   * Rule R6: the creator of the payer cluster this payer is in, as in the account's
+   * `clusters`. Absent when the payer is not in a cluster.
+   */
+  cluster?: AccountId;
 }
 
 export interface SnapshotAccount {
   links: Link[];
+  /** Rule R6: clusters among this account's external payers, largest first. */
+  clusters?: PayerCluster[];
   /** Most payments first. */
   counterparties: SnapshotCounterparty[];
 }
@@ -176,7 +185,17 @@ function buildWindow(
       };
     });
     counterparties.sort((a, b) => b.paymentCount - a.paymentCount || (a.payer < b.payer ? -1 : a.payer > b.payer ? 1 : 0));
-    accounts[row.accountId] = { links: counterparties.flatMap((c) => c.links), counterparties };
+    // The same input as buildBooks: the payers that no hard link set aside.
+    const clusters = payerClusters(
+      counterparties.filter((c) => !isRelated(c.links)).map((c) => c.payer),
+      index,
+      network,
+      intermediaries,
+    );
+    for (const cluster of clusters) {
+      for (const c of counterparties) if (cluster.payers.includes(c.payer)) c.cluster = cluster.creator;
+    }
+    accounts[row.accountId] = { links: counterparties.flatMap((c) => c.links), clusters, counterparties };
   }
   return { start, end, rows, accounts };
 }
@@ -219,15 +238,34 @@ export function buildSnapshot(input: SnapshotInput, options: BuildSnapshotOption
   };
 }
 
-/** Rank value for the board: HBAR first, then that network's USDC. Exact integers. */
-export function externalRank(row: BooksRow): [bigint, bigint] {
-  return [BigInt(row.externalRaw[HBAR] ?? "0"), BigInt(row.externalRaw[USDC[row.network]] ?? "0")];
+/**
+ * Rank value for the board. External revenue that did not come from clustered payers
+ * first, then revenue from clustered payers; within each, HBAR first, then that network's
+ * USDC. Exact integers.
+ */
+export function externalRank(row: BooksRow): [bigint, bigint, bigint, bigint] {
+  const usdc = USDC[row.network];
+  const clustered = [BigInt(row.clusteredRaw?.[HBAR] ?? "0"), BigInt(row.clusteredRaw?.[usdc] ?? "0")] as const;
+  return [
+    BigInt(row.externalRaw[HBAR] ?? "0") - clustered[0],
+    BigInt(row.externalRaw[usdc] ?? "0") - clustered[1],
+    clustered[0],
+    clustered[1],
+  ];
+}
+
+/** True when two rows have the same rank value and so share a place on the board. */
+export function sameRank(a: BooksRow, b: BooksRow): boolean {
+  const x = externalRank(a);
+  const y = externalRank(b);
+  return x.every((v, i) => v === y[i]);
 }
 
 /**
- * Board order: accounts that received at least one payment in the window, highest
- * external revenue first. Accounts that only paid are left out; they still have a row
- * in the window for their own page.
+ * Board order: accounts that received at least one payment in the window, ranked by
+ * external revenue from payers that are not in a cluster, then by revenue from clustered
+ * payers. Accounts that only paid are left out; they still have a row in the window for
+ * their own page.
  */
 export function rankRows(rows: readonly BooksRow[]): BooksRow[] {
   return rows
@@ -235,8 +273,7 @@ export function rankRows(rows: readonly BooksRow[]): BooksRow[] {
     .sort((a, b) => {
       const x = externalRank(a);
       const y = externalRank(b);
-      if (x[0] !== y[0]) return x[0] > y[0] ? -1 : 1;
-      if (x[1] !== y[1]) return x[1] > y[1] ? -1 : 1;
+      for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) return x[i]! > y[i]! ? -1 : 1;
       return a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0;
     });
 }
