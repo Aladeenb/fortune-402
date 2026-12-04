@@ -3,6 +3,8 @@ export * from "./ids";
 export * from "./settlement";
 export * from "./intermediaries";
 export * from "./provenance";
+export * from "./ancestry";
 export * from "./links";
+export * from "./clusters";
 export * from "./books";
 export * from "./snapshot";
