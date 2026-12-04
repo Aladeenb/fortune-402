@@ -73,7 +73,7 @@ describe("buildBooks", () => {
       totalPaymentCount: 5,
       indicators: [],
       watermark: WINDOW.end,
-      ruleVersion: "1",
+      ruleVersion: "2",
       notEnoughHistory: true,
     });
     expect(row(rows, OWNED)).toMatchObject({
@@ -137,7 +137,7 @@ describe("buildBooks", () => {
   it("findLinks reports each seller and payer pair once, with evidence", () => {
     const links = findLinks([pay(OWNED, SELLER, "1"), pay(OWNED, SELLER, "2")], PROVENANCE, NET);
     expect(links.map((l) => l.rule).sort()).toEqual(["R1a", "R1c"]);
-    expect(links.every((l) => l.evidenceTs && l.ruleVersion === "1")).toBe(true);
+    expect(links.every((l) => l.evidenceTs && l.ruleVersion === "2")).toBe(true);
   });
 
   it("labels fewer than three payers or five payments as not enough history", () => {
