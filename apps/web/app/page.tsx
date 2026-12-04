@@ -1,69 +1,103 @@
-import { Amount } from "@/components/Amount";
+import { wasScanned } from "@fortune402/books";
 import { BoardTable } from "@/components/BoardTable";
-import { Footer, Masthead, NetworkTabs, SampleMarker, StressToggle, WindowTabs } from "@/components/Shell";
+import { Footer, Masthead, NetworkTabs, WindowTabs } from "@/components/Shell";
 import { Snippet } from "@/components/Snippet";
-import { DEFAULT_NETWORK, DEFAULT_WINDOW, dataFor, parseNetwork, parseScenario, parseWindow, stressEnabled } from "@/lib/data";
-import { boardHref, formatTs, moneyParts, plural } from "@/lib/format";
+import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
+import { boardHref, formatTs, plural } from "@/lib/format";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
+
+/** Which facilitators were actually scanned, and how far the data goes. */
+function coverage(board: Board): string {
+  if (!board.connected) return "No data source is connected";
+  const where = `Hedera ${board.network}`;
+  if (board.facilitators.length === 0 || board.watermark === null) {
+    return `Coverage: no facilitator has been scanned on ${where}`;
+  }
+  const scanned = board.facilitators.filter(wasScanned);
+  const waiting = board.facilitators.filter((f) => !wasScanned(f));
+  const parts = [
+    scanned.length === 0
+      ? "Coverage: no facilitator scanned yet"
+      : `Coverage: ${plural(scanned.length, "facilitator", "facilitators")} scanned (${scanned.map((f) => f.name).join(", ")})`,
+  ];
+  if (waiting.length > 0) parts.push(`not scanned yet: ${waiting.map((f) => f.name).join(", ")}`);
+  parts.push(`data through ${formatTs(board.watermark)}`);
+  parts.push(`rules v${board.ruleVersion ?? "?"}, intermediary list v${board.intermediaryListVersion ?? "?"}`);
+  parts.push(
+    board.network === "mainnet"
+      ? `${where}, in HBAR and USDC units (USD values are not computed yet)`
+      : `${where}, in HBAR and USDC units`,
+  );
+  return parts.join(" · ");
+}
 
 export default async function BoardPage({ searchParams }: { searchParams: Search }) {
   const params = await searchParams;
   const network = parseNetwork(params.network) ?? DEFAULT_NETWORK;
   const window = parseWindow(params.window) ?? DEFAULT_WINDOW;
-  const scenario = parseScenario(params.data);
-  const board = await dataFor(scenario).getBoard(network, window);
-  const { operator } = board;
+  const board = await getBoard(network, window);
 
   return (
-    <>
-      <SampleMarker show={board.sample} />
-      <div className="wrap">
-        <Masthead>
-          Observed x402 revenue on Hedera, with related-party payments set aside and the evidence attached.
-        </Masthead>
+    <div className="wrap">
+      <Masthead>
+        Observed x402 revenue on Hedera, with related-party payments set aside and the evidence attached.
+      </Masthead>
 
-        <div className="bar">
-          <NetworkTabs current={network} href={(n) => boardHref(n, window, scenario)} />
-          <WindowTabs current={window} href={(w) => boardHref(network, w, scenario)} />
-          <div className="meta">
-            Coverage: {plural(board.facilitators.length, "facilitator", "facilitators")} indexed · data through{" "}
-            {formatTs(board.watermark)} · rules v{board.ruleVersion} ·{" "}
-            {network === "mainnet" ? "Hedera mainnet, in USD" : "Hedera testnet, in HBAR and token units"}
-          </div>
-        </div>
+      <div className="bar">
+        <NetworkTabs current={network} href={(n) => boardHref(n, window)} />
+        <WindowTabs current={window} href={(w) => boardHref(network, w)} />
+        <div className="meta">{coverage(board)}</div>
+      </div>
 
-        <div className="grid">
+      <div className="grid">
         <main>
-          {board.rows.length === 0 ? (
+          {!board.connected ? (
+            <div className="card empty">
+              <h2>No data source is connected</h2>
+              <p>
+                This board shows payments read from the Hedera mirror node. Its database or snapshot is not
+                connected right now, so there is nothing to show. No figures are invented in its place.
+              </p>
+            </div>
+          ) : board.rows.length === 0 ? (
             <div className="card empty">
               <h2>Nothing in this window yet</h2>
-              <p>
-                No x402 settlements were seen on Hedera {network} between the start of this window and{" "}
-                {formatTs(board.watermark)}. Try a longer window or the other network.
-              </p>
+              {board.watermark === null ? (
+                <p>No facilitator has been scanned on Hedera {network}, so no settlements are known.</p>
+              ) : (
+                <p>
+                  No x402 settlements were seen on Hedera {network} between the start of this window and{" "}
+                  {formatTs(board.watermark)}. Try a longer window or the other network.
+                </p>
+              )}
             </div>
           ) : (
             <>
-              <BoardTable network={network} window={window} scenario={scenario} rows={board.rows} />
+              <BoardTable network={network} window={window} rows={board.rows} />
               <p className="note narrow-only">
-                Tap an agent for its related-party figure, what it paid out and its indicators.
+                Tap an agent for its related-party figure, what it paid out and its evidence.
               </p>
             </>
           )}
-          <p className="note">
-            The absence of an indicator is not proof that payers are independent. Related-party covers self-tests:
-            most of it is a team testing its own service.
-            {board.sample ? " These are sample figures, so they are not linked to HashScan." : ""}
-          </p>
+          {board.connected && (
+            <p className="note">
+              These are payments settled through the facilitators named above, as observed on the ledger. The
+              absence of a link is not proof that payers are independent. Related-party covers self-tests: most of
+              it is a team testing its own service. Indicators R2 to R5 are not computed yet. Account ids and
+              evidence link to HashScan.
+            </p>
+          )}
         </main>
 
         <aside>
           <section className="card">
-            <h2>Get a review report</h2>
+            <h2>
+              Get a review report <span className="soon">coming soon</span>
+            </h2>
             <p>
-              Your agent pays once over x402. It gets a full cash-flow review of its account and a snapshot
-              published on HCS.
+              Your agent will pay once over x402 and get a full cash-flow review of its account, with a snapshot
+              published on HCS. The paid endpoint is not live yet; this is what the call will look like.
             </p>
             <Snippet subject="0.0.YOUR_ACCOUNT" window={window} />
           </section>
@@ -71,31 +105,18 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
           <section className="card">
             <h2>Operator disclosure</h2>
             <p>
-              This board is run by the CPA agent, which is also a hackathon entry. It is listed here, not in the
-              ranking.
+              This board is run by the CPA agent, which is also a hackathon entry. It will be listed here, not in
+              the ranking.
             </p>
-            <dl className="kv">
-              <dt>Account</dt>
-              <dd className="mono">{operator.accountId}</dd>
-              <dt>Revenue</dt>
-              <dd>
-                <Amount parts={moneyParts(network, operator.revenue)} />
-                <span className="sub">from {plural(operator.customerCount, "team", "teams")}</span>
-              </dd>
-              <dt>Costs</dt>
-              <dd>
-                <Amount parts={moneyParts(network, operator.costs)} />
-              </dd>
-              <dt>Ledger</dt>
-              <dd className="mono">HCS {operator.ledgerTopic}</dd>
-            </dl>
+            <p>
+              The CPA agent is not live yet. It has no account, revenue, costs or ledger to show; they will appear
+              here when it exists.
+            </p>
           </section>
         </aside>
-        </div>
-
-        <Footer />
       </div>
-      <StressToggle show={stressEnabled()} current={scenario} href={(s) => boardHref(network, window, s)} />
-    </>
+
+      <Footer />
+    </div>
   );
 }

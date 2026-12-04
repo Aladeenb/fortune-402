@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-  // The shared package ships TypeScript source, so Next compiles it.
-  transpilePackages: ["@fortune402/shared"],
+  // The workspace packages ship TypeScript source, so Next compiles them.
+  transpilePackages: ["@fortune402/shared", "@fortune402/books"],
+  serverExternalPackages: ["pg"],
   reactStrictMode: true,
 };
 

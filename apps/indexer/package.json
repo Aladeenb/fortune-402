@@ -8,6 +8,7 @@
   "scripts": {
     "start": "tsx src/cli.ts start",
     "scan": "tsx src/cli.ts scan",
+    "snapshot": "tsx src/cli.ts snapshot",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p ."
   },

@@ -1,5 +1,7 @@
 // The only door between the pages and the data.
-// Today it is backed by fixtures; a later change swaps in a read-only database reader.
+// Two sources, chosen when a request arrives: Postgres when DATABASE_URL is set, otherwise
+// the snapshot file named by F402_SNAPSHOT. With neither, or when the source cannot be
+// read, the pages say that no data source is connected. There is no sample data.
 // Keep this interface narrow: pages must not reach around it.
 
 import type {
@@ -11,10 +13,10 @@ import type {
   Link,
   Network,
 } from "@fortune402/shared";
-import { fixtureSource } from "./fixtures";
-import { STRESS_SOURCES, type Scenario } from "./fixtures-stress";
-
-export type { Scenario };
+import type { Snapshot } from "@fortune402/books";
+import { accountFromSnapshot, boardFromSnapshot, disconnectedBoard } from "./from-snapshot";
+import { readDatabase } from "./source-db";
+import { readSnapshotFile } from "./source-file";
 
 export type WindowKey = "hackathon" | "7d" | "all";
 
@@ -23,10 +25,10 @@ export const WINDOWS: readonly WindowKey[] = ["hackathon", "7d", "all"];
 export const DEFAULT_NETWORK: Network = "mainnet";
 export const DEFAULT_WINDOW: WindowKey = "hackathon";
 
-/** An amount as the books keep it: integer strings per asset, plus exact USD on mainnet. */
+/** An amount as the books keep it: integer strings per asset, plus exact USD when it has been computed. */
 export interface Money {
   raw: Record<AssetId, string>;
-  /** Mainnet only; null on testnet. Exact decimal string. */
+  /** Exact decimal string. Null on testnet, and on mainnet until USD values are computed. */
   usd: string | null;
 }
 
@@ -40,26 +42,19 @@ export interface BoardRow {
   links: Link[];
 }
 
-/** The board's operator. Listed in its own panel and never in the ranking. */
-export interface OperatorDisclosure {
-  accountId: AccountId;
-  revenue: Money;
-  customerCount: number;
-  costs: Money;
-  ledgerTopic: string;
-}
-
 export interface Board {
   network: Network;
   window: WindowKey;
-  /** Ranked by external revenue, highest first. The operator is not in here. */
+  /** False when no data source is configured or the configured one could not be read. */
+  connected: boolean;
+  /** Ranked by external revenue, highest first. */
   rows: BoardRow[];
+  /** The coverage registry for this network, each entry with its scan boundary. */
   facilitators: Facilitator[];
-  watermark: ConsensusTs;
-  ruleVersion: string;
-  operator: OperatorDisclosure;
-  /** True while the data comes from fixtures. The UI shows a marker. */
-  sample: boolean;
+  /** Null when not connected or when no facilitator is registered for the network. */
+  watermark: ConsensusTs | null;
+  ruleVersion: string | null;
+  intermediaryListVersion: string | null;
 }
 
 export interface Counterparty {
@@ -70,6 +65,9 @@ export interface Counterparty {
   amount: Money;
   creator: AccountId | null;
   creatorIsSeller: boolean;
+  /** The payer's creation transaction, when it could be read. */
+  createdTs: ConsensusTs | null;
+  /** This payer's first payment to the account in the window. */
   firstSeenTs: ConsensusTs;
   /** Null means no link found. */
   link: Link | null;
@@ -89,42 +87,56 @@ export interface AccountView {
   books: BooksRow;
   name: string | null;
   reviewed: boolean;
-  fees: Money;
+  /** Null means not indexed. Never shown as zero. */
+  fees: Money | null;
   links: Link[];
   counterparties: Counterparty[];
   reports: ReviewReport[];
-  sample: boolean;
 }
 
-export interface DataSource {
-  getBoard(network: Network, window: WindowKey): Promise<Board>;
-  /** Null when the account has no indexed x402 activity on that network. */
-  getAccount(network: Network, accountId: AccountId, window?: WindowKey): Promise<AccountView | null>;
+export type AccountResult =
+  | { status: "ok"; view: AccountView }
+  /** The source is connected and has no x402 activity for the account on that network. */
+  | { status: "not_found" }
+  | { status: "disconnected" };
+
+/** The current data, or null when there is no source or it cannot be read. Never throws. */
+async function load(): Promise<Snapshot | null> {
+  try {
+    if (process.env.DATABASE_URL) return await readDatabase(process.env.DATABASE_URL);
+    if (process.env.F402_SNAPSHOT) return await readSnapshotFile(process.env.F402_SNAPSHOT);
+    return null;
+  } catch (err) {
+    console.error(`data source could not be read: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
 }
 
-const source: DataSource = fixtureSource;
-
-export const getBoard: DataSource["getBoard"] = (network, window) => source.getBoard(network, window);
-export const getAccount: DataSource["getAccount"] = (network, accountId, window) =>
-  source.getAccount(network, accountId, window);
-
-/**
- * Worst-case data sets for layout testing ("?data=worst"). Never on in production unless
- * the server is started with F402_STRESS=1, which is how the production build is checked.
- */
-export function stressEnabled(): boolean {
-  return process.env.NODE_ENV !== "production" || process.env.F402_STRESS === "1";
+export async function getBoard(network: Network, window: WindowKey): Promise<Board> {
+  const snapshot = await load();
+  if (!snapshot) return disconnectedBoard(network, window);
+  try {
+    return boardFromSnapshot(snapshot, network, window);
+  } catch (err) {
+    console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
+    return disconnectedBoard(network, window);
+  }
 }
 
-export const SCENARIOS: readonly Scenario[] = ["demo", "worst", "empty", "one", "many"];
-
-export function parseScenario(value: unknown): Scenario {
-  if (!stressEnabled()) return "demo";
-  return SCENARIOS.find((s) => s === value) ?? "demo";
-}
-
-export function dataFor(scenario: Scenario): DataSource {
-  return scenario === "demo" ? source : STRESS_SOURCES[scenario];
+export async function getAccount(
+  network: Network,
+  accountId: AccountId,
+  window: WindowKey = DEFAULT_WINDOW,
+): Promise<AccountResult> {
+  const snapshot = await load();
+  if (!snapshot) return { status: "disconnected" };
+  try {
+    const view = accountFromSnapshot(snapshot, network, accountId, window);
+    return view ? { status: "ok", view } : { status: "not_found" };
+  } catch (err) {
+    console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
+    return { status: "disconnected" };
+  }
 }
 
 export function parseNetwork(value: unknown): Network | null {

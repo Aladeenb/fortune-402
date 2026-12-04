@@ -1,4 +1,4 @@
-import { DEFAULT_WINDOW, dataFor, isAccountId, parseNetwork, parseScenario, parseWindow } from "@/lib/data";
+import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 
 // Read-only JSON for the phone drawer on the board. Same data as the account page.
 export async function GET(
@@ -13,7 +13,10 @@ export async function GET(
   }
   const search = new URL(request.url).searchParams;
   const window = parseWindow(search.get("window")) ?? DEFAULT_WINDOW;
-  const view = await dataFor(parseScenario(search.get("data"))).getAccount(network, accountId, window);
-  if (!view) return Response.json({ error: "not found" }, { status: 404 });
-  return Response.json(view);
+  const result = await getAccount(network, accountId, window);
+  if (result.status === "disconnected") {
+    return Response.json({ error: "no data source is connected" }, { status: 503 });
+  }
+  if (result.status === "not_found") return Response.json({ error: "not found" }, { status: 404 });
+  return Response.json(result.view);
 }

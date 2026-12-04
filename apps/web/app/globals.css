@@ -59,8 +59,7 @@ button {
 
 button,
 .btn,
-.tabs a,
-.stress a {
+.tabs a {
   /* A long press on a control should not select its label. Content stays selectable. */
   user-select: none;
   -webkit-user-select: none;
@@ -94,20 +93,6 @@ p {
   padding: 28px max(32px, env(safe-area-inset-right, 0px)) 40px max(32px, env(safe-area-inset-left, 0px));
 }
 
-/* Sample-data marker. Stays on screen while fixtures are in use. */
-.sample {
-  position: fixed;
-  top: 14px;
-  right: 18px;
-  z-index: 5;
-  font: 600 11px/1 var(--mono);
-  letter-spacing: 0.08em;
-  color: var(--red);
-  border: 1.5px solid var(--red);
-  padding: 5px 8px;
-  border-radius: 3px;
-  background: var(--paper);
-}
 
 /* Masthead */
 .masthead {
@@ -478,6 +463,33 @@ button.chip[data-popup-open] {
   overflow-wrap: anywhere;
 }
 
+/* Links that leave for HashScan. Quiet until hovered; the arrow says they go elsewhere. */
+.ext {
+  text-decoration-color: var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.ext.quiet {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* "coming soon" beside a heading: the thing described does not exist yet. */
+.soon {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  font: 600 10.5px/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+
 .card.empty {
   padding: 28px 20px;
 }
@@ -821,37 +833,6 @@ h2.section {
   border-radius: 4px !important;
 }
 
-/* Test-data switch. Development only; plain on purpose, it is not part of the design. */
-.stress {
-  position: fixed;
-  left: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 15;
-  display: flex;
-  max-width: calc(100vw - 16px);
-  overflow-x: auto;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 8px;
-  background: #d9d9d9;
-  font: 12px/1 system-ui, sans-serif;
-}
-
-.stress a {
-  padding: 6px 9px;
-  border-radius: 6px;
-  color: #333;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: none;
-}
-
-.stress a[aria-current="page"] {
-  background: #fff;
-  color: #000;
-}
-
 @media (max-width: 1180px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
@@ -867,18 +848,6 @@ h2.section {
 @media (max-width: 720px) {
   .wrap {
     padding: 40px max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px));
-  }
-
-  /* The marker becomes a strip so it never covers the masthead. */
-  .sample {
-    top: 0;
-    left: 0;
-    right: 0;
-    border: 0;
-    border-bottom: 1.5px solid var(--red);
-    border-radius: 0;
-    text-align: center;
-    padding: calc(7px + env(safe-area-inset-top, 0px)) 8px 7px;
   }
 
   .mast {

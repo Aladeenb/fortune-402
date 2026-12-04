@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccountDetail } from "@/components/AccountDetail";
 import { CopyButton } from "@/components/CopyButton";
-import { Footer, Masthead, SampleMarker, StressToggle, WindowTabs } from "@/components/Shell";
-import { DEFAULT_WINDOW, dataFor, isAccountId, parseNetwork, parseScenario, parseWindow, stressEnabled } from "@/lib/data";
-import { accountHref, boardHref, cleanName, formatTs } from "@/lib/format";
+import { Ext } from "@/components/Ext";
+import { Footer, Masthead, WindowTabs } from "@/components/Shell";
+import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
+import { accountHref, boardHref, cleanName, formatTs, hashscanAccount } from "@/lib/format";
 import Link from "next/link";
 
 interface Props {
@@ -25,46 +26,69 @@ export default async function AccountPage({ params, searchParams }: Props) {
   if (!network || !isAccountId(accountId)) notFound();
   const window = parseWindow(search.window) ?? DEFAULT_WINDOW;
 
-  const scenario = parseScenario(search.data);
-  const view = await dataFor(scenario).getAccount(network, accountId, window);
-  if (!view) notFound();
+  const result = await getAccount(network, accountId, window);
+  if (result.status === "not_found") notFound();
+
+  if (result.status === "disconnected") {
+    return (
+      <div className="wrap">
+        <Masthead small>
+          Hedera {network} · <span className="mono">{accountId}</span>
+        </Masthead>
+        <div className="bar">
+          <Link className="btn" href={boardHref(network, window)}>
+            ← Board
+          </Link>
+        </div>
+        <main>
+          <div className="card empty">
+            <h2>No data source is connected</h2>
+            <p>
+              This page shows payments read from the Hedera mirror node. Its database or snapshot is not connected
+              right now, so there is nothing to show for this account. No figures are invented in its place.
+            </p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const { view } = result;
   const { books } = view;
 
   return (
-    <>
-      <SampleMarker show={view.sample} />
-      <div className="wrap">
-        <Masthead small>
-          Hedera {network} · <span className="mono">{books.accountId}</span> ·{" "}
-          <span dir="auto">{cleanName(view.name) ?? "unclaimed"}</span> ·{" "}
-          {view.reviewed ? "reviewed" : "unreviewed"} · window {formatTs(books.windowStart)} to{" "}
-          {formatTs(books.windowEnd)}
-        </Masthead>
+    <div className="wrap">
+      <Masthead small>
+        Hedera {network} ·{" "}
+        <Ext href={hashscanAccount(network, books.accountId)} className="mono">
+          {books.accountId} ↗
+        </Ext>{" "}
+        · <span dir="auto">{cleanName(view.name) ?? "unclaimed"}</span> · {view.reviewed ? "reviewed" : "unreviewed"}{" "}
+        · window {formatTs(books.windowStart)} to {formatTs(books.windowEnd)}
+      </Masthead>
 
-        <div className="bar">
-          <Link className="btn" href={boardHref(network, window, scenario)}>
-            ← Board
-          </Link>
-          <WindowTabs current={window} href={(w) => accountHref(network, accountId, w, scenario)} />
-          <CopyButton value={books.accountId} done="Account id copied">
-            Copy account id
-          </CopyButton>
-        </div>
-
-        <main>
-          <AccountDetail view={view} />
-        </main>
-
-        <Footer>
-          <p>
-            Limits of this page: it shows payments settled through the indexed facilitators. It cannot see
-            ownership off the ledger, refunds made elsewhere, or costs paid through other rails. No link found is
-            not proof of independence.
-          </p>
-        </Footer>
+      <div className="bar">
+        <Link className="btn" href={boardHref(network, window)}>
+          ← Board
+        </Link>
+        <WindowTabs current={window} href={(w) => accountHref(network, accountId, w)} />
+        <CopyButton value={books.accountId} done="Account id copied">
+          Copy account id
+        </CopyButton>
       </div>
-      {/* A stress account exists in one data set only, so the switch goes back to the board. */}
-      <StressToggle show={stressEnabled()} current={scenario} href={(s) => boardHref(network, window, s)} />
-    </>
+
+      <main>
+        <AccountDetail view={view} />
+      </main>
+
+      <Footer>
+        <p>
+          Limits of this page: it shows payments settled through the indexed facilitators. It cannot see ownership
+          off the ledger, refunds made elsewhere, or costs paid through other rails. No link found is not proof of
+          independence.
+        </p>
+      </Footer>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 // Display helpers. Amounts stay integer strings or exact decimal strings; no arithmetic on floats.
 
 import { HBAR, USDC, type AssetId, type ConsensusTs, type Network } from "@fortune402/shared";
-import type { Money, Scenario, WindowKey } from "./data";
+import type { Money, WindowKey } from "./data";
 
 function assetInfo(network: Network, asset: AssetId): { symbol: string; decimals: number } {
   if (asset === HBAR) return { symbol: "HBAR", decimals: 8 };
@@ -135,22 +135,32 @@ export const WINDOW_LABEL: Record<WindowKey, string> = {
   all: "All",
 };
 
-export function boardHref(network: Network, window: WindowKey, scenario: Scenario = "demo"): string {
+export function boardHref(network: Network, window: WindowKey): string {
   const params = new URLSearchParams();
   if (network !== "mainnet") params.set("network", network);
   if (window !== "hackathon") params.set("window", window);
-  if (scenario !== "demo") params.set("data", scenario);
   const query = params.toString();
   return query ? `/?${query}` : "/";
 }
 
-export function accountHref(network: Network, accountId: string, window: WindowKey, scenario: Scenario = "demo"): string {
+export function accountHref(network: Network, accountId: string, window: WindowKey): string {
   const params = new URLSearchParams();
   if (window !== "hackathon") params.set("window", window);
-  if (scenario !== "demo") params.set("data", scenario);
   const query = params.toString();
   const base = `/a/${network}/${encodeURIComponent(accountId)}`;
   return query ? `${base}?${query}` : base;
+}
+
+const HASHSCAN = "https://hashscan.io";
+
+/** The account on HashScan. Null when the id is not a plain Hedera entity id. */
+export function hashscanAccount(network: Network, accountId: string): string | null {
+  return /^\d+\.\d+\.\d+$/.test(accountId) ? `${HASHSCAN}/${network}/account/${accountId}` : null;
+}
+
+/** The transaction at a consensus timestamp on HashScan. Null when the timestamp is malformed. */
+export function hashscanTx(network: Network, ts: ConsensusTs): string | null {
+  return /^\d+\.\d{9}$/.test(ts) ? `${HASHSCAN}/${network}/transaction/${ts}` : null;
 }
 
 export const REPO_URL = "https://github.com/Aladeenb/fortune-402";
