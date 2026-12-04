@@ -1,6 +1,6 @@
 // The only door between the pages and the data.
 // Two sources, chosen when a request arrives: Postgres when DATABASE_URL is set, otherwise
-// the snapshot file named by F402_SNAPSHOT. With neither, or when the source cannot be
+// a snapshot fetched from F402_SNAPSHOT_URL, otherwise the snapshot file named by F402_SNAPSHOT. With neither, or when the source cannot be
 // read, the pages say that no data source is connected. There is no sample data.
 // Keep this interface narrow: pages must not reach around it.
 
@@ -17,6 +17,7 @@ import type { PayerCluster, Snapshot } from "@fortune402/books";
 import { accountFromSnapshot, boardFromSnapshot, disconnectedBoard } from "./from-snapshot";
 import { readDatabase } from "./source-db";
 import { readSnapshotFile } from "./source-file";
+import { readSnapshotUrl } from "./source-url";
 
 export type WindowKey = "hackathon" | "7d" | "all";
 
@@ -119,6 +120,7 @@ export type AccountResult =
 async function load(): Promise<Snapshot | null> {
   try {
     if (process.env.DATABASE_URL) return await readDatabase(process.env.DATABASE_URL);
+    if (process.env.F402_SNAPSHOT_URL) return await readSnapshotUrl(process.env.F402_SNAPSHOT_URL);
     if (process.env.F402_SNAPSHOT) return await readSnapshotFile(process.env.F402_SNAPSHOT);
     return null;
   } catch (err) {
