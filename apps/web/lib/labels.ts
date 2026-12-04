@@ -24,14 +24,14 @@ const HARD_LABEL: Record<HardRule, string> = {
 };
 
 const INDICATOR_LABEL: Record<IndicatorRule, string> = {
-  R2: "new single-seller payer",
+  R2: "single-seller payer",
   R3: "timer-like",
   R4: "two-way flow",
   R5: "one main payer",
 };
 
 export function linkLabel(link: Link): string {
-  if (link.kind === "inconclusive") return "shared creator: inconclusive";
+  if (link.kind === "inconclusive") return "inconclusive link";
   return HARD_LABEL[link.rule];
 }
 

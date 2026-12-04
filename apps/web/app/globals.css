@@ -1,0 +1,786 @@
+/* Fortune 402. Look and motion rules: docs/DESIGN.md. Ported from docs/wireframes/wireframe.css. */
+
+:root {
+  --paper: #f6f1e6;
+  --card: #fffdf7;
+  --ink: #17150f;
+  --muted: #6b6557;
+  --rule: #cfc6b2;
+  --red: #a8281d;
+  --green: #1d6b45;
+  --amber: #8a5a00;
+
+  --serif: Georgia, "Times New Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Motion. Nothing runs longer than 300 ms. */
+  --press: 120ms;
+  --tip: 160ms;
+  --drawer: 280ms;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 15px/1.45 var(--sans);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--rule);
+  transition: text-decoration-color var(--press) ease;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 32px 40px;
+}
+
+/* Sample-data marker. Stays on screen while fixtures are in use. */
+.sample {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  z-index: 5;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--red);
+  border: 1.5px solid var(--red);
+  padding: 5px 8px;
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+/* Masthead */
+.masthead {
+  border-bottom: 3px double var(--ink);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.mast {
+  display: inline-block;
+  font: 700 44px/1 var(--serif);
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  margin: 0;
+}
+
+.mast.small {
+  font-size: 30px;
+}
+
+.mast span {
+  color: var(--red);
+}
+
+.tag {
+  color: var(--muted);
+  margin: 6px 0 0;
+  font-size: 15px;
+}
+
+.tag .mono {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+/* Tabs. They switch at once: no transition, by rule. */
+.bar {
+  display: flex;
+  gap: 12px 18px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 14px 0 18px;
+  font-size: 13px;
+}
+
+.tabs {
+  display: flex;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.tabs a {
+  padding: 6px 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: none;
+}
+
+.tabs a[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tabs a:focus-visible {
+  outline-offset: -3px;
+}
+
+.tabs a[aria-current="page"]:focus-visible {
+  outline-color: var(--paper);
+}
+
+.meta {
+  color: var(--muted);
+}
+
+/* Layout */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 26px;
+  align-items: start;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--rule);
+}
+
+th {
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ink);
+  vertical-align: bottom;
+}
+
+td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  vertical-align: top;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+th.l,
+td.l {
+  text-align: left;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  display: block;
+  white-space: nowrap;
+}
+
+.id {
+  display: block;
+  font: 12px/1.4 var(--mono);
+  color: var(--muted);
+}
+
+.rank {
+  font: 700 20px/1.1 var(--serif);
+  width: 1%;
+}
+
+.pos {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.neg {
+  color: var(--red);
+}
+
+.dim {
+  color: var(--muted);
+}
+
+.agent {
+  display: block;
+  text-decoration: none;
+}
+
+.agent strong,
+.id.pair span {
+  display: block;
+  white-space: nowrap;
+}
+
+.unit {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.agent strong {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+  transition: text-decoration-color var(--press) ease;
+}
+
+.agent:hover strong {
+  text-decoration-color: currentColor;
+}
+
+/* Chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  display: inline-block;
+  font: 600 11px/1 var(--mono);
+  padding: 4px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.chip.red {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.chip.amber {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.chip.green {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+button.chip {
+  cursor: help;
+  transition: background-color var(--press) ease;
+}
+
+button.chip:hover,
+button.chip[aria-expanded="true"] {
+  background: var(--paper);
+}
+
+/* Tooltips. The first waits, then fades in from its chip. A neighbour opens at once (no .anim). */
+.tip-anchor {
+  position: relative;
+  display: inline-block;
+}
+
+.tip {
+  position: absolute;
+  z-index: 10;
+  bottom: calc(100% + 7px);
+  left: 0;
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 4px;
+  font: 12.5px/1.4 var(--sans);
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  transform-origin: 16px 100%;
+}
+
+.tip.anim {
+  animation: tip-in var(--tip) ease-out;
+}
+
+.tip b {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  margin-right: 6px;
+}
+
+.tip small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Cards */
+.card {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  padding: 16px 16px 14px;
+  margin-bottom: 16px;
+}
+
+.card h2,
+.card h3 {
+  margin: 0 0 8px;
+  font: 700 17px/1.25 var(--serif);
+}
+
+.card p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.card p:last-child {
+  margin-bottom: 0;
+}
+
+.card p.note {
+  font-size: 12.5px;
+  margin: 8px 0 0;
+}
+
+.card p.reason {
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 10px;
+  font-size: 13.5px;
+  margin: 0;
+}
+
+.kv dt {
+  color: var(--muted);
+}
+
+.kv dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.kv dd.mono {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.note {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+.narrow-only {
+  display: none;
+}
+
+h2.section {
+  font: 700 22px/1.2 var(--serif);
+  margin: 22px 0 10px;
+}
+
+/* Snippet */
+.snippet {
+  position: relative;
+}
+
+.snippet pre {
+  margin: 0;
+  background: #1d1b16;
+  color: #efe9da;
+  padding: 12px;
+  padding-bottom: 44px;
+  border-radius: 4px;
+  font: 11.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.snippet .btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+
+/* Buttons. Press scales to 0.97. */
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 600 12px/1 var(--mono);
+  letter-spacing: 0.04em;
+  padding: 7px 10px;
+  border-radius: 3px;
+  border: 1px solid var(--ink);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform var(--press) ease-out,
+    background-color var(--press) ease,
+    color var(--press) ease;
+}
+
+.btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn.on-dark {
+  border-color: #efe9da;
+  background: transparent;
+  color: #efe9da;
+}
+
+.btn.on-dark:hover {
+  background: #efe9da;
+  color: #1d1b16;
+}
+
+.btn.quiet {
+  border-color: var(--rule);
+  background: transparent;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.btn.quiet:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+/* Footer */
+.footer {
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+
+.footer p {
+  margin: 0 0 8px;
+  max-width: 76ch;
+}
+
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+/* Drawer (Vaul). Account detail on a phone. */
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(23, 21, 15, 0.45);
+}
+
+.drawer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+  background: var(--paper);
+  border-top: 3px double var(--ink);
+  border-radius: 10px 10px 0 0;
+  outline: none;
+}
+
+.drawer-handle {
+  flex: none;
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  margin: 10px auto 4px;
+}
+
+.drawer-head {
+  flex: none;
+  padding: 6px 16px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.drawer-head h2 {
+  margin: 0;
+  font: 700 20px/1.2 var(--serif);
+}
+
+.drawer-head p {
+  margin: 2px 0 0;
+  font: 12px/1.4 var(--mono);
+  color: var(--muted);
+}
+
+.drawer-body {
+  overflow-y: auto;
+  padding: 14px 16px 24px;
+}
+
+.drawer-body .two {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+/* Vaul ships 500 ms. The rule here is 300 ms at most for a drawer. */
+[data-vaul-drawer],
+[data-vaul-overlay] {
+  animation-duration: var(--drawer) !important;
+  /* While a finger drags it Vaul sets "transition: none", so this only shortens the release. */
+  transition-duration: var(--drawer) !important;
+}
+
+/* Sonner */
+[data-sonner-toast] {
+  font-family: var(--sans) !important;
+  border-radius: 4px !important;
+}
+
+@media (max-width: 1180px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .mid-hide {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .wrap {
+    padding: 40px 14px 32px;
+  }
+
+  /* The marker becomes a strip so it never covers the masthead. */
+  .sample {
+    top: 0;
+    left: 0;
+    right: 0;
+    border: 0;
+    border-bottom: 1.5px solid var(--red);
+    border-radius: 0;
+    text-align: center;
+    padding: 7px 8px;
+  }
+
+  .mast {
+    font-size: 34px;
+  }
+
+  .mast.small {
+    font-size: 26px;
+  }
+
+  .tag {
+    font-size: 14px;
+  }
+
+  .tabs a {
+    padding: 8px 11px;
+  }
+
+  .two {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  /* On a phone the board keeps rank, agent, external revenue and payers. */
+  .wide-only {
+    display: none !important;
+  }
+
+  .narrow-only {
+    display: block;
+  }
+
+  th,
+  td {
+    padding: 10px 8px;
+  }
+
+  .agent {
+    min-height: 40px;
+  }
+
+  .agent strong {
+    white-space: normal;
+  }
+
+  /* Counterparties become stacked cards with their own labels. */
+  table.stack,
+  table.stack tbody,
+  table.stack tr,
+  table.stack td {
+    display: block;
+  }
+
+  table.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.stack tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  table.stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  table.stack td {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+  }
+
+  table.stack td::before {
+    content: attr(data-label);
+    font: 600 11px/1.6 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: left;
+  }
+
+  table.stack td.head {
+    display: block;
+    text-align: left;
+    padding-bottom: 6px;
+  }
+
+  table.stack td.head::before,
+  table.stack td.skip {
+    display: none;
+  }
+
+  table.stack td .chip {
+    justify-self: end;
+  }
+}
+
+/* Reduced motion: keep opacity, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active {
+    transform: none;
+  }
+
+  @keyframes tip-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  [data-vaul-drawer][data-state="open"] {
+    animation-name: f402-fade-in !important;
+  }
+
+  [data-vaul-drawer][data-state="closed"] {
+    animation-name: f402-fade-out !important;
+  }
+
+  /* Sonner already drops its own transitions under this media query. */
+}
+
+@keyframes f402-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes f402-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
