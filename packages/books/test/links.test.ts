@@ -32,7 +32,7 @@ describe("hard links", () => {
   it("R0: the payer is the seller's creator", () => {
     const links = hardLinks(SELLER, PAYER, [prov(SELLER, PAYER, null), prov(PAYER, PORTAL)], "testnet");
     expect(rules(links)).toEqual(["R0:related"]);
-    expect(links[0]).toMatchObject({ seller: SELLER, payer: PAYER, evidenceTs: "1796000000.000000001", ruleVersion: "1" });
+    expect(links[0]).toMatchObject({ seller: SELLER, payer: PAYER, evidenceTs: "1796000000.000000001", ruleVersion: "2" });
   });
 
   it("R1a and R1c: the seller created the payer and supplied its initial balance", () => {

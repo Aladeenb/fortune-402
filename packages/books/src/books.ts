@@ -4,10 +4,12 @@ import type {
   AssetId,
   BooksRow,
   ConsensusTs,
+  Indicator,
   Link,
   Network,
   Payment,
 } from "@fortune402/shared";
+import { clusterText, payerClusters } from "./clusters";
 import { tsToNanos } from "./ids";
 import { INTERMEDIARIES } from "./intermediaries";
 import type { Intermediary } from "./intermediaries";
@@ -39,7 +41,8 @@ interface Acc {
   external: Map<AssetId, bigint>;
   related: Map<AssetId, bigint>;
   paidOut: Map<AssetId, bigint>;
-  externalPayers: Set<AccountId>;
+  /** External payer -> what it paid, per asset, and how many payments. */
+  externalPayers: Map<AccountId, { amounts: Map<AssetId, bigint>; count: number }>;
   externalPaymentCount: number;
   payers: Set<AccountId>;
   paymentCount: number;
@@ -75,6 +78,10 @@ export function findLinks(
  * - `payerCount`, `paymentCount` and `notEnoughHistory` look at external payments only,
  *   so a seller cannot clear the threshold with accounts it created itself. The counts
  *   that include related-party payments are in `totalPayerCount` and `totalPaymentCount`.
+ * - External payers that trace back to one creating account form a cluster (rule R6,
+ *   `payerClusters`). A cluster is one payer in `payerCount`, so it is one payer for
+ *   `notEnoughHistory` too. Its revenue stays in `externalRaw` and is also totalled in
+ *   `clusteredRaw`, and each cluster adds one R6 indicator with its creator as evidence.
  * - Totals are integer strings in the asset's smallest unit. USD fields are left null.
  * - Payments with the same (consensusTs, leg) are counted once.
  */
@@ -96,7 +103,7 @@ export function buildBooks(
     let a = accounts.get(id);
     if (!a) {
       a = { external: new Map(), related: new Map(), paidOut: new Map(),
-        externalPayers: new Set(),
+        externalPayers: new Map(),
         externalPaymentCount: 0,
         payers: new Set(),
         paymentCount: 0,
@@ -135,7 +142,10 @@ export function buildBooks(
       bump(payee.related, p.asset, amount);
     } else {
       bump(payee.external, p.asset, amount);
-      payee.externalPayers.add(p.payer);
+      let from = payee.externalPayers.get(p.payer);
+      if (!from) payee.externalPayers.set(p.payer, (from = { amounts: new Map(), count: 0 }));
+      bump(from.amounts, p.asset, amount);
+      from.count += 1;
       payee.externalPaymentCount += 1;
     }
     payee.payers.add(p.payer);
@@ -148,7 +158,28 @@ export function buildBooks(
 
   return [...accounts.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([accountId, a]) => ({
+    .map(([accountId, a]) => {
+      const clusters = payerClusters(a.externalPayers.keys(), index, network, intermediaries);
+      const clustered = new Map<AssetId, bigint>();
+      const indicators: Indicator[] = clusters.map((c) => {
+        let sampleSize = 0;
+        for (const payer of c.payers) {
+          const from = a.externalPayers.get(payer)!;
+          sampleSize += from.count;
+          for (const [asset, amount] of from.amounts) bump(clustered, asset, amount);
+        }
+        return {
+          rule: "R6",
+          payer: null,
+          sampleSize,
+          text: clusterText(c),
+          creator: c.creator,
+          payerCount: c.payers.length,
+          evidenceTs: c.evidenceTs,
+        };
+      });
+      const payerCount = a.externalPayers.size - clusters.reduce((sum, c) => sum + c.payers.length - 1, 0);
+      return {
       network,
       accountId,
       windowStart: window.start,
@@ -159,13 +190,16 @@ export function buildBooks(
       externalUsd: null,
       relatedUsd: null,
       paidOutUsd: null,
-      payerCount: a.externalPayers.size,
+      clusteredRaw: totals(clustered),
+      payerCount,
+      externalAccountCount: a.externalPayers.size,
       paymentCount: a.externalPaymentCount,
       totalPayerCount: a.payers.size,
       totalPaymentCount: a.paymentCount,
-      indicators: [],
+      indicators,
       watermark: window.watermark ?? window.end,
       ruleVersion: RULE_VERSION,
-      notEnoughHistory: a.externalPayers.size < MIN_PAYERS || a.externalPaymentCount < MIN_PAYMENTS,
-    }));
+      notEnoughHistory: payerCount < MIN_PAYERS || a.externalPaymentCount < MIN_PAYMENTS,
+      };
+    });
 }

@@ -79,6 +79,18 @@ export function accountFromSnapshot(
   const books = win?.rows.find((r) => r.accountId === accountId);
   if (!win || !books) return null;
   const account = win.accounts[accountId] ?? { links: [], counterparties: [] };
+  const clusters = account.clusters ?? [];
+  const clusterOf = (payer: AccountId): Counterparty["cluster"] => {
+    const cluster = clusters.find((x) => x.payers.includes(payer));
+    if (!cluster) return null;
+    const path = cluster.paths[payer] ?? [];
+    return {
+      creator: cluster.creator,
+      size: cluster.payers.length,
+      steps: path.length,
+      evidenceTs: path.at(-1)?.createdTs ?? null,
+    };
+  };
   const counterparties: Counterparty[] = account.counterparties.map((c) => ({
     payer: c.payer,
     name: null,
@@ -90,6 +102,7 @@ export function accountFromSnapshot(
     createdTs: c.createdTs,
     firstSeenTs: c.firstSeenTs,
     link: mainLink(c.links),
+    cluster: clusterOf(c.payer),
   }));
   return {
     window,
@@ -99,6 +112,7 @@ export function accountFromSnapshot(
     // Fees the account paid itself are not indexed; the facilitator pays for a settlement.
     fees: null,
     links: account.links,
+    clusters,
     counterparties,
     reports: [],
   };

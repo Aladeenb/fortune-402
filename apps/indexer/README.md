@@ -18,12 +18,17 @@ pnpm --filter indexer snapshot -- --out board.json
 `start` backfills every facilitator in `packages/shared` and then tails every ten
 seconds. `scan` reads a bounded range once and prints counts as JSON; add
 `--fee-payer <id>` for one facilitator, `--until <unix seconds>` for a fixed end, and
-`--provenance` to resolve the creator and initial funder of every payer and payee.
+`--provenance` to resolve the creator and initial funder of every payer and payee, and
+then their creation ancestry: the creator's creator and the one before, up to three steps.
+Each ancestor is stored as its own row in `accounts`, read from its creation transaction
+with the same confidence levels. A chain stops at an intermediary (the list in
+`packages/books`), at a system account and at a record that could not be read.
 
 `snapshot` writes one JSON file with everything the board and the account pages show:
 books rows per network and window, each account's counterparties with their links and
 evidence timestamps, the coverage registry with every facilitator's scan boundary, the
-watermark, and the rule and intermediary-list versions. The web app reads it through
+watermark, and the rule and intermediary-list versions. Since rule version 2 a row also
+carries its clustered revenue and an account lists its payer clusters (rule R6). The web app reads it through
 `F402_SNAPSHOT` when there is no Postgres: an embedded PGlite directory can be open in
 one process only, so stop `start` (or wait for `scan` to end) before taking a snapshot.
 
@@ -41,7 +46,7 @@ one process only, so stop `start` (or wait for `scan` to end) before taking a sn
 | `facilitators` | `network, fee_payer` | `indexed_since` and `scanned_through` (the scan boundary) |
 | `transactions` | `network, consensus_ts` | every listed record, raw, with `status`: `payment`, `not_success`, `not_fee_payer` or `quarantined` |
 | `payments` | `network, consensus_ts, leg` | payer, payee, asset, `amount_raw` (integer string), `is_approval` |
-| `accounts` | `network, account_id` | creation time, creator, initial funder, confidence |
+| `accounts` | `network, account_id` | creation time, creator, initial funder, confidence; one row per payer, payee and ancestor |
 
 Tables are created on start. Every write is an upsert, so reading a range again
 changes nothing. Each page is stored in one database transaction together with the
@@ -53,4 +58,4 @@ facilitators (`watermark()` in `src/store.ts`).
 
 - The hourly poll of each facilitator's `/supported` endpoint.
 - USD values and the HBAR rate.
-- Indicators R2 to R5.
+- Indicators R2 to R5 (R6, payer clusters, is computed).

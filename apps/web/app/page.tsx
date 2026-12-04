@@ -75,6 +75,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
           ) : (
             <>
               <BoardTable network={network} window={window} rows={board.rows} />
+              <p className="note">
+                Ranked by external revenue from payers that are not in a cluster, then by revenue from clustered
+                payers; a cluster is two or more payers created by one account, and it counts as one independent
+                payer.
+              </p>
               <p className="note narrow-only">
                 Tap an agent for its related-party figure, what it paid out and its evidence.
               </p>
@@ -84,7 +89,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
             <p className="note">
               These are payments settled through the facilitators named above, as observed on the ledger. The
               absence of a link is not proof that payers are independent. Related-party covers self-tests: most of
-              it is a team testing its own service. Indicators R2 to R5 are not computed yet. Account ids and
+              it is a team testing its own service. Payer clusters (R6) are computed; indicators R2 to R5 are not computed yet. Account ids and
               evidence link to HashScan.
             </p>
           )}

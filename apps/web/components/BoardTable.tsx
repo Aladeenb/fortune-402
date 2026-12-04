@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import type { Network } from "@fortune402/shared";
 import type { AccountView, BoardRow, Money, WindowKey } from "@/lib/data";
-import { accountHref, cleanName, formatCount, hashscanAccount, hashscanTx, isZero, moneyParts, sameMoney } from "@/lib/format";
+import { accountHref, cleanName, formatCount, hashscanAccount, hashscanTx, isZero, moneyParts, moneyText, sameMoney } from "@/lib/format";
 import { rowChips } from "@/lib/labels";
 import { AccountDetail } from "./AccountDetail";
 import { Amount, AmountText, Count } from "./Amount";
@@ -104,7 +104,9 @@ export function BoardTable({ network, window: win, rows }: Props) {
     setOpen(true);
   }
 
-  // Equal external revenue shares a rank: 1, 2, 2, 4.
+  // Rows are ranked by external revenue from unclustered payers, then by clustered revenue.
+  // Equal on both shares a rank: 1, 2, 2, 4.
+  const clusteredOf = (row: BoardRow): Money => ({ raw: row.books.clusteredRaw ?? {}, usd: null });
   const ranks: number[] = [];
   rows.forEach((row, i) => {
     const prev = rows[i - 1];
@@ -113,7 +115,8 @@ export function BoardTable({ network, window: win, rows }: Props) {
       sameMoney(
         { raw: prev.books.externalRaw, usd: prev.books.externalUsd },
         { raw: row.books.externalRaw, usd: row.books.externalUsd },
-      );
+      ) &&
+      sameMoney(clusteredOf(prev), clusteredOf(row));
     ranks.push(tied ? (ranks[i - 1] ?? i + 1) : i + 1);
   });
   const tiedRanks = new Set(ranks.filter((r, i) => ranks.indexOf(r) !== i));
@@ -163,6 +166,9 @@ export function BoardTable({ network, window: win, rows }: Props) {
                 const Figure = rolls ? Amount : AmountText;
                 const external: Money = { raw: books.externalRaw, usd: books.externalUsd };
                 const related: Money = { raw: books.relatedRaw, usd: books.relatedUsd };
+                const clustered = clusteredOf(row);
+                // The creation transaction behind the largest payer cluster.
+                const clusterEvidence = books.indicators.find((ind) => ind.rule === "R6" && ind.evidenceTs)?.evidenceTs;
                 // The creation transaction behind the first link that set revenue aside.
                 const evidence = row.links.find((l) => l.kind === "related");
                 return (
@@ -187,6 +193,11 @@ export function BoardTable({ network, window: win, rows }: Props) {
                     </td>
                     <td className="pos">
                       <Figure parts={moneyParts(network, external)} />
+                      {!isZero(clustered) && (
+                        <span className="sub-line" title="Part of the external revenue above: paid by payers created by one account.">
+                          <span className="amt">{moneyText(network, clustered)}</span> clustered
+                        </span>
+                      )}
                     </td>
                     <td className={isZero(related) ? "dim wide-only" : "neg wide-only"}>
                       <Figure parts={moneyParts(network, related)} />
@@ -205,6 +216,11 @@ export function BoardTable({ network, window: win, rows }: Props) {
                         {evidence && (
                           <Ext href={hashscanTx(network, evidence.evidenceTs)} className="quiet">
                             creation evidence ↗
+                          </Ext>
+                        )}
+                        {clusterEvidence && (
+                          <Ext href={hashscanTx(network, clusterEvidence)} className="quiet">
+                            cluster evidence ↗
                           </Ext>
                         )}
                       </span>

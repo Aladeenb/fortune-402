@@ -1,7 +1,7 @@
 import type { Link } from "@fortune402/shared";
 import type { AccountView, Money } from "@/lib/data";
 import { cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, plural } from "@/lib/format";
-import { linkLabel, linkSentence } from "@/lib/labels";
+import { CLUSTER_NOTE, clusterSentence, linkLabel, linkSentence } from "@/lib/labels";
 import { Amount, AmountText, Count } from "./Amount";
 import { Ext } from "./Ext";
 import { Snippet } from "./Snippet";
@@ -16,6 +16,23 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const external: Money = { raw: books.externalRaw, usd: books.externalUsd };
   const related: Money = { raw: books.relatedRaw, usd: books.relatedUsd };
   const paidOut: Money = { raw: books.paidOutRaw, usd: books.paidOutUsd };
+  const clustered: Money = { raw: books.clusteredRaw ?? {}, usd: null };
+  const accounts = books.externalAccountCount ?? books.payerCount;
+  /** One link per creation step of a chain link; one link for a one-step rule. */
+  const evidenceLinks = (link: Link) =>
+    link.path && link.path.length > 0 ? (
+      <>
+        Creation transactions:{" "}
+        {link.path.map((s, i) => (
+          <span key={`${s.account}-${i}`}>
+            {i > 0 ? ", " : ""}
+            <Ext href={hashscanTx(network, s.createdTs)}>{s.account} ↗</Ext>
+          </span>
+        ))}
+      </>
+    ) : (
+      <Ext href={hashscanTx(network, link.evidenceTs)}>Creation transaction ↗</Ext>
+    );
   const hardLinks = links.filter((l) => l.kind === "related");
   const inconclusive = links.filter((l) => l.kind === "inconclusive");
   const shown = counterparties.slice(0, COUNTERPARTY_LIMIT);
@@ -38,6 +55,14 @@ export function AccountDetail({ view }: { view: AccountView }) {
             <dd className="pos">
               <Amount parts={moneyParts(network, external)} />
             </dd>
+            {!isZero(clustered) && (
+              <>
+                <dt>Of which from clustered payers (payers created by one account)</dt>
+                <dd>
+                  <Amount parts={moneyParts(network, clustered)} />
+                </dd>
+              </>
+            )}
             <dt>Related-party or self-test revenue (set aside)</dt>
             <dd className={isZero(related) ? "dim" : "neg"}>
               <Amount parts={moneyParts(network, related)} />
@@ -50,7 +75,14 @@ export function AccountDetail({ view }: { view: AccountView }) {
             <dd className={view.fees ? undefined : "dim"}>
               {view.fees ? <Amount parts={moneyParts(network, view.fees)} /> : "not indexed"}
             </dd>
-            <dt>Independent payers</dt>
+            <dt>
+              Independent payers
+              {accounts > books.payerCount && (
+                <span className="sub">
+                  {plural(accounts, "payer account", "payer accounts")}; each cluster counts as one
+                </span>
+              )}
+            </dt>
             <dd>
               <Count value={books.payerCount} />
             </dd>
@@ -85,8 +117,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
             <p className="reason" key={`${link.rule}-${link.payer}`}>
               <span className="chip red">{link.rule}</span>
               <span>
-                {linkSentence(link)}{" "}
-                <Ext href={hashscanTx(network, link.evidenceTs)}>Creation transaction ↗</Ext>
+                {linkSentence(link)} {evidenceLinks(link)}
               </span>
             </p>
           ))}
@@ -102,22 +133,35 @@ export function AccountDetail({ view }: { view: AccountView }) {
           {books.indicators.map((ind, i) => (
             <p className="reason" key={`${ind.rule}-${i}`}>
               <span className="chip amber">{ind.rule}</span>
-              <span>
-                {ind.text} <span className="dim">Sample: {plural(ind.sampleSize, "payment", "payments")}.</span>
-              </span>
+              {ind.rule === "R6" ? (
+                <span>
+                  {clusterSentence(ind)} {CLUSTER_NOTE}{" "}
+                  <Ext href={ind.evidenceTs ? hashscanTx(network, ind.evidenceTs) : ind.creator ? hashscanAccount(network, ind.creator) : null}>
+                    {ind.evidenceTs ? "A creation transaction ↗" : "The account ↗"}
+                  </Ext>{" "}
+                  <span className="dim">Sample: {plural(ind.sampleSize, "payment", "payments")}.</span>
+                </span>
+              ) : (
+                <span>
+                  {ind.text} <span className="dim">Sample: {plural(ind.sampleSize, "payment", "payments")}.</span>
+                </span>
+              )}
             </p>
           ))}
           {books.notEnoughHistory && (
             <p className="reason">
               <span className="chip">history</span>
-              <span>Not enough history: fewer than three payers or five payments in this window.</span>
+              <span>
+                Not enough history: fewer than three independent payers or five payments in this window. A cluster
+                counts as one payer.
+              </span>
             </p>
           )}
           <p className="note">
             {hardLinks.length > 0
               ? `Evidence: the creation transaction and ${plural(relatedPayments, "payment", "payments")}. A link of this kind is labelled related-party or self-test; most of it is a team testing its own service. `
               : ""}
-            R2 to R5 are descriptive indicators that never move revenue; they are not computed yet. Rules v
+            R2 to R6 are descriptive indicators that never move revenue; R2 to R5 are not computed yet. Rules v
             {books.ruleVersion}.
           </p>
         </section>
@@ -181,6 +225,25 @@ export function AccountDetail({ view }: { view: AccountView }) {
                     </Ext>
                   ) : (
                     <span className="chip green">no link found</span>
+                  )}
+                  {c.cluster && (
+                    <Ext
+                      href={
+                        c.cluster.evidenceTs
+                          ? hashscanTx(network, c.cluster.evidenceTs)
+                          : hashscanAccount(network, c.cluster.creator)
+                      }
+                    >
+                      <span className="chip amber">
+                        cluster of {formatCount(c.cluster.size)} ·{" "}
+                        {c.cluster.steps === 0
+                          ? "created others in it"
+                          : c.cluster.steps === 1
+                            ? `created by ${c.cluster.creator}`
+                            : `traces back to ${c.cluster.creator}`}{" "}
+                        ↗
+                      </span>
+                    </Ext>
                   )}
                 </td>
               </tr>

@@ -331,6 +331,17 @@ export async function listProvenance(
   }));
 }
 
+/** Every account that paid or was paid on the network. */
+export async function paymentAccounts(db: Db, network: Network): Promise<AccountId[]> {
+  const res = await db.execute(sql`
+    SELECT payer AS id FROM payments WHERE network = ${network}
+    UNION
+    SELECT payee AS id FROM payments WHERE network = ${network}
+    ORDER BY id
+  `);
+  return (res as unknown as { rows: { id: string }[] }).rows.map((r) => r.id);
+}
+
 /** Payers and payees that have no provenance row yet. */
 export async function accountsWithoutProvenance(db: Db, network: Network, limit = 200): Promise<AccountId[]> {
   const res = await db.execute(sql`

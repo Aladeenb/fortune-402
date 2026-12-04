@@ -64,10 +64,29 @@ export interface AccountProvenance {
   confidence: ProvenanceConfidence;
 }
 
-/** Hard links come only from account-creation evidence. */
-export type HardRule = "R0" | "R1a" | "R1b" | "R1c";
-/** Indicators are shown and never move revenue between buckets. */
-export type IndicatorRule = "R2" | "R3" | "R4" | "R5";
+/** One step of a creation chain: `creator` created `account` at `createdTs`. */
+export interface CreationStep {
+  account: AccountId;
+  creator: AccountId;
+  createdTs: ConsensusTs;
+}
+
+/**
+ * Hard links come only from account-creation evidence.
+ *
+ * R0, R1a, R1b and R1c look one creation step back. Since rule version 2 the chain rules
+ * look up to three steps back and never pass through an intermediary or a system account:
+ * R1d the seller is an ancestor of the payer (two or three steps)
+ * R1e the payer is an ancestor of the seller (two or three steps)
+ * R1f both descend from one account that is not an intermediary
+ */
+export type HardRule = "R0" | "R1a" | "R1b" | "R1c" | "R1d" | "R1e" | "R1f";
+/**
+ * Indicators are shown and never move revenue between buckets.
+ * R6 (rule version 2): two or more of a seller's external payers trace back to one creating
+ * account. They are counted as one independent payer.
+ */
+export type IndicatorRule = "R2" | "R3" | "R4" | "R5" | "R6";
 
 export interface Link {
   network: Network;
@@ -78,6 +97,13 @@ export interface Link {
   kind: "related" | "inconclusive";
   evidenceTs: ConsensusTs;
   ruleVersion: string;
+  /**
+   * Chain rules only: every creation step the link rests on, the payer's side first, each
+   * with its creation timestamp. `evidenceTs` is the latest of them.
+   */
+  path?: CreationStep[];
+  /** R1f only: the ancestor both accounts descend from. */
+  sharedAncestor?: AccountId;
 }
 
 export interface Indicator {
@@ -86,6 +112,12 @@ export interface Indicator {
   sampleSize: number;
   /** Short neutral description for display. */
   text: string;
+  /** R6 only: the account the clustered payers trace back to. */
+  creator?: AccountId;
+  /** R6 only: how many payer accounts are in the cluster. */
+  payerCount?: number;
+  /** R6 only: a creation transaction behind the cluster, when there is one. */
+  evidenceTs?: ConsensusTs | null;
 }
 
 export interface BooksRow {
@@ -101,8 +133,18 @@ export interface BooksRow {
   externalUsd: string | null;
   relatedUsd: string | null;
   paidOutUsd: string | null;
-  /** External payers only: payers with no "related" hard link to this account. */
+  /**
+   * External revenue that came from clustered payers (rule R6), per asset. It is part of
+   * `externalRaw`, not on top of it. Absent in rows computed before rule version 2.
+   */
+  clusteredRaw?: Record<AssetId, string>;
+  /**
+   * Independent payers: external payers (no "related" hard link to this account), with
+   * each payer cluster counted as one.
+   */
   payerCount: number;
+  /** External payer accounts before each cluster is counted as one. */
+  externalAccountCount?: number;
   /** External payments only. */
   paymentCount: number;
   /** Every payer, related-party ones included. */
@@ -112,8 +154,8 @@ export interface BooksRow {
   indicators: Indicator[];
   watermark: ConsensusTs;
   ruleVersion: string;
-  /** Fewer than three external payers or five external payments. */
+  /** Fewer than three independent payers (a cluster counts as one) or five external payments. */
   notEnoughHistory: boolean;
 }
 
-export const RULE_VERSION = "1";
+export const RULE_VERSION = "2";

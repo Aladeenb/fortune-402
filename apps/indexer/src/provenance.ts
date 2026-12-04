@@ -1,9 +1,9 @@
-import { provenanceFromCreation, unknownProvenance } from "@fortune402/books";
+import { ancestorsToResolve, provenanceFromCreation, unknownProvenance } from "@fortune402/books";
 import type { MirrorTransaction } from "@fortune402/books";
 import type { AccountId, AccountProvenance, Network } from "@fortune402/shared";
 import type { Db } from "./db/index";
 import type { MirrorClient } from "./mirror-client";
-import { accountsWithoutProvenance, upsertProvenance } from "./store";
+import { accountsWithoutProvenance, listProvenance, paymentAccounts, upsertProvenance } from "./store";
 
 /**
  * Read an account's creation time, creator and initial funder from the mirror node.
@@ -42,6 +42,34 @@ export async function resolveMissingProvenance(
   limit = 200,
 ): Promise<{ resolved: number; unknown: number }> {
   const ids = await accountsWithoutProvenance(db, network, limit);
+  let unknown = 0;
+  for (const id of ids) {
+    const p = await resolveProvenance(client, network, id);
+    if (p.confidence === "unknown") unknown += 1;
+    await upsertProvenance(db, p);
+  }
+  return { resolved: ids.length, unknown };
+}
+
+/**
+ * Resolve and store the creation ancestry of every payer and payee, up to three steps:
+ * the creator, the creator's creator and the one before. Each ancestor gets its own row in
+ * `accounts`, read from its creation transaction exactly like a payer's, with the same
+ * confidence levels. The chain is those rows followed from `creator` to `creator`.
+ *
+ * A chain stops at an intermediary (the list in `packages/books`), at a system account
+ * and at a row marked "unknown"; nothing past those is fetched. Run it after
+ * `resolveMissingProvenance`, and again until `resolved` is 0: one pass adds one step.
+ */
+export async function resolveMissingAncestry(
+  db: Db,
+  client: MirrorClient,
+  network: Network,
+  limit = 200,
+): Promise<{ resolved: number; unknown: number }> {
+  const roots = await paymentAccounts(db, network);
+  const known = await listProvenance(db, network);
+  const ids = ancestorsToResolve(roots, known, network).slice(0, limit);
   let unknown = 0;
   for (const id of ids) {
     const p = await resolveProvenance(client, network, id);
