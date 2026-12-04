@@ -75,14 +75,16 @@ export function AccountDetail({ view }: { view: AccountView }) {
             <dd className={view.fees ? undefined : "dim"}>
               {view.fees ? <Amount parts={moneyParts(network, view.fees)} /> : "not indexed"}
             </dd>
-            <dt>Independent payers</dt>
-            <dd>
-              <Count value={books.payerCount} />
+            <dt>
+              Independent payers
               {accounts > books.payerCount && (
                 <span className="sub">
                   {plural(accounts, "payer account", "payer accounts")}; each cluster counts as one
                 </span>
               )}
+            </dt>
+            <dd>
+              <Count value={books.payerCount} />
             </dd>
             <dt>Payments from independent payers</dt>
             <dd>

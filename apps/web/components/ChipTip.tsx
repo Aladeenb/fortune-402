@@ -19,7 +19,7 @@ export function ChipTipGroup({ children }: { children: ReactNode }) {
 export function ChipTip({ chip }: { chip: ChipSpec }) {
   return (
     <Tooltip.Root>
-      <Tooltip.Trigger className={`chip ${chip.tone}`}>{chip.label}</Tooltip.Trigger>
+      <Tooltip.Trigger className={`chip ${chip.tone}${chip.label.length > 20 ? " long" : ""}`}>{chip.label}</Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Positioner side="top" align="start" sideOffset={7} collisionPadding={10}>
           <Tooltip.Popup className="tip">

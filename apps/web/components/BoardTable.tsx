@@ -195,7 +195,7 @@ export function BoardTable({ network, window: win, rows }: Props) {
                       <Figure parts={moneyParts(network, external)} />
                       {!isZero(clustered) && (
                         <span className="sub-line" title="Part of the external revenue above: paid by payers created by one account.">
-                          {moneyText(network, clustered)} clustered
+                          <span className="amt">{moneyText(network, clustered)}</span> clustered
                         </span>
                       )}
                     </td>

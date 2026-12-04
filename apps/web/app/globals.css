@@ -259,6 +259,10 @@ td.l {
   margin-top: 2px;
   font: 400 11.5px/1.3 var(--sans);
   color: var(--muted);
+}
+
+/* The amount stays whole; the word after it may drop to the next line on a phone. */
+.sub-line .amt {
   white-space: nowrap;
 }
 
@@ -367,6 +371,16 @@ number-flow-react::part(suffix) {
 .chip.green {
   border-color: var(--green);
   color: var(--green);
+}
+
+/* A chip that is a sentence ("24 payers created by one account") wraps inside the column
+   instead of widening the table. */
+.chip.long {
+  flex: 0 1 auto;
+  max-width: 12.5em;
+  white-space: normal;
+  line-height: 1.3;
+  text-align: left;
 }
 
 button.chip {
@@ -532,6 +546,12 @@ button.chip[data-popup-open] {
 .kv dd.mono {
   font-family: var(--mono);
   font-size: 12.5px;
+}
+
+/* A qualifier under a label. It sits in the label column so the figure column stays narrow. */
+.kv dt .sub {
+  display: block;
+  font-size: 12px;
 }
 
 .kv dd .sub {
