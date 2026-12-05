@@ -11,7 +11,8 @@ import {
   type SnapshotWindow,
 } from "@fortune402/books";
 import type { AccountId, Link, Network } from "@fortune402/shared";
-import type { AccountView, Board, Counterparty, WindowKey } from "./data";
+import type { AccountView, Board, Counterparty, ReviewReport, WindowKey } from "./data";
+import type { SnapshotWithReports } from "./source-db";
 
 export function disconnectedBoard(network: Network, window: WindowKey): Board {
   return {
@@ -58,6 +59,26 @@ const indicatorCache = new WeakMap<SnapshotWindow, Record<AccountId, AccountIndi
  * so they are already in it. A snapshot file written by an older build has none, or an
  * older version: for that one the same function runs here, on the counterparties it holds.
  */
+/** Public reports for one account, newest first. Only the database source carries them. */
+function reportsOf(snapshot: Snapshot, network: Network, accountId: AccountId): ReviewReport[] {
+  const all = (snapshot as SnapshotWithReports).publicReports ?? [];
+  return all
+    .filter((r) => r.network === network && r.subject === accountId)
+    .map((r) => ({
+      id: r.id,
+      publishedTs: r.publishedTs,
+      hcsTopic: r.hcsTopic,
+      hcsSequence: r.hcsSequence,
+      sha256: r.sha256,
+      visibility: "public" as const,
+    }));
+}
+
+function reviewedSet(snapshot: Snapshot, network: Network): Set<AccountId> {
+  const all = (snapshot as SnapshotWithReports).publicReports ?? [];
+  return new Set(all.filter((r) => r.network === network).map((r) => r.subject));
+}
+
 function indicatorsOf(snapshot: Snapshot, network: Network, win: SnapshotWindow): Record<AccountId, AccountIndicators> {
   let found = indicatorCache.get(win);
   if (!found) {
@@ -83,11 +104,12 @@ export function boardFromSnapshot(
   const net = snapshot.networks[network];
   const win = net.windows?.[window];
   const flow = win ? indicatorsOf(snapshot, network, win) : {};
+  const reviewed = reviewedSet(snapshot, network);
   const ranked = win
     ? rankRows(win.rows).map((books) => ({
         books,
         name: null,
-        reviewed: false,
+        reviewed: reviewed.has(books.accountId),
         links: win.accounts[books.accountId]?.links ?? [],
         flow: flow[books.accountId] ?? null,
       }))
@@ -151,13 +173,13 @@ export function accountFromSnapshot(
     window,
     books,
     name: null,
-    reviewed: false,
+    reviewed: reportsOf(snapshot, network, accountId).length > 0,
     // Fees the account paid itself are not indexed; the facilitator pays for a settlement.
     fees: null,
     links: account.links,
     clusters,
     flow,
     counterparties,
-    reports: [],
+    reports: reportsOf(snapshot, network, accountId),
   };
 }

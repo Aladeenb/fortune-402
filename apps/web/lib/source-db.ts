@@ -6,6 +6,20 @@ import { Pool } from "pg";
 import { buildSnapshot, type Snapshot } from "@fortune402/books";
 import type { AccountProvenance, Facilitator, Network, Payment } from "@fortune402/shared";
 
+/** A public review report, as the board needs it: enough to mark an account reviewed and link the report. */
+export interface PublicReport {
+  id: string;
+  network: Network;
+  subject: string;
+  sha256: string;
+  hcsTopic: string;
+  hcsSequence: number;
+  publishedTs: string;
+}
+
+/** The books snapshot plus what only the database source knows. */
+export type SnapshotWithReports = Snapshot & { publicReports?: PublicReport[] };
+
 const TTL_MS = 15_000;
 /** How long a failed read is remembered, so a broken database is not asked on every request. */
 const FAILURE_TTL_MS = 3_000;
@@ -87,7 +101,7 @@ async function read(pool: Pool): Promise<Snapshot> {
     );
     await client.query("COMMIT");
 
-    return buildSnapshot({
+    const snapshot: SnapshotWithReports = buildSnapshot({
       payments: payments.rows.map(
         (r): Payment => ({
           network: network(r.network),
@@ -122,6 +136,34 @@ async function read(pool: Pool): Promise<Snapshot> {
         }),
       ),
     });
+    // Public review reports live in the agent's tables, in the same database when the agent
+    // uses it. A database with only the indexer's tables simply has none.
+    const has = await client.query<{ found: string | null }>("SELECT to_regclass('reports')::text AS found");
+    if (has.rows[0]?.found) {
+      const reports = await client.query<{
+        id: string;
+        network: string;
+        subject: string;
+        sha256: string;
+        hcs_topic_id: string;
+        hcs_sequence: string;
+        hcs_consensus_ts: string;
+      }>(
+        "SELECT id, network, subject, sha256, hcs_topic_id, hcs_sequence, hcs_consensus_ts FROM reports " +
+          "WHERE visibility = 'public' AND hcs_topic_id IS NOT NULL AND hcs_sequence IS NOT NULL AND hcs_consensus_ts IS NOT NULL " +
+          "ORDER BY created_ms DESC LIMIT 2000",
+      );
+      snapshot.publicReports = reports.rows.map((r) => ({
+        id: r.id,
+        network: network(r.network),
+        subject: r.subject,
+        sha256: r.sha256,
+        hcsTopic: r.hcs_topic_id,
+        hcsSequence: Number(r.hcs_sequence),
+        publishedTs: r.hcs_consensus_ts,
+      }));
+    }
+    return snapshot;
   } catch (err) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw err;
