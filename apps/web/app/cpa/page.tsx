@@ -23,7 +23,6 @@ import {
   obj,
   objs,
   plainKey,
-  shortId,
   sortAssets,
   str,
   totalsByKind,
@@ -41,6 +40,9 @@ export const metadata: Metadata = {
 };
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
+
+/** "receipt" → "Receipt": an entry's kind as a chip. */
+const entryLabel = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
 
 const cpaHref = (network: Network) => (network === "testnet" ? "/cpa" : `/cpa?network=${network}`);
 
@@ -173,41 +175,38 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
   const unpublished = int(book?.unpublished);
   const topic = entries.find((e) => e.hcs?.topic)?.hcs?.topic ?? null;
   const priceAsset = str(net?.asset);
+  const receivedRaw = totals.find((t) => t.kind === "receipt")?.raw ?? null;
+  const refundedRaw = totals.find((t) => t.kind === "refund")?.raw ?? null;
+  const payerCount = new Set(entries.filter((e) => e.kind === "receipt" && e.counterparty).map((e) => e.counterparty)).size;
+  const reconciledChip =
+    status === "ok" || status === "balanced" || status === "matched"
+      ? { label: "Reconciled", tone: "green" }
+      : status === "mismatch" || status === "difference"
+        ? { label: "Difference", tone: "amber" }
+        : status === "not_run"
+          ? { label: "Not run", tone: "plain" }
+          : { label: "Not reported", tone: "plain" };
 
   return (
     <div className="wrap">
-      <Masthead>
-        The board is run by the Certified Public Agent, a hackathon entry itself. It is not ranked. These are its
-        books.
+      <Masthead
+        title="The agent’s books"
+        aside={
+          <span className="books-account">
+            {account && (
+              <>
+                <span className="mono">{account}</span>
+                <Ext href={hashscanUrl(book?.account_hashscan) ?? hashscanAccount(network, account)} className="quiet">
+                  HashScan ↗
+                </Ext>
+              </>
+            )}
+            <NetworkTabs current={network} href={cpaHref} />
+          </span>
+        }
+      >
+        Every fee the agent received and every refund it sent, each one a message on HCS
       </Masthead>
-
-      <div className="bar">
-        <Link className="btn" href="/">
-          ← Board
-        </Link>
-        <NetworkTabs current={network} href={cpaHref} />
-        <div className="meta">
-          {account ? (
-            <>
-              CPA account{" "}
-              <Ext href={hashscanAccount(network, account)} className="mono">
-                {account} ↗
-              </Ext>{" "}
-              on Hedera {network}
-            </>
-          ) : (
-            `Hedera ${network}`
-          )}
-        </div>
-      </div>
-
-      <div className="headline">
-        <h1>The agent&rsquo;s own books</h1>
-        <p>
-          Every fee the agent received and every refund it sent is an entry here, and each entry is a message on an
-          HCS topic that only the agent can write to. Anything not booked yet is said so below.
-        </p>
-      </div>
 
       <main>
         {unreachable ? (
@@ -228,6 +227,109 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
           </div>
         ) : (
           <>
+            <div className="tiles">
+              <div className="tile">
+                <span className="lab">Received</span>
+                <span className="tile-num">
+                  {receivedRaw ? <Signed net={network} raw={receivedRaw} sign={0} /> : "0"}
+                </span>
+              </div>
+              <div className="tile">
+                <span className="lab">Payers</span>
+                <span className="tile-num">{formatCount(payerCount)}</span>
+              </div>
+              <div className="tile">
+                <span className="lab">Refunded</span>
+                <span className="tile-num">
+                  {refundedRaw ? <Signed net={network} raw={refundedRaw} sign={0} /> : "0"}
+                </span>
+              </div>
+              <div className="tile">
+                <span className="lab">Reconciled</span>
+                <span>
+                  <span className={`chip ${reconciledChip.tone}`} title={status ? RECONCILIATION[status] : undefined}>
+                    {reconciledChip.label}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            <h2 className="section">Entries</h2>
+            {entries.length === 0 ? (
+              <div className="card">
+                <p>
+                  No entries yet. The first report sold on Hedera {network} will be entry 1, and it will appear here
+                  with its HCS message.
+                </p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="ledger stack">
+                  <thead>
+                    <tr>
+                      <th className="l">When</th>
+                      <th className="l">Entry</th>
+                      <th className="l">Account</th>
+                      <th>Amount</th>
+                      <th>Proof</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map((e: LedgerEntryView, i) => {
+                      const info = kindInfo(e.kind);
+                      const tone = e.kind === "receipt" ? "green" : "";
+                      return (
+                        <tr key={`${e.n}-${i}`}>
+                          <td className="l head when">
+                            <EntryTime net={network} ts={e.ts} />
+                            <span className="narrow-only" style={{ float: "right" }}>
+                              <span className={`chip ${tone}`}>{entryLabel(info.label)}</span>
+                            </span>
+                          </td>
+                          <td className="l skip">
+                            <span className={`chip ${tone}`} title={info.detail}>
+                              {entryLabel(info.label)}
+                            </span>
+                            {e.n !== null && <span className="entry-n">#{formatCount(e.n)}</span>}
+                          </td>
+                          <td className="l mono" data-label="Account">
+                            {e.counterparty ? <Ext href={hashscanAccount(network, e.counterparty)}>{e.counterparty}</Ext> : <span className="dim">none</span>}
+                          </td>
+                          <td data-label="Amount">
+                            <span>
+                              {e.asset && e.amountRaw ? (
+                                <Signed net={network} raw={{ [e.asset]: e.amountRaw }} sign={info.sign} />
+                              ) : (
+                                "unknown"
+                              )}
+                            </span>
+                          </td>
+                          <td data-label="Proof">
+                            {e.hcs?.consensusTs ? (
+                              <Ext href={hashscanTx(network, e.hcs.consensusTs)} className="quiet">
+                                HashScan ↗
+                              </Ext>
+                            ) : e.hcs?.topic ? (
+                              <Ext href={hashscanTopic(network, e.hcs.topic)} className="quiet">
+                                HashScan ↗
+                              </Ext>
+                            ) : (
+                              <span className="dim">not published yet</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="note">
+              {plural(entries.length, "entry", "entries")}. The time links to the payment, refund or cutoff the entry
+              refers to; HashScan opens the HCS message that published it.
+            </p>
+
+            <h2 className="section">Details</h2>
             <div className="two">
               <section className="card">
                 <h2>The account</h2>
@@ -414,88 +516,6 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
               kind says which way the money moved. Testnet funds are free, so no dollar figure is given.
             </p>
 
-            <h2 className="section">Entries</h2>
-            {entries.length === 0 ? (
-              <div className="card">
-                <p>
-                  No entries yet. The first report sold on Hedera {network} will be entry 1, and it will appear here
-                  with its HCS message.
-                </p>
-              </div>
-            ) : (
-              <div className="table-wrap">
-                <table className="ledger stack">
-                  <thead>
-                    <tr>
-                      <th className="l">#</th>
-                      <th className="l">Kind</th>
-                      <th>Amount</th>
-                      <th>Counterparty</th>
-                      <th>Order</th>
-                      <th>Time (UTC)</th>
-                      <th>HCS message</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((e: LedgerEntryView, i) => {
-                      const info = kindInfo(e.kind);
-                      return (
-                        <tr key={`${e.n}-${i}`}>
-                          <td className="l head">
-                            <strong>{e.n === null ? "?" : formatCount(e.n)}</strong>
-                            <span className="narrow-only" style={{ float: "right" }}>
-                              <span className="chip">{info.label}</span>
-                            </span>
-                          </td>
-                          <td className="l skip">
-                            <span className="chip" title={info.detail}>
-                              {info.label}
-                            </span>
-                          </td>
-                          <td data-label="Amount" className={info.group === "revenue" && info.sign > 0 ? "pos" : undefined}>
-                            <span>
-                              {e.asset && e.amountRaw ? (
-                                <Signed net={network} raw={{ [e.asset]: e.amountRaw }} sign={info.sign} />
-                              ) : (
-                                "unknown"
-                              )}
-                            </span>
-                          </td>
-                          <td data-label="Counterparty">
-                            {e.counterparty ? <Ext href={hashscanAccount(network, e.counterparty)}>{e.counterparty}</Ext> : <span className="dim">none</span>}
-                          </td>
-                          <td data-label="Order">
-                            {e.order ? (
-                              <span className="mono" title={e.order}>
-                                {shortId(e.order)}
-                              </span>
-                            ) : (
-                              <span className="dim">none</span>
-                            )}
-                          </td>
-                          <td data-label="Time (UTC)">
-                            <EntryTime net={network} ts={e.ts} />
-                          </td>
-                          <td data-label="HCS message">
-                            {e.hcs?.consensusTs ? (
-                              <Ext href={hashscanTx(network, e.hcs.consensusTs)}>#{e.hcs.sequence ?? "?"} ↗</Ext>
-                            ) : e.hcs?.topic ? (
-                              <Ext href={hashscanTopic(network, e.hcs.topic)}>#{e.hcs.sequence ?? "?"} ↗</Ext>
-                            ) : (
-                              <span className="dim">not published yet</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <p className="note">
-              {plural(entries.length, "entry", "entries")}. The time links to the payment, refund or cutoff the entry
-              refers to; the HCS link opens the message that published it. An order id is shown, never its secret.
-            </p>
           </>
         )}
       </main>
