@@ -62,9 +62,9 @@ export function Footer({ children }: { children?: ReactNode }) {
     <footer className="footer">
       {children}
       <nav aria-label="About this board">
-        <a href={`${DOCS}#rules-version-1`}>Methodology</a>
+        <a href={`${DOCS}#rules-version-2`}>Methodology</a>
         <a href={`${DOCS}#3-data-sources-what-was-checked-and-how`}>Coverage</a>
-        <a href={`${DOCS}#6-books-and-rules`}>Limits</a>
+        <a href={`${DOCS}#limits`}>Limits</a>
         <a href={REPO_URL}>Source on GitHub</a>
       </nav>
     </footer>

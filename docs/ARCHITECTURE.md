@@ -25,9 +25,9 @@ Words used in this document:
 
 | Component | Runs as | Holds keys | Responsibility |
 |---|---|---|---|
-| `apps/indexer` | Long-running worker | No | Pulls facilitator-settled transfers from the mirror node into Postgres. |
-| `packages/books` | Library | No | Pure functions: payments and account provenance in, cash-flow rows, links and indicators out. |
-| `apps/web` | Next.js app | No | Board, account page, report page, CPA books page, coverage and methodology pages. |
+| `apps/indexer` | Library and CLI. Hosted, it runs as one bounded pass a minute inside the web app (section 5). | No | Pulls facilitator-settled transfers and account provenance from the mirror node into Postgres. |
+| `packages/books` | Library | No | Pure functions: payments and account provenance in, cash-flow rows, links, clusters and indicators out. |
+| `apps/web` | Next.js app | No | Board and account page. It is also the public address of the paid endpoints, which it forwards to the agent (section 13). |
 | `apps/agent` | Long-running HTTP service | No | Orders, x402 payment, payment verification, report building, ledger. Asks the signer to publish and refund. |
 | `apps/signer` | Separate small process, reachable only from the agent | Yes | The only process that reads private keys. Exposes three operations, checks each request against the ledger itself, and enforces its own caps. |
 | `packages/shared` | Library | No | Types and schema versions shared by all of the above. |
@@ -46,14 +46,15 @@ Nothing runs on a laptop. Every process must survive a restart without losing a 
 | Tokens other than USDC settle through the facilitators on both networks | Live probe (mainnet), second reviewer's probe (testnet) |
 | Blocky402 testnet `/supported` lists four executor contracts and a `bazaar` extension; the executor list grew between Dec 1 and Dec 3 | Live probe |
 | Fee payers: Blocky402 testnet `0.0.7162784`, Blocky402 mainnet `0.0.10571514`, x402.org testnet `0.0.9185802`, Launa testnet `0.0.9839454` | Each facilitator's `/supported` endpoint |
-| An account's creator and initial funding can be read from its creation transaction | Live probe: `GET /api/v1/accounts/{id}` gives `created_timestamp`; `GET /api/v1/transactions?timestamp={created_timestamp}` returns the `CRYPTOCREATEACCOUNT` transaction, whose payer is the creator and whose transfers show the initial balance |
-| A testnet account made through the Hedera portal has creator `0.0.2` | One observed case |
+| An account's creator and initial funder can be read from its creation record, and from nothing later | Live probe: `GET /api/v1/accounts/{id}` gives `created_timestamp`; `GET /api/v1/transactions?timestamp={created_timestamp}` returns the `CRYPTOCREATEACCOUNT` record. How that record is read is in section 6, "Account provenance" |
+| The account in a creation record's transaction ID is not always the creator. When the creation is a child record (nonce above 0) of an `ETHEREUMTRANSACTION`, that account is a JSON-RPC relay that submitted someone else's transaction | Live probe, Dec 4: one relay account stood in the transaction ID of records that auto-created five unrelated accounts, each paid for by a different sender |
+| A testnet account made through the Hedera portal has creator `0.0.2` | Observed; 62 of 281 payer accounts in a testnet snapshot taken on Dec 5 resolve to it |
 | USDC is `0.0.429274` on testnet and `0.0.456858` on mainnet, 6 decimals | Mirror node `/api/v1/tokens/{id}` |
 | HBAR to USD rate is available from the network | `GET /api/v1/network/exchangerate` (about $0.051 per HBAR on Dec 3) |
 | Server imports: `x402ResourceServer` from `@x402/core/server`, `ExactHederaScheme` from `@x402/hedera/exact/server` | Hedera docs, "Accept x402 on Hedera" |
 | Client imports: `wrapFetchWithPayment` from `@x402/fetch`, `x402Client` from `@x402/core/client`, `ExactHederaScheme` from `@x402/hedera/exact/client`, `createClientHederaSigner` from `@x402/hedera` | Blocky402 home page example |
 | HBAR is asset `0.0.0`, amounts in tinybars; the client must allow it with `setSpendControls` | Hedera exact-scheme docs and the Blocky402 example |
-| The settlement response is `{success, transactionId, network, payer}` | Hedera exact-scheme docs |
+| The settlement response is `{success, transaction, network, payer}`. The transaction ID is in `transaction`, not `transactionId` as an earlier version of this document said | The `SettleResponse` type in `@x402/core`; `apps/agent/src/settler.ts` reads `settled.transaction` |
 | New JavaScript code imports the SDK from `@hiero-ledger/sdk` | Hedera docs |
 
 Not yet verified, each owned by a task in the plan:
@@ -110,6 +111,17 @@ sleep 10 seconds, then run again
 
 A transfer sponsored by a facilitator is an *observed x402-pattern settlement*. It is not proof that work was delivered. The board says "observed", and only our own orders and paid inputs carry delivery evidence.
 
+### Hosted refresh
+
+The pseudo-code above is what `pnpm --filter indexer start` runs as a long-lived process. The hosted site has no such process. There the same scan runs as one bounded pass, `syncOnce` in `apps/indexer/src/sync.ts`, behind `POST /api/sync` on the web app, and a scheduled job inside the database calls that endpoint every minute.
+
+- **Who may call it.** The caller sends a bearer secret that was generated inside the database and never leaves it. The web app holds only its SHA-256 (`SYNC_SECRET_SHA256`) and compares in constant time. Without that hash and a database URL the endpoint answers 404.
+- **One pass at a time.** A pass takes a lease: one row in `sync_lease`, taken with a single statement. A second call while the lease is held does nothing. A lease older than 90 seconds is taken over, because its holder was cut off.
+- **Bounded.** A pass stops starting new work after 40 seconds, inside the host's 60-second limit. It scans every facilitator on every network first, and only then resolves account provenance and ancestry, ten accounts at a time and one network after the other in turns. A backlog of accounts on one network cannot hold up fresh payments on another.
+- **Resumable.** A page is stored in the same database transaction as the boundary it proves, so a pass that is cut off loses nothing and the next one carries on from there.
+
+The web app reads those tables with a read-only transaction and recomputes the books at most every 15 seconds (`apps/web/lib/source-db.ts`). With no database it can read a snapshot file or a snapshot URL instead (`F402_SNAPSHOT`, `F402_SNAPSHOT_URL`), which is the same structure written by `pnpm --filter indexer snapshot`. With neither, the pages say that no data source is connected; there is no sample data.
+
 ## 6. Books and rules
 
 ### Free board: observed x402 cash flow
@@ -117,15 +129,18 @@ A transfer sponsored by a facilitator is an *observed x402-pattern settlement*. 
 For each `(network, account, window)`:
 
 - receipts as payee, split into external and related-party
+- the part of external revenue that came from clustered payers (rule R6 below)
 - payments made as payer ("paid out")
-- distinct payers, and distinct creators among those payers
+- independent payers: external payers, with each payer cluster counted as one
 - descriptive indicators (below)
+
+Three windows are computed: since hacking began, the last 7 days, and everything indexed. One function, `buildWindow` in `packages/books`, produces the rows, links, clusters and counterparties for a window. The board and the paid report both go through it, so they cannot disagree.
 
 This is cash flow observed on one payment rail. It is not profit: the board cannot see costs paid elsewhere, loans, top-ups or refunds made off the rail. The page says so.
 
-The mainnet board is in USD. The testnet board is in HBAR and token units, because testnet funds are free and a dollar figure there would be fiction. The two are never combined.
+The mainnet board is meant to be in USD. USD values are not computed yet, so today both boards show HBAR and USDC units, and the mainnet page says so. The testnet board stays in HBAR and token units for good, because testnet funds are free and a dollar figure there would be fiction. The two networks are never combined.
 
-Wording on the board is neutral. A hard link is labelled "related-party or self-test", since most of it is a team testing its own service. The absence of a link is labelled "no link found", never "verified". An account with fewer than three payers or five payments is labelled "not enough history". Every account page has a "dispute this" link that opens a GitHub issue.
+Wording on the board is neutral. A hard link is labelled "related-party or self-test", since most of it is a team testing its own service. The absence of a link is labelled "no link found", never "verified". An account with fewer than three independent payers or five external payments is labelled "not enough history". Every account page has a "dispute this" link that opens a GitHub issue.
 
 ### Paid report: full account review
 
@@ -141,51 +156,93 @@ A report scans every transfer of the subject account in the window, capped at 2,
 
 Unclassified movements are listed, not labelled as revenue or cost.
 
-### Rules, version 1
+### Account provenance
+
+Every rule below rests on who created an account and who supplied its first balance. Both are read from the account's creation record and from nothing that happened later (`provenanceFromCreation` in `packages/books/src/provenance.ts`, fetched by `apps/indexer/src/provenance.ts`):
+
+1. `GET /api/v1/accounts/{id}` gives `created_timestamp`.
+2. `GET /api/v1/transactions?timestamp={created_timestamp}` gives the records at that instant. The one that counts is the successful `CRYPTOCREATEACCOUNT` whose `entity_id` is the account.
+3. What that record says depends on its nonce:
+
+| Creation record | Creator | Initial funder | Confidence |
+|---|---|---|---|
+| Nonce 0: a plain account creation | The account in the transaction ID | The only account debited in that record, when the new account was credited; none when that is not exactly one account | confirmed |
+| Nonce above 0, and the nonce-0 record of the same transaction ID is a `CRYPTOTRANSFER`: a transfer to an alias that made the account as a side effect | The account in the transaction ID | The only account that record debits; none when that is not exactly one account | inferred |
+| Nonce above 0, and the nonce-0 record is an `ETHEREUMTRANSACTION`: the account was made by an EVM transfer sent through a JSON-RPC relay | The only account that record debits, which is the EVM sender. The account in the transaction ID is the relay and is not used | The same account | inferred |
+| Anything else: another kind of parent record, a record that is missing, or an EVM creation that does not debit exactly one account | none | none | unknown |
+
+The first version of this section took the account in the transaction ID as the creator in every case. For a relay-created account that names the relay, which would have joined every account the relay ever created. The third row is the correction.
+
+An account made through the Hedera testnet portal resolves to creator `0.0.2`, which is on the intermediary list. "Unknown" is stored as unknown and never guessed; a mirror-node error is an error, not "unknown". An "unknown" row is left out of every rule.
+
+The indexer then resolves each creator's own creation record, and that creator's, up to three steps back, one row per ancestor in `accounts`. A chain stops at an intermediary, at a network account (below `0.0.1000`), at a row marked unknown and at an account already in the chain.
+
+### Rules, version 2
 
 <img src="diagrams/detection-flow.png" alt="Detection flow" width="560">
 
+The diagram shows the one-step rules. Version 2 added the chain rules R1d to R1f and the payer clusters R6; R0 to R1c did not change.
+
 **Hard links** come only from account-creation evidence. They move revenue to "related-party".
 
-| Rule | Condition |
-|---|---|
-| R0 | The payer is the seller's creator. |
-| R1a | The seller created the payer. |
-| R1b | The payer and the seller have the same creator, and that creator is not an intermediary. |
-| R1c | The seller supplied the payer's initial balance in its creation transaction. |
+| Rule | Condition | Creation steps |
+|---|---|---|
+| R0 | The payer is the seller's creator. | 1 |
+| R1a | The seller created the payer. | 1 |
+| R1b | The payer and the seller have the same creator, and that creator is not an intermediary. | 1 each |
+| R1c | The seller supplied the payer's initial balance in its creation transaction. | 1 |
+| R1d | The seller is an ancestor of the payer: it created the account that created the payer, or one step further. | 2 or 3 |
+| R1e | The payer is an ancestor of the seller. | 2 or 3 |
+| R1f | Both descend from one account that is not an intermediary. The nearest such account is used. | up to 3 each |
 
-An **intermediary** is an account on a list kept in the repo, each entry with its evidence: the testnet portal account, a facilitator, a named exchange. A shared intermediary is recorded as "inconclusive" and changes nothing. The number of accounts a creator has made is shown as an indicator and never makes it an intermediary; otherwise a seller could create six accounts to switch R1b off. Each report names the list version it used.
+A chain link stores its path: every creation step it rests on, each with the consensus timestamp of the creation transaction, so the account page can link all of them. A chain never passes through an intermediary or a network account, and never past a creation record that could not be read.
 
-A transfer sent to an account after it was created never produces a hard link. This is deliberate: otherwise anyone could send a few tinybars to a competitor and its customers and make them look related.
+An **intermediary** is an account on a list kept in the repo (`packages/books/src/intermediaries.ts`), each entry with its evidence. List version 2 holds the testnet portal account `0.0.2`, the fee payers of the four indexed facilitators, and the JSON-RPC relay operator found on Dec 4. A shared intermediary is recorded as "inconclusive" (R1b) and changes nothing. The number of accounts a creator has made never makes it an intermediary; otherwise a seller could create six accounts to switch R1b off. Entries are added by hand, and the board and each report name the list version they used.
 
-**Indicators** are descriptive. They are displayed with their sample size and never move revenue between buckets on their own.
+A transfer sent to an account after it was created never produces a hard link. This is deliberate: otherwise anyone could send a few tinybars to a competitor and its customers and make them look related. For the same reason no hard link fires when someone creates accounts that then pay a seller: that account is in the payers' ancestry, not in the seller's, and an outsider must not be able to move a seller's revenue to "related".
 
-| Rule | What is shown |
-|---|---|
-| R2 | Payer has no other counterparty in our data and first paid within an hour of being created. |
-| R3 | Ten or more payments from one payer at near-constant intervals or in a repeating burst pattern. |
-| R4 | The seller sent the payer at least half of what the payer paid it, inside the window. |
-| R5 | One payer supplies 80% or more of the seller's payments, with at least five payments. |
+**Payer clusters (R6)** cover that case. When two or more of a seller's external payers trace back to one creating account (up to three steps, with the same stops as above, and a payer also standing for the accounts it created), they form a cluster:
 
-R4 also fires for honest two-way trade. It is a prompt to look, nothing more.
+- A cluster counts as **one** independent payer, for the payer count and for "not enough history".
+- Its revenue **stays external**. A seller cannot refuse a payment, and someone else may have created those accounts. The part that came from clustered payers is shown separately as "clustered".
+- **Ranking.** The board ranks by external revenue from payers that are not in a cluster first, then by revenue from clustered payers; within each, HBAR and then that network's USDC, compared as exact integers (`externalRank` in `packages/books/src/snapshot.ts`). Accounts equal on all four share a rank.
 
-A seller cannot refuse an incoming payment, so indicators describe the payer's behaviour and are never held against the seller.
+### Indicators
 
-**Checked against real data:** one Hedera testnet account received 100 of its last 100 payments from a single payer. That payer was created by the seller and funded with 20 HBAR in the same transaction (R1a, R1c). Payments arrive three at a time roughly every 592 seconds (R3). This looks like a developer's test loop, which is what should not count as outside revenue. We do not name the account: its owner is unknown and it is active during the event.
+Indicators are descriptive. They are shown with their sample size, in amber, and they never move revenue between buckets and never change the ranking: no function that computes one is called by the books or by the ranking. A test pins the books' output on a fixture by its SHA-256 and checks that the snapshot rows and the ranking are the same with the indicators removed. They have their own `indicatorVersion` (now 1); the rule version does not change when an indicator does.
+
+Built (`packages/books/src/indicators.ts`, thresholds in `INDICATOR_THRESHOLDS`):
+
+| Rule | What is shown | Minimum sample |
+|---|---|---|
+| R4, two-way flow | The seller also paid one of its external payers in the same window. Per payer: payments and amounts in each direction, and the share of the seller's external revenue that such payers supplied. | At least 2 payments each way, or the seller sent back at least half of what the payer paid, in one asset. Below that the pair is shown as "not enough history". |
+| R4, circular form | The seller paid one other account and that account paid the payer. One account in between at most, never an intermediary-list account or a network account. | The same two tests on every leg; the amount that came back is taken as the smaller of the two legs. |
+| R2, single-seller payer | An external payer whose every indexed payment in the window went to this one seller. | At least 3 payments. A payer with fewer is counted as "not enough history". |
+| R6, payer cluster | See above. Computed with the books because it changes the payer count. | Two payers. |
+
+Not built: R3 (ten or more payments from one payer at near-constant intervals) and R5 (one payer supplying 80% or more of a seller's payments). The first-hour clause that R2 had in the plan (the payer first paid within an hour of being created) is not applied either.
+
+Both built indicators also describe honest trade. Two services that buy from each other show two-way flow, and most first customers pay one seller. So the wording is "two-way flow observed", never a verdict; an indicator is a prompt to look, nothing more. A seller cannot refuse an incoming payment, so indicators describe the payer's behaviour and are never held against the seller. A related-party payer is left out of both: its revenue is already set aside.
+
+**What they show on real data.** In a testnet snapshot taken on Dec 5 (157 accounts with revenue), two-way flow met the minimum sample on 2 accounts and was seen below it on 2 more; the circular form was not seen at all; 26 accounts had at least one single-seller payer and 13 more had only payers below the sample. Nothing was observed on mainnet (6 accounts). Two-way flow is rare there and should be: testnet HBAR is free, so nobody needs to send money in a circle to produce volume. A group of accounts paying one another in a chain, with no payment coming back, is not two-way flow and this indicator does not mark it.
+
+**The hard links, checked against real data:** one Hedera testnet account received 100 of its last 100 payments from a single payer. That payer was created by the seller and funded with 20 HBAR in the same transaction (R1a, R1c). Payments arrive three at a time roughly every 592 seconds (the pattern R3 would describe). This looks like a developer's test loop, which is what should not count as outside revenue. We do not name the account: its owner is unknown and it is active during the event.
 
 **What honest traffic looks like in a hackathon** (second reviewer's sample of the first 96 minutes on testnet): 13 of 16 payers had paid exactly one payee, 5 of the 6 busiest payees had a single payer, and 19 of 30 accounts were created by the portal account. So R2 and R5 describe almost every honest first customer. That is why they are indicators.
 
-**Limits, stated on the methodology page:**
+### Limits
 
 - The rules find patterns visible on the ledger. They cannot see who owns an account.
 - A team can avoid every rule with older accounts funded through an exchange. No link found is not proof of independence.
-- On testnet most accounts share the portal as creator, so R1b is almost always inconclusive there.
+- Accounts made through the testnet portal share `0.0.2` as creator (62 of 281 payer accounts in the Dec 5 snapshot). Between two such accounts R1b is inconclusive, and no creation evidence can join them.
+- Only payments settled through the indexed facilitators are seen, and only HBAR and USDC are added up. An indicator that says "every payment" means every payment in that data.
+- A group can pay itself in a chain that never returns to its start, from accounts the portal created. No hard link and no built indicator marks that. The board shows who paid whom on each account page and leaves the reading to the reader.
 
 ### The operator's own position
 
 The CPA agent is a contestant and also ranks contestants. To keep that honest:
 
-- The CPA is not in the ranking. It has its own disclosure panel and books page.
+- The CPA is not in the ranking. The board takes its row out (`apps/web/lib/operator.ts`) and names the account in the operator disclosure panel instead, with what it received in the window. Its books, links and indicators are computed like every other account's, and its account page is public.
 - Rules, thresholds and the intermediary list are in the repo and versioned. A report names the version it used.
 - The CPA never buys from an account that has paid it or that we have asked to buy. Two-way trade with a customer is the round trip our own rules look for.
 - If the CPA does pay a ranked seller, the payment is tagged "paid by the operator of this board" and still counts as that seller's revenue. We do not get to delete a competitor's income.
@@ -256,7 +313,7 @@ Testnet payments cost the caller nothing and cost us real money to serve. These 
 
 The facilitator's response is not trusted for identity. After settlement the agent:
 
-1. Converts the returned `transactionId` (`0.0.X@seconds.nanos`) to the mirror-node form (`0.0.X-seconds-nanos`) and fetches every record under it. An executor settlement returns three.
+1. Converts the transaction ID in the response's `transaction` field (`0.0.X@seconds.nanos`) to the mirror-node form (`0.0.X-seconds-nanos`) and fetches every record under it. An executor settlement returns three.
 2. Runs the same settlement matcher the indexer uses, from `packages/books`: the record must be `SUCCESS`; after dropping the fee payer's legs and network-account legs, exactly one debit and one credit must remain for the order's asset; the credit must be to our `payTo` account for exactly the order's price.
 3. The account on that one remaining debit is the **purchaser**. If more than one record matches, or the legs are ambiguous, the payment is not accepted automatically and is flagged for a person.
 4. Stores the network and consensus timestamp of the matched record on the order. The unique index rejects a payment that was already used.
@@ -282,7 +339,7 @@ Report body (schema v1):
 
 ```json
 {
-  "report_id": "…", "schema": 1, "rule_version": "1",
+  "report_id": "…", "schema": 1, "rule_version": "2",
   "network": "mainnet", "subject": "0.0.x", "purchaser": "0.0.y",
   "window": {"start": "…", "end": "…"}, "watermark": "…", "rate_version": "…",
   "totals": {"service_receipts": {}, "related_party": {}, "inputs": {}, "network_fees": {}, "unclassified_in": {}, "unclassified_out": {}},
@@ -302,7 +359,7 @@ Report topic, one message per report, under 1 KB:
 
 ```json
 {"t":"f402.report","v":1,"id":"…","net":"mainnet","subject":"0.0.x",
- "win":["…","…"],"rules":"1","sha256":"…","url":"https://…/reports/…","supersedes":null}
+ "win":["…","…"],"rules":"2","sha256":"…","url":"https://…/reports/…","supersedes":null}
 ```
 
 Ledger topic, one message per entry in the CPA's own books:
@@ -353,11 +410,23 @@ The repo is public and both of us commit often with AI tools, so before any key 
 
 | Process | Needs | Notes |
 |---|---|---|
-| `apps/web` | Database read access | Any Next.js host |
-| `apps/indexer` | Database write access | One instance; restart-safe by design |
+| `apps/web` | Database read access; write access for the sync endpoint only | Hosted at `https://fortune-402.vercel.app` |
+| `apps/indexer` | Database write access | Hosted as `POST /api/sync` on the web app, called every minute by a scheduled job in the database (section 5). The long-running `start` command is for a machine of your own. |
 | `apps/agent` | Database, LLM key, private route to the signer | One instance; resumes paid orders on start |
 | `apps/signer` | Signer secrets only | Not reachable from the internet |
 | Postgres | | Managed, with backups on |
+
+### The website fronts the agent
+
+The agent runs behind an address that can change. Its public address is therefore the website, and every paid endpoint is forwarded from there (`apps/web/lib/agent-front.ts`), so the links we publish, including the report URL written to HCS, stay the same when the agent moves.
+
+- **Forwarded paths.** `POST /orders`, `POST /orders/{id}/pay`, `GET /orders/{id}`, `GET /reports/{id}`, `GET /lookup/{account}`, `GET /ledger`, and `GET /agent/health` (the agent's `/health`). Each is a fixed route file. Order, report and account IDs are checked against their format before anything is forwarded, and the request can never choose the target.
+- **Where the agent is.** Read from the `agent_url` row of the `settings` table and cached for 20 seconds, so a new address needs no deploy; the `AGENT_URL` environment value is the fallback. Only an `https` origin is accepted (plain `http` for localhost), with no credentials, query or fragment.
+- **What passes through.** Of the request headers only the content type, the x402 payment headers, the order secret and `authorization`; of the response headers only the content type, the x402 `payment-required` and `payment-response` headers, `access-control-expose-headers`, caching, referrer policy and `retry-after`. The response body is handed back unchanged, so an x402 client sees the same 402 and the same settlement answer it would get from the agent.
+- **Who is calling.** The agent limits quotes per caller. The website passes the caller's address in a header, and the agent believes that header only together with a shared secret (`AGENT_PROXY_SECRET`).
+- **When the agent is away.** No address, a timeout (55 seconds) or a network error gives `503` with `retry-after: 30` and the code `agent_unavailable`, and the address is read again on the next request.
+
+The website still holds no keys and cannot sign. It forwards bytes; payment verification stays in the agent and signing in the signer.
 
 Checks before the first outside customer: kill and restart each process during a job; confirm the job resumes and the customer is charged once. An uptime check pings `/health`. A balance alert fires below a floor. Before mainnet, the refund path has been run once on testnet.
 
