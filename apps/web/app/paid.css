@@ -518,3 +518,152 @@ table.ledger td.wrap-ok {
     transition: none;
   }
 }
+
+/* The agent's profit and loss (/cpa): outside revenue first and largest, the rest under it,
+   and what is not revenue set apart behind a rule. */
+.card.pnl {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0 28px;
+}
+
+.card.pnl > :only-child {
+  grid-column: 1 / -1;
+}
+
+.pnl-lead {
+  margin: 4px 0 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.pnl-lead .eyebrow {
+  display: block;
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pnl-big {
+  display: block;
+  margin: 4px 0;
+  font: 700 38px/1.1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.pnl-big .unit {
+  font-size: 14px;
+}
+
+.pnl-lead .sub,
+.pnl-net .sub {
+  display: block;
+  max-width: 60ch;
+  font: 400 12.5px/1.4 var(--sans);
+  color: var(--muted);
+}
+
+.kv dd.neg,
+ul.unexplained .neg {
+  color: var(--red);
+}
+
+.kv dd.dim {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* The bottom line: a heavy rule above it, as under a column of figures in print. */
+.pnl-net {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+.pnl-net strong {
+  font: 700 22px/1.1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pnl-net.neg strong {
+  color: var(--red);
+}
+
+.pnl-side {
+  padding-left: 28px;
+  border-left: 1px solid var(--rule);
+}
+
+.note.below-card {
+  margin: -8px 0 18px;
+}
+
+/* Debits no entry explains: one block each, the amount first. */
+ul.unexplained {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
+}
+
+ul.unexplained li {
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--red);
+  margin-top: 10px;
+}
+
+ul.unexplained .what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+ul.unexplained .what .ext,
+ul.unexplained .what a {
+  font-weight: 600;
+}
+
+ul.unexplained .when,
+ul.unexplained .why {
+  color: var(--muted);
+}
+
+ul.unexplained .why {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+td .tag-line {
+  margin-top: 4px;
+}
+
+@media (max-width: 720px) {
+  .card.pnl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pnl-big {
+    font-size: 32px;
+  }
+
+  .pnl-side {
+    margin-top: 16px;
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}

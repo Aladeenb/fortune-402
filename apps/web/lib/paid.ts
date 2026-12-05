@@ -364,17 +364,17 @@ export interface KindInfo {
 }
 
 const KINDS: Record<string, KindInfo> = {
-  receipt: { label: "receipt", group: "revenue", sign: 1, detail: "A report or lookup fee paid to the agent." },
-  refund: { label: "refund", group: "revenue", sign: -1, detail: "A fee sent back because the report could not be built." },
-  input: { label: "input", group: "costs", sign: -1, detail: "A cost the account paid on the ledger." },
-  fees: { label: "fees", group: "costs", sign: -1, detail: "Network fees the account paid, summed per hour." },
-  capital: { label: "capital", group: "capital", sign: 1, detail: "The seed the operators put in. Never revenue." },
-  draw: { label: "draw", group: "capital", sign: -1, detail: "Money a person moved out above the operating balance." },
+  receipt: { label: "receipt", group: "revenue", sign: 1, detail: "A fee a buyer paid for a report or a lookup." },
+  refund: { label: "refund", group: "revenue", sign: -1, detail: "A fee sent back in full because the report could not be built." },
+  input: { label: "input", group: "costs", sign: -1, detail: "Something the agent bought to do its work, paid from the account." },
+  fees: { label: "fees", group: "costs", sign: -1, detail: "Hedera network fees the account paid, one entry per hour." },
+  capital: { label: "capital", group: "capital", sign: 1, detail: "Money the operators put in to start the account. Never revenue." },
+  draw: { label: "draw", group: "capital", sign: -1, detail: "Money the owner took out of the account. Not a cost." },
   unsolicited: {
     label: "unsolicited",
     group: "not_revenue",
     sign: 1,
-    detail: "Sent to the account outside an order. Not revenue.",
+    detail: "Money sent to the account that paid for no order. Not revenue.",
   },
   offledger_input: {
     label: "off-ledger input",
@@ -421,6 +421,13 @@ export interface LedgerEntryView {
   counterparty: string | null;
   order: string | null;
   hcs: { topic: string | null; sequence: string | null; consensusTs: string | null } | null;
+  /** True when the counterparty is one of the operators' own accounts. Null when the agent does not say. */
+  relatedParty: boolean | null;
+  /** For an entry that covers a period, such as an hour of fees: where the period starts. */
+  since: string | null;
+  transactionId: string | null;
+  /** The agent's own link to the transaction, kept only when it points at HashScan. */
+  hashscan: string | null;
 }
 
 export function ledgerEntry(value: unknown): LedgerEntryView | null {
@@ -433,9 +440,13 @@ export function ledgerEntry(value: unknown): LedgerEntryView | null {
     kind: str(e.kind) ?? "unknown",
     asset: str(e.asset),
     amountRaw: amount && /^\d+$/.test(amount) ? amount : null,
-    ts: str(e.ts),
+    ts: str(e.ts) ?? str(e.event_ts),
     counterparty: str(e.counterparty),
     order: str(e.order),
+    relatedParty: typeof e.related_party === "boolean" ? e.related_party : null,
+    since: str(e.since),
+    transactionId: str(e.transaction_id),
+    hashscan: hashscanUrl(e.hashscan),
     hcs: hcs
       ? {
           topic: str(hcs.topic_id),
@@ -487,6 +498,61 @@ export function groupNet(totals: readonly KindTotal[], group: LedgerGroup, asset
     sum += t.info.sign < 0 ? -v : v;
   }
   return sum.toString();
+}
+
+// --- profit and loss, as the agent sums it (`summary` of GET /ledger) -----------------------
+
+/** A whole amount that may be negative, as an integer string. Null for anything else. */
+export function signedRaw(value: unknown): string | null {
+  return typeof value === "string" && /^-?\d+$/.test(value) ? value : null;
+}
+
+export const isNegative = (raw: string | null): boolean => raw !== null && /^-0*[1-9]/.test(raw);
+export const isZeroRaw = (raw: string | null): boolean => raw !== null && !/[1-9]/.test(raw);
+
+/** "400000000" to "-400000000": money out, signed for display. Zero stays zero. */
+export function negated(raw: string): string {
+  if (isZeroRaw(raw)) return "0";
+  return raw.startsWith("-") ? raw.slice(1) : `-${raw}`;
+}
+
+/** One asset's profit and loss. A figure the agent did not send is null and is not shown. */
+export interface SummaryView {
+  asset: string;
+  externalRevenue: string | null;
+  relatedRevenue: string | null;
+  refunds: string | null;
+  fees: string | null;
+  inputs: string | null;
+  costs: string | null;
+  offledgerCosts: string | null;
+  capital: string | null;
+  unsolicited: string | null;
+  draws: string | null;
+  externalNet: string | null;
+  pendingFees: string | null;
+}
+
+export function ledgerSummary(value: unknown): SummaryView | null {
+  const s = obj(value);
+  const asset = str(s?.asset);
+  if (!s || !asset) return null;
+  const f = (key: string) => signedRaw(s[key]);
+  return {
+    asset,
+    externalRevenue: f("external_revenue_raw"),
+    relatedRevenue: f("related_revenue_raw"),
+    refunds: f("refunds_raw"),
+    fees: f("fees_raw"),
+    inputs: f("inputs_raw"),
+    costs: f("costs_raw"),
+    offledgerCosts: f("offledger_costs_raw"),
+    capital: f("capital_raw"),
+    unsolicited: f("unsolicited_raw"),
+    draws: f("draws_raw"),
+    externalNet: f("external_net_raw"),
+    pendingFees: f("pending_fees_raw"),
+  };
 }
 
 /** "booked_raw" to "booked raw": a field name we have no wording for, made readable. */
