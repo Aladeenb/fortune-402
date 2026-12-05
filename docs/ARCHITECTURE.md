@@ -179,9 +179,11 @@ The indexer then resolves each creator's own creation record, and that creator's
 
 ### Rules, version 2
 
-<img src="diagrams/detection-flow.png" alt="Detection flow" width="560">
+<img src="diagrams/detection-flow.png" alt="How a payment is counted: a hard link sets revenue aside, otherwise it is external; payers who share a creator form a cluster, ranked second; indicators sit beside the figures" width="640">
 
-The diagram shows the one-step rules. Version 2 added the chain rules R1d to R1f and the payer clusters R6; R0 to R1c did not change.
+<img src="diagrams/hard-links.png" alt="The hard links R0 to R1f drawn as account-creation graphs, beside a payer cluster (R6) and an inconclusive shared intermediary" width="640">
+
+Version 2 added the chain rules R1d to R1f and the payer clusters R6; R0 to R1c did not change. Both figures are drawn in Excalidraw: open the `.excalidraw` files beside them to edit.
 
 **Hard links** come only from account-creation evidence. They move revenue to "related-party".
 

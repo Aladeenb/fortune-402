@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="958" height="1066" viewBox="16.0 -4.0 958.0 1066.2">
+<defs><marker id="head0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#111111"/></marker><marker id="head1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#676767"/></marker></defs>
+<rect x="16" y="-4" width="958" height="1066.25" fill="#ffffff"/>
+<text x="40.0" y="44.7" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" font-weight="500" fill="#111111" text-anchor="start" xml:space="preserve">The hard links, and the cases that are not</text>
+<text x="40.0" y="72.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">S is the seller, P a payer. An arrow means &quot;created&quot;. Only creation evidence counts; a later transfer never does.</text>
+<rect x="40.0" y="110.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="56.0" y="126.0" width="33.6" height="24.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="65.0" y="142.3" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R0</text>
+<text x="99.6" y="143.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Payer made seller</text>
+<text x="56.0" y="345.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">The payer created the seller.</text>
+<ellipse cx="185.0" cy="195.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="185.0" y="200.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<ellipse cx="185.0" cy="275.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="185.0" y="280.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<line x1="185.0" y1="221.0" x2="185.0" y2="247.0" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<text x="193.0" y="238.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">created</text>
+<rect x="350.0" y="110.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="366.0" y="126.0" width="41.4" height="24.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="375.0" y="142.3" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R1a</text>
+<text x="417.4" y="143.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Seller made payer</text>
+<text x="366.0" y="345.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">The seller created the payer.</text>
+<ellipse cx="495.0" cy="195.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="495.0" y="200.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<ellipse cx="495.0" cy="275.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="495.0" y="280.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<line x1="495.0" y1="221.0" x2="495.0" y2="247.0" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<text x="503.0" y="238.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">created</text>
+<rect x="660.0" y="110.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="676.0" y="126.0" width="41.4" height="24.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="685.0" y="142.3" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R1b</text>
+<text x="727.4" y="143.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Shared creator</text>
+<text x="676.0" y="345.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">One creator made both, and it is</text>
+<text x="676.0" y="360.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">not an intermediary.</text>
+<ellipse cx="805.0" cy="190.0" rx="22.0" ry="22.0" fill="#f3f3f3" stroke="#111111" stroke-width="1.5"/>
+<text x="805.0" y="195.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">C</text>
+<ellipse cx="735.0" cy="275.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="735.0" y="280.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<ellipse cx="875.0" cy="275.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="875.0" y="280.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<line x1="788.5" y1="210.1" x2="752.8" y2="253.4" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<line x1="821.5" y1="210.1" x2="857.2" y2="253.4" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<rect x="40.0" y="400.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="56.0" y="416.0" width="41.4" height="24.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="65.0" y="432.4" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R1c</text>
+<text x="107.4" y="433.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Seller funded payer</text>
+<text x="56.0" y="635.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">The seller paid the payer&#x27;s first</text>
+<text x="56.0" y="650.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">balance in its creation transaction.</text>
+<ellipse cx="185.0" cy="485.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="185.0" y="490.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<ellipse cx="185.0" cy="565.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="185.0" y="570.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<line x1="185.0" y1="511.0" x2="185.0" y2="537.0" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<text x="193.0" y="528.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">first balance</text>
+<rect x="350.0" y="400.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="366.0" y="416.0" width="41.4" height="24.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="375.0" y="432.4" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R1d</text>
+<text x="417.4" y="433.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Seller&#x27;s chain</text>
+<text x="366.0" y="635.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">The seller is up to 3 steps</text>
+<text x="366.0" y="650.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">above the payer.</text>
+<ellipse cx="410.0" cy="520.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="410.0" y="525.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<ellipse cx="495.0" cy="520.0" rx="22.0" ry="22.0" fill="#f3f3f3" stroke="#111111" stroke-width="1.5"/>
+<text x="495.0" y="525.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">·</text>
+<ellipse cx="580.0" cy="520.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="580.0" y="525.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<line x1="436.0" y1="520.0" x2="467.0" y2="520.0" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<line x1="521.0" y1="520.0" x2="552.0" y2="520.0" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<rect x="660.0" y="400.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="676.0" y="416.0" width="41.4" height="24.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="685.0" y="432.4" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R1e</text>
+<text x="727.4" y="433.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Payer&#x27;s chain</text>
+<text x="676.0" y="635.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">The payer is up to 3 steps</text>
+<text x="676.0" y="650.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">above the seller.</text>
+<ellipse cx="720.0" cy="520.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="720.0" y="525.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<ellipse cx="805.0" cy="520.0" rx="22.0" ry="22.0" fill="#f3f3f3" stroke="#111111" stroke-width="1.5"/>
+<text x="805.0" y="525.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">·</text>
+<ellipse cx="890.0" cy="520.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="890.0" y="525.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<line x1="746.0" y1="520.0" x2="777.0" y2="520.0" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<line x1="831.0" y1="520.0" x2="862.0" y2="520.0" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<rect x="40.0" y="690.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="56.0" y="706.0" width="41.4" height="24.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="65.0" y="722.4" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R1f</text>
+<text x="107.4" y="723.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Shared ancestor</text>
+<text x="56.0" y="925.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">Both descend from one account that is</text>
+<text x="56.0" y="940.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">not an intermediary, up to 3 steps each.</text>
+<ellipse cx="185.0" cy="770.0" rx="22.0" ry="22.0" fill="#f3f3f3" stroke="#111111" stroke-width="1.5"/>
+<text x="185.0" y="775.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">A</text>
+<ellipse cx="115.0" cy="860.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="115.0" y="865.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<ellipse cx="255.0" cy="860.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="255.0" y="865.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<line x1="169.0" y1="790.5" x2="132.2" y2="837.9" stroke="#111111" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#head0)"/>
+<line x1="201.0" y1="790.5" x2="237.8" y2="837.9" stroke="#111111" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#head0)"/>
+<text x="185.0" y="821.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="middle" xml:space="preserve">1 to 3 steps</text>
+<rect x="350.0" y="690.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="366.0" y="706.0" width="33.6" height="24.0" rx="12" fill="#ff2d55" stroke="#ff2d55" stroke-width="1"/>
+<text x="375.0" y="722.4" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R6</text>
+<text x="409.6" y="723.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Payer cluster</text>
+<text x="366.0" y="925.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">Not a hard link. Revenue stays external;</text>
+<text x="366.0" y="940.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">the cluster counts as one payer.</text>
+<ellipse cx="495.0" cy="758.0" rx="22.0" ry="22.0" fill="#f3f3f3" stroke="#111111" stroke-width="1.5"/>
+<text x="495.0" y="763.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">K</text>
+<ellipse cx="425.0" cy="815.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="425.0" y="820.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<ellipse cx="565.0" cy="815.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="565.0" y="820.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<ellipse cx="495.0" cy="875.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="495.0" y="880.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<line x1="474.8" y1="774.4" x2="446.7" y2="797.3" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<line x1="515.2" y1="774.4" x2="543.3" y2="797.3" stroke="#111111" stroke-width="1.5" stroke-linecap="round" marker-end="url(#head0)"/>
+<line x1="444.7" y1="831.9" x2="473.7" y2="856.8" stroke="#676767" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#head1)"/>
+<line x1="545.3" y1="831.9" x2="516.3" y2="856.8" stroke="#676767" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#head1)"/>
+<rect x="660.0" y="690.0" width="290.0" height="270.0" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+<rect x="676.0" y="706.0" width="41.4" height="24.0" rx="12" fill="#f3f3f3" stroke="#f3f3f3" stroke-width="1"/>
+<text x="685.0" y="722.4" font-family="IBM Plex Mono, Menlo, monospace" font-size="13" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">R1b</text>
+<text x="727.4" y="723.2" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="start" xml:space="preserve">Inconclusive</text>
+<text x="676.0" y="925.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">Shared creator is an intermediary, like</text>
+<text x="676.0" y="940.4" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">the testnet portal 0.0.2. Nothing moves.</text>
+<ellipse cx="805.0" cy="770.0" rx="22.0" ry="22.0" fill="#f3f3f3" stroke="#111111" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="805.0" y="773.6" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">0.0.2</text>
+<ellipse cx="735.0" cy="855.0" rx="22.0" ry="22.0" fill="#111111" stroke="#111111" stroke-width="1.5"/>
+<text x="735.0" y="860.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#ffffff" text-anchor="middle" xml:space="preserve">S</text>
+<ellipse cx="875.0" cy="855.0" rx="22.0" ry="22.0" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
+<text x="875.0" y="860.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#111111" text-anchor="middle" xml:space="preserve">P</text>
+<line x1="788.5" y1="790.1" x2="752.8" y2="833.4" stroke="#676767" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#head1)"/>
+<line x1="821.5" y1="790.1" x2="857.2" y2="833.4" stroke="#676767" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 5" marker-end="url(#head1)"/>
+<rect x="40.0" y="990.0" width="18.0" height="18.0" rx="12" fill="#00a3ff" stroke="#00a3ff" stroke-width="1"/>
+<text x="66.0" y="1003.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">Hard link: revenue set aside</text>
+<rect x="330.0" y="990.0" width="18.0" height="18.0" rx="12" fill="#ff2d55" stroke="#ff2d55" stroke-width="1"/>
+<text x="356.0" y="1003.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">Cluster: one payer, still external</text>
+<rect x="620.0" y="990.0" width="18.0" height="18.0" rx="12" fill="#f3f3f3" stroke="#dddddd" stroke-width="1"/>
+<text x="646.0" y="1003.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">No link</text>
+<text x="40.0" y="1034.3" font-family="Inter Tight, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#676767" text-anchor="start" xml:space="preserve">A dashed arrow: a chain of creations (R1f), or a payment, not a creation (R6). Grey: no link.</text>
+</svg>

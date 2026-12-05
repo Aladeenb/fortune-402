@@ -1,7 +1,0 @@
-graph TD
-  P["x402 settlement<br/>payer, payee, asset, amount"] --> HARD["Hard link from account creation?<br/>R0 the payer created the seller<br/>R1a the seller created the payer<br/>R1b same creator, and it is not an intermediary<br/>R1c the seller supplied the payer's first balance"]
-  HARD -- yes --> REL["Related-party revenue<br/>shown, not counted"]
-  HARD -- no --> EXT["Observed external revenue<br/>counted"]
-  EXT --> IND["Indicators, shown beside the number<br/>R2 single-purpose payer<br/>R3 timer-like timing<br/>R4 money returns to the payer<br/>R5 one payer dominates"]
-  REL --> OUT["Books row with rule codes<br/>and the transaction ids behind them"]
-  IND --> OUT

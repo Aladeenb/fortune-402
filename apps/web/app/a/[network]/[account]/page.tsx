@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccountDetail } from "@/components/AccountDetail";
-import { CopyButton } from "@/components/CopyButton";
 import { Ext } from "@/components/Ext";
+import { CopyId } from "@/components/CopyId";
 import { Identicon } from "@/components/Identicon";
 import { Footer, Masthead, WindowTabs } from "@/components/Shell";
 import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
@@ -66,6 +66,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
           <div className="acct-title">
             <Identicon id={books.accountId} cell={8} />
             <h1>{books.accountId}</h1>
+            <CopyId id={books.accountId} />
             <Ext href={hashscanAccount(network, books.accountId)} className="quiet">
               HashScan ↗
             </Ext>
@@ -96,9 +97,6 @@ export default async function AccountPage({ params, searchParams }: Props) {
           ← Board
         </Link>
         <WindowTabs current={window} href={(w) => accountHref(network, accountId, w)} />
-        <CopyButton value={books.accountId} done="Account id copied">
-          Copy id
-        </CopyButton>
         <Link className="btn primary" href={orderHref(books.accountId, network, window)}>
           Order a review
         </Link>

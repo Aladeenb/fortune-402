@@ -1965,3 +1965,46 @@ ul.evidence li:last-child {
     font-size: 24px;
   }
 }
+
+/* Copy an account id: a round icon button beside the id. */
+.copy-id {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.copy-id:hover,
+.copy-id:focus-visible {
+  border-color: var(--ink);
+}
+
+.copy-id:active {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+table.board .agent-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* On the board it shows on the row's hover or focus, and always on touch screens. */
+@media (hover: hover) {
+  table.board .copy-id {
+    opacity: 0;
+  }
+  table.board tr:hover .copy-id,
+  table.board .copy-id:focus-visible {
+    opacity: 1;
+  }
+}

@@ -15,6 +15,7 @@ import {
 } from "react";
 import type { Network } from "@fortune402/shared";
 import type { AccountView, BoardRow, Money, WindowKey } from "@/lib/data";
+import { CopyId } from "./CopyId";
 import { accountHref, cleanName, formatCount, hashscanAccount, isZero, moneyParts, sameMoney } from "@/lib/format";
 import { rowChips } from "@/lib/labels";
 import { AccountDetail } from "./AccountDetail";
@@ -293,6 +294,7 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
                   <tr key={books.accountId} className="rise" style={{ animationDelay: `${n * 40}ms` }}>
                     <td className="rank">{rankText(i)}</td>
                     <td className="l agent-cell">
+                      <div className="agent-row">
                       {first(agentLink(
                         row,
                         "agent",
@@ -313,6 +315,8 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
                           </span>
                         </>,
                       ))}
+                      <CopyId id={books.accountId} />
+                      </div>
                     </td>
                     <td className="pos">
                       <Figure parts={moneyParts(network, external)} />
