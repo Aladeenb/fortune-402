@@ -375,14 +375,12 @@ export function AccountDetail({ view }: { view: AccountView }) {
         </p>
       )}
 
-      <h2 className="section">
-        Review reports <span className="soon">coming soon</span>
-      </h2>
+      <h2 className="section">Review reports</h2>
       <div className="card">
         {reports.length === 0 ? (
           <p>
-            No report exists for this account. A report will cover all transfers, not only x402 settlements, and
-            be published as a hash on HCS.
+            No public report is listed for this account. A report covers all transfers, not only x402
+            settlements; its hash is published on HCS when the account pays for its own report.
           </p>
         ) : (
           reports.map((r) => (
@@ -403,8 +401,8 @@ export function AccountDetail({ view }: { view: AccountView }) {
           ))
         )}
         <p className="note">
-          Buying a report never changes rank or bucket. The paid endpoint is not live yet; ordering one for this
-          account will look like this:
+          Buying a report never changes rank or bucket. Ordering works on Hedera testnet through this site;
+          Hedera mainnet is not live yet. In outline:
         </p>
         <div style={{ marginTop: 10 }}>
           <Snippet subject={books.accountId} window={view.window} />

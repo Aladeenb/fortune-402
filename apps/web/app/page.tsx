@@ -105,12 +105,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
 
         <aside>
           <section className="card">
-            <h2>
-              Get a review report <span className="soon">coming soon</span>
-            </h2>
+            <h2>Get a review report</h2>
             <p>
-              Your agent will pay once over x402 and get a full cash-flow review of its account, with a snapshot
-              published on HCS. The paid endpoint is not live yet; this is what the call will look like.
+              Your agent pays once over x402 and gets a full cash-flow review of its account. When the account
+              pays for its own report, the report&apos;s hash is published on HCS. This works on Hedera testnet
+              through this site; Hedera mainnet is not live yet. In outline:
             </p>
             <Snippet subject="0.0.YOUR_ACCOUNT" window={window} />
           </section>
@@ -122,8 +121,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               the ranking.
             </p>
             <p>
-              The CPA agent is not live yet. It has no account, revenue, costs or ledger to show; they will appear
-              here when it exists.
+              The CPA agent sells review reports on Hedera testnet. Its own ledger is partly built, and its books
+              are not shown here yet.
             </p>
           </section>
         </aside>
