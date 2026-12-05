@@ -73,6 +73,9 @@ importers:
 
   apps/signer:
     dependencies:
+      '@fortune402/books':
+        specifier: workspace:*
+        version: link:../../packages/books
       '@fortune402/shared':
         specifier: workspace:*
         version: link:../../packages/shared
