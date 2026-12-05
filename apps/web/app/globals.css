@@ -1821,3 +1821,142 @@ dialog.welcome h2 {
     animation: none;
   }
 }
+
+/* ---- Account page ---- */
+
+.acct-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.acct-title h1 {
+  margin: 0;
+  font: 500 32px/1 var(--mono);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.acct-title .identicon {
+  padding: 6px;
+  border-radius: 10px;
+}
+
+.acct-title .quiet {
+  font-size: 14px;
+}
+
+.tag.small {
+  font-size: 14px;
+  margin-top: 10px;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.card .card-head h2 {
+  margin: 0;
+  font: 500 22px/1.2 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.card-head > .info {
+  color: var(--muted);
+}
+
+/* Label left, figure right, a rule under each. */
+.rows .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+}
+
+.rows .row:last-child {
+  border-bottom: 0;
+}
+
+.rows .row > :last-child {
+  text-align: right;
+  font: 400 15px/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows .row > .pos {
+  font-weight: 600;
+}
+
+.rows .row > .dim:not(:has(.line)) {
+  font-family: var(--sans);
+}
+
+/* One line per piece of evidence: chip, what it says, sample, transaction. */
+ul.evidence {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+ul.evidence li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 10px;
+  margin: 0 -10px;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--rule);
+  transition: background-color var(--hover) ease;
+}
+
+ul.evidence li:last-child {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  ul.evidence li:hover {
+    background: var(--soft);
+  }
+}
+
+.ev-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ev-sample,
+.ev-links {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ev-links a {
+  color: var(--muted);
+}
+
+.account-cards {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  margin-top: 24px;
+}
+
+@media (max-width: 900px) {
+  .account-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .acct-title h1 {
+    font-size: 24px;
+  }
+}

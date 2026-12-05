@@ -28,7 +28,7 @@ const INTRO = "f402:intro";
 const DONE = "f402:demo-done";
 /** Report ids this browser paid for and saw delivered; the closing message shows on those. */
 export const PAID_REPORTS = "f402:paid-reports";
-const STEP_KEY = "f402:steps";
+const STEP_KEY = "f402:steps-v2";
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -340,50 +340,45 @@ export function Tip({ id, children, block }: { id: TipId; children: ReactNode; b
  * The four steps: Find, Check, Pay, Verify. Steps reached before link back to the page where
  * this browser last was for them; the current one carries aria-current; the rest are text.
  */
-export function DemoSteps({ step }: { step: 0 | 1 | 2 | 3 }) {
+export function DemoSteps({ step }: { step: 0 | 1 | 2 }) {
   const [memory, setMemory] = useState<{ furthest: number; href: (string | null)[] }>({
     furthest: step,
-    href: ["/", null, null, null],
+    href: [null, null, null],
   });
 
   useEffect(() => {
-    const before = load<{ furthest: number; href: (string | null)[] }>(STEP_KEY, { furthest: 0, href: ["/", null, null, null] });
-    const href = [...before.href];
-    href[step] = `${window.location.pathname}${window.location.search}`;
-    const next = { furthest: Math.max(before.furthest, step), href };
+    const before = load<{ furthest: number; href: (string | null)[] }>(STEP_KEY, { furthest: 0, href: [null, null, null] });
+    const href = [...before.href].slice(0, 3);
+    href[step] = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const next = { furthest: Math.max(Math.min(before.furthest, 2), step), href };
     save(STEP_KEY, next);
     setMemory(next);
   }, [step]);
 
   return (
-    <nav className="demo-steps" aria-label="Demo steps">
-      <ol>
-        {STEPS.map((name, i) => {
-          const state = i === step ? "current" : i <= memory.furthest && memory.href[i] ? "done" : "todo";
-          return (
-            <li key={name} className={state}>
-              <span className="step-bar" aria-hidden="true" />
-              <span className="step-num" aria-hidden="true">
-                {state === "done" ? "✓" : i + 1}
+    <ol className="step-pills" aria-label="Progress">
+      {STEPS.map((name, i) => {
+        const state = i === step ? "current" : i <= memory.furthest && memory.href[i] ? "done" : "todo";
+        return (
+          <li key={name} className={state} aria-current={state === "current" ? "step" : undefined}>
+            {state === "done" ? (
+              <Link href={memory.href[i]!}>
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M2 6.5 L5 9 L10 3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {name}
+                <span className="sr-only">, done, go back</span>
+              </Link>
+            ) : (
+              <span>
+                {i + 1} {name}
+                {state === "todo" && <span className="sr-only">, not reached yet</span>}
               </span>
-              {state === "done" ? (
-                <Link href={memory.href[i]!}>
-                  {name}
-                  <span className="sr-only">, done, go back</span>
-                </Link>
-              ) : state === "current" ? (
-                <span aria-current="step">{name}</span>
-              ) : (
-                <span>
-                  {name}
-                  <span className="sr-only">, not reached yet</span>
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

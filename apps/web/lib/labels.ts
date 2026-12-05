@@ -69,6 +69,32 @@ export function linkSentence(link: Link): string {
   }
 }
 
+/** The short line beside a link's chip on the account page; the full sentence is its tooltip. */
+export function linkShort(link: Link): string {
+  if (link.kind === "inconclusive") return `Same creator as ${link.payer}`;
+  switch (link.rule) {
+    case "R0":
+      return `${link.payer} created this account`;
+    case "R1a":
+      return `This account created ${link.payer}`;
+    case "R1b":
+      return `Same creator as ${link.payer}`;
+    case "R1c":
+      return `This account funded ${link.payer}`;
+    case "R1d":
+      return `${link.payer} traces back to this account`;
+    case "R1e":
+      return `This account traces back to ${link.payer}`;
+    case "R1f":
+      return `Both trace back to ${link.sharedAncestor ?? "one account"}`;
+  }
+}
+
+/** Chip text for an indicator rule. */
+export function indicatorLabel(rule: IndicatorRule): string {
+  return INDICATOR_LABEL[rule];
+}
+
 /** What an R6 cluster means for the figures, in one place so the board and the account page agree. */
 export const CLUSTER_NOTE =
   "They are counted as one independent payer. Their payments stay in external revenue: a seller cannot refuse a payment, and someone else may have created those accounts.";

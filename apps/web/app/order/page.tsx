@@ -65,7 +65,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Search
       <Masthead>
         The Certified Public Agent sells one thing: a limited-scope review of a Hedera account, paid once over x402.
       </Masthead>
-      <DemoSteps step={2} />
+      <DemoSteps step={1} />
 
       <div className="headline">
         <h1>Order a review</h1>

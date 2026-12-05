@@ -70,5 +70,5 @@ export const TIPS = [
 
 export type TipId = (typeof TIPS)[number]["id"];
 
-/** The four steps of the demo, shown in the step bar. */
-export const STEPS = ["Find", "Check", "Pay", "Verify"] as const;
+/** The steps of a review, shown as pills beside the page headline. */
+export const STEPS = ["Check", "Pay", "Verify"] as const;
