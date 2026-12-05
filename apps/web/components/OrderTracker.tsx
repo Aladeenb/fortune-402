@@ -194,7 +194,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
           <label htmlFor="secret">Order secret</label>
           <input
             id="secret"
-            className="input"
+            className="input pill mono"
             style={{ maxWidth: "none", fontSize: 16 }}
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
@@ -204,10 +204,10 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
             spellCheck={false}
           />
           <div className="actions">
-            <button type="submit" className="btn">
+            <button type="submit" className="btn primary">
               Read the order
             </button>
-            <Link className="btn quiet" href="/order">
+            <Link className="btn" href="/order">
               Ask for a new quote
             </Link>
           </div>
