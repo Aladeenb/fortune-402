@@ -161,7 +161,7 @@
 }
 
 .seg input:active:not(:checked):not(:disabled) + span {
-  background: rgba(23, 21, 15, 0.12);
+  background: rgba(20, 19, 15, 0.12);
 }
 
 .seg input:focus-visible + span {
@@ -407,7 +407,7 @@
 /* Totals in the agent's books: a signed figure per asset. */
 td .line.in,
 dd .line.in {
-  color: var(--green);
+  color: var(--ext);
   font-weight: 600;
 }
 

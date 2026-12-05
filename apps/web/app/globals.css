@@ -2,18 +2,21 @@
    Reasons for the interaction details are in the comments beside them. */
 
 :root {
-  --paper: #f6f1e6;
-  --card: #fffdf7;
-  --ink: #17150f;
-  --muted: #6b6557;
-  --rule: #cfc6b2;
-  --red: #a8281d;
-  --green: #1d6b45;
-  --amber: #8a5a00;
+  --paper: #faf8f3;
+  --card: #ffffff;
+  --ink: #14130f;
+  --muted: #6b6658;
+  --rule: #ddd8cc;
+  --soft: #f3f0e8;
+  /* One colour per meaning (docs/DESIGN.md). Blue and vermilion stay apart for colour-blind
+     readers, which green and red do not. Each passes WCAG AA on the card and on the paper. */
+  --ext: #1f4e8c;
+  --aside: #c2410c;
+  --amber: #92600a;
 
-  --serif: Georgia, "Times New Roman", serif;
-  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --serif: var(--font-serif), Georgia, "Times New Roman", serif;
+  --sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Easing. Strong variants of ease-out and ease-in-out; the built-in keywords are too soft. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -115,7 +118,7 @@ p {
 }
 
 .mast span {
-  color: var(--red);
+  color: var(--aside);
 }
 
 .tag {
@@ -159,7 +162,7 @@ p {
 
 /* Feedback the moment the finger or button goes down; the switch itself follows on release. */
 .tabs a:active {
-  background: rgba(23, 21, 15, 0.12);
+  background: rgba(20, 19, 15, 0.12);
 }
 
 .tabs a[aria-current="page"] {
@@ -318,12 +321,12 @@ table.board td {
 }
 
 .pos {
-  color: var(--green);
+  color: var(--ext);
   font-weight: 600;
 }
 
 .neg {
-  color: var(--red);
+  color: var(--aside);
 }
 
 .dim {
@@ -608,8 +611,8 @@ h2.section {
 
 .snippet pre {
   margin: 0;
-  background: #1d1b16;
-  color: #efe9da;
+  background: var(--ink);
+  color: var(--paper);
   padding: 12px;
   padding-bottom: 48px;
   border-radius: 4px;
@@ -655,9 +658,9 @@ h2.section {
 }
 
 .btn.on-dark {
-  border-color: #efe9da;
+  border-color: var(--paper);
   background: transparent;
-  color: #efe9da;
+  color: var(--paper);
 }
 
 .btn.quiet {
@@ -691,7 +694,7 @@ h2.section {
   }
 
   .tabs a:not([aria-current="page"]):hover {
-    background: rgba(23, 21, 15, 0.06);
+    background: rgba(20, 19, 15, 0.06);
   }
 
   button.chip:hover {
@@ -704,8 +707,8 @@ h2.section {
   }
 
   .btn.on-dark:hover {
-    background: #efe9da;
-    color: #1d1b16;
+    background: var(--paper);
+    color: var(--ink);
   }
 
   .btn.quiet:hover {

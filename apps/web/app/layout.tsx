@@ -1,7 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
+
+// Fetched at build time and served from this site: visitors' browsers never ask Google.
+// Newsreader for the masthead and headings, IBM Plex Sans for text, IBM Plex Mono for
+// account ids and every column of figures (its digits are tabular and easy to tell apart).
+const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap", axes: ["opsz"] });
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans", display: "swap" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Fortune 402",
@@ -16,12 +24,12 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // One colour scheme: the board is paper-coloured in light and dark settings alike.
   colorScheme: "light",
-  themeColor: "#f6f1e6",
+  themeColor: "#faf8f3",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
       <body>
         {children}
         {/* Toasts enter and leave from the same edge (bottom). */}
@@ -30,9 +38,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           duration={2200}
           toastOptions={{
             style: {
-              background: "#17150f",
-              color: "#f6f1e6",
-              border: "1px solid #17150f",
+              background: "#14130f",
+              color: "#faf8f3",
+              border: "1px solid #14130f",
+              fontFamily: "var(--sans)",
             },
           }}
         />
