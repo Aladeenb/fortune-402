@@ -1,10 +1,11 @@
-import type { Link } from "@fortune402/shared";
+import Link from "next/link";
+import type { Link as HardLink } from "@fortune402/shared";
 import type { AccountView, Money } from "@/lib/data";
 import { cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, plural } from "@/lib/format";
 import { CLUSTER_NOTE, clusterSentence, linkLabel, linkSentence } from "@/lib/labels";
+import { orderHref, reportHref } from "@/lib/paid";
 import { Amount, AmountText, Count } from "./Amount";
 import { Ext } from "./Ext";
-import { Snippet } from "./Snippet";
 
 /** Longer payer lists are cut here; the page says so under the table. */
 const COUNTERPARTY_LIMIT = 100;
@@ -19,7 +20,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const clustered: Money = { raw: books.clusteredRaw ?? {}, usd: null };
   const accounts = books.externalAccountCount ?? books.payerCount;
   /** One link per creation step of a chain link; one link for a one-step rule. */
-  const evidenceLinks = (link: Link) =>
+  const evidenceLinks = (link: HardLink) =>
     link.path && link.path.length > 0 ? (
       <>
         Creation transactions:{" "}
@@ -37,7 +38,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const inconclusive = links.filter((l) => l.kind === "inconclusive");
   const shown = counterparties.slice(0, COUNTERPARTY_LIMIT);
   /** "created and funded" only when both rules fired for that payer. */
-  const payerLinkLabel = (payer: string, link: Link): string => {
+  const payerLinkLabel = (payer: string, link: HardLink): string => {
     const rules = new Set(links.filter((l) => l.payer === payer && l.kind === "related").map((l) => l.rule));
     return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "created and funded by seller" : linkLabel(link);
   };
@@ -258,14 +259,12 @@ export function AccountDetail({ view }: { view: AccountView }) {
         </p>
       )}
 
-      <h2 className="section">
-        Review reports <span className="soon">coming soon</span>
-      </h2>
+      <h2 className="section">Review reports</h2>
       <div className="card">
         {reports.length === 0 ? (
           <p>
-            No report exists for this account. A report will cover all transfers, not only x402 settlements, and
-            be published as a hash on HCS.
+            No public report exists for this account, so it is unreviewed. A report covers all of the account&rsquo;s
+            transfers in the window, not only x402 settlements. A public one has its hash published on HCS.
           </p>
         ) : (
           reports.map((r) => (
@@ -282,15 +281,24 @@ export function AccountDetail({ view }: { view: AccountView }) {
               </dd>
               <dt>Visibility</dt>
               <dd>{r.visibility}</dd>
+              {r.visibility === "public" && (
+                <>
+                  <dt>Report</dt>
+                  <dd>
+                    <Link href={reportHref(r.id)}>reviewed: read the report</Link>
+                  </dd>
+                </>
+              )}
             </dl>
           ))
         )}
-        <p className="note">
-          Buying a report never changes rank or bucket. The paid endpoint is not live yet; ordering one for this
-          account will look like this:
-        </p>
-        <div style={{ marginTop: 10 }}>
-          <Snippet subject={books.accountId} window={view.window} />
+        <div className="actions">
+          <Link className="btn" href={orderHref(books.accountId, network, view.window)}>
+            Order a review of this account
+          </Link>
+          <span className="note" style={{ margin: 0 }}>
+            Anyone can order one. Buying a report never changes rank or bucket.
+          </span>
         </div>
       </div>
 
