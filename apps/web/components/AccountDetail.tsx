@@ -5,12 +5,14 @@ import type { AccountView, Money } from "@/lib/data";
 import { accountHref, cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, moneyText, plural } from "@/lib/format";
 import {
   CLUSTER_NOTE,
+  HISTORY_DETAIL,
   INDICATOR_NOTE,
   clusterSentence,
   linkLabel,
   linkSentence,
   singleSellerSentence,
   twoWayPayerLabel,
+  twoWaySaysNotEnough,
   twoWaySentence,
 } from "@/lib/labels";
 import { orderHref, reportHref } from "@/lib/paid";
@@ -178,6 +180,8 @@ export function AccountDetail({ view }: { view: AccountView }) {
               <span className={twoWay.observedPayerCount > 0 ? "chip amber" : "chip"}>R4</span>
               <span>
                 {twoWaySentence(network, twoWay)}{" "}
+                {/* Said once: the general note joins this one instead of repeating under it. */}
+                {books.notEnoughHistory && twoWaySaysNotEnough(twoWay) && <>Also: {HISTORY_DETAIL.charAt(0).toLowerCase() + HISTORY_DETAIL.slice(1)} </>}
                 {twoWay.observedPayerCount > 0 && (
                   <span className="dim">
                     Sample: {plural(twoWay.observedPaymentCount, "payment", "payments")} from{" "}
@@ -198,12 +202,11 @@ export function AccountDetail({ view }: { view: AccountView }) {
               </span>
             </p>
           )}
-          {books.notEnoughHistory && (
+          {books.notEnoughHistory && !twoWaySaysNotEnough(twoWay) && (
             <p className="reason">
               <span className="chip">history</span>
               <span>
-                Not enough history: fewer than three independent payers or five payments in this window. A cluster
-                counts as one payer.
+                Not enough history: {HISTORY_DETAIL.charAt(0).toLowerCase() + HISTORY_DETAIL.slice(1)}
               </span>
             </p>
           )}
