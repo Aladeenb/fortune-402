@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import type { Network } from "@fortune402/shared";
 import type { AccountView, BoardRow, Money, WindowKey } from "@/lib/data";
-import { accountHref, cleanName, formatCount, hashscanAccount, hashscanTx, isZero, moneyParts, moneyText, sameMoney } from "@/lib/format";
+import { accountHref, cleanName, formatCount, hashscanAccount, hashscanTx, isZero, moneyParts, sameMoney } from "@/lib/format";
 import { rowChips } from "@/lib/labels";
 import { AccountDetail } from "./AccountDetail";
 import { Amount, AmountText, Count } from "./Amount";
@@ -151,8 +151,9 @@ export function BoardTable({ network, window: win, rows }: Props) {
                 <th>External revenue</th>
                 <th className="wide-only">Related-party or self-test</th>
                 <th className="wide-only mid-hide">Paid out</th>
-                <th>
-                  <span className="wide-only">Independent </span>payers
+                <th title="Independent payers: a cluster of payers created by one account counts as one">
+                  {/* The long word sets this column's width; it goes where Paid out goes. */}
+                  <span className="wide-only mid-hide">Independent </span>payers
                 </th>
                 <th className="l wide-only">Indicators</th>
               </tr>
@@ -195,7 +196,13 @@ export function BoardTable({ network, window: win, rows }: Props) {
                       <Figure parts={moneyParts(network, external)} />
                       {!isZero(clustered) && (
                         <span className="sub-line" title="Part of the external revenue above: paid by payers created by one account.">
-                          <span className="amt">{moneyText(network, clustered)}</span> clustered
+                          {/* Each asset stays whole; two of them may take two lines on a phone. */}
+                          {moneyParts(network, clustered).map((part, n) => (
+                            <span key={part.key}>
+                              <span className="amt">{n > 0 ? `+ ${part.text}` : part.text}</span>{" "}
+                            </span>
+                          ))}
+                          clustered
                         </span>
                       )}
                     </td>
@@ -205,7 +212,7 @@ export function BoardTable({ network, window: win, rows }: Props) {
                     <td className="wide-only mid-hide">
                       <Figure parts={moneyParts(network, { raw: books.paidOutRaw, usd: books.paidOutUsd })} />
                     </td>
-                    <td>
+                    <td className="payers">
                       {rolls ? <Count value={books.payerCount} /> : formatCount(books.payerCount)}
                     </td>
                     <td className="l wide-only">

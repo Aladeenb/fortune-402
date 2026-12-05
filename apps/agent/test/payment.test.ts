@@ -160,8 +160,33 @@ describe("transaction ids and config", () => {
       lookupPriceRaw: "10000000",
       facilitatorUrl: "https://api.testnet.blocky402.com",
       feePayer: FEE_PAYER,
+      // Nobody is an owner, a capital source or a related party unless the environment says so.
+      capitalAccounts: [],
+      ownerAccounts: [],
+      relatedAccounts: [],
     });
     expect(() => loadConfig({ CPA_TESTNET_ACCOUNT_ID: CPA, REPORT_PRICE_TESTNET_RAW: "2.5" })).toThrow(/integer/);
     expect(() => loadConfig({ CPA_TESTNET_ACCOUNT_ID: "treasury" })).toThrow(/0\.0\.1234/);
+  });
+
+  it("reads the ledger's account lists and the two timing overrides", () => {
+    const cfg = loadConfig({
+      CPA_TESTNET_ACCOUNT_ID: CPA,
+      CPA_TESTNET_CAPITAL_ACCOUNTS: "0.0.11500040",
+      CPA_TESTNET_OWNER_ACCOUNTS: " 0.0.11500041 , 0.0.11500042,0.0.11500041 ",
+      CPA_TESTNET_RELATED_ACCOUNTS: "0.0.11500043",
+      JOB_DEADLINE_SECONDS: "45",
+      LEDGER_RECONCILE_SECONDS: "60",
+    });
+    expect(cfg.networks.testnet).toMatchObject({
+      capitalAccounts: ["0.0.11500040"],
+      ownerAccounts: ["0.0.11500041", "0.0.11500042"],
+      relatedAccounts: ["0.0.11500043"],
+    });
+    expect(cfg.jobDeadlineMs).toBe(45_000);
+    expect(cfg.ledgerReconcileMs).toBe(60_000);
+    expect(loadConfig({ CPA_TESTNET_ACCOUNT_ID: CPA })).toMatchObject({ jobDeadlineMs: 600_000, ledgerReconcileMs: 180_000 });
+    expect(() => loadConfig({ CPA_TESTNET_ACCOUNT_ID: CPA, CPA_TESTNET_OWNER_ACCOUNTS: "me" })).toThrow(/0\.0\.1234/);
+    expect(() => loadConfig({ CPA_TESTNET_ACCOUNT_ID: CPA, JOB_DEADLINE_SECONDS: "0.5" })).toThrow(/seconds/);
   });
 });

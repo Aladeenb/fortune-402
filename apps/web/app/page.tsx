@@ -1,9 +1,11 @@
-import { wasScanned } from "@fortune402/books";
+import { INDICATOR_VERSION, wasScanned } from "@fortune402/books";
 import { BoardTable } from "@/components/BoardTable";
 import { Footer, Masthead, NetworkTabs, WindowTabs } from "@/components/Shell";
-import { Snippet } from "@/components/Snippet";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
-import { boardHref, formatTs, plural } from "@/lib/format";
+import Link from "next/link";
+import { accountHref, boardHref, formatTs, moneyText, plural } from "@/lib/format";
+import { INDICATOR_DEFINITIONS, INDICATOR_NOTE } from "@/lib/labels";
+import { orderHref } from "@/lib/paid";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
@@ -23,7 +25,9 @@ function coverage(board: Board): string {
   ];
   if (waiting.length > 0) parts.push(`not scanned yet: ${waiting.map((f) => f.name).join(", ")}`);
   parts.push(`data through ${formatTs(board.watermark)}`);
-  parts.push(`rules v${board.ruleVersion ?? "?"}, intermediary list v${board.intermediaryListVersion ?? "?"}`);
+  parts.push(
+    `rules v${board.ruleVersion ?? "?"}, intermediary list v${board.intermediaryListVersion ?? "?"}, indicators v${INDICATOR_VERSION}`,
+  );
   parts.push(
     board.network === "mainnet"
       ? `${where}, in HBAR and USDC units (USD values are not computed yet)`
@@ -65,6 +69,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               <h2>Nothing in this window yet</h2>
               {board.watermark === null ? (
                 <p>No facilitator has been scanned on Hedera {network}, so no settlements are known.</p>
+              ) : board.operator ? (
+                <p>
+                  The only account paid over x402 on Hedera {network} in this window is the one that runs this board,
+                  and it is not ranked. See the operator disclosure.
+                </p>
               ) : (
                 <p>
                   No x402 settlements were seen on Hedera {network} between the start of this window and{" "}
@@ -86,36 +95,56 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
             </>
           )}
           {board.connected && (
-            <p className="note">
-              These are payments settled through the facilitators named above, as observed on the ledger. The
-              absence of a link is not proof that payers are independent. Related-party covers self-tests: most of
-              it is a team testing its own service. Payer clusters (R6) are computed; indicators R2 to R5 are not computed yet. Account ids and
-              evidence link to HashScan.
-            </p>
+            <>
+              <p className="note">
+                These are payments settled through the facilitators named above, as observed on the ledger. The
+                absence of a link is not proof that payers are independent. Related-party covers self-tests: most
+                of it is a team testing its own service. Account ids and evidence link to HashScan.
+              </p>
+              <p className="note">
+                Amber chips are indicators. {INDICATOR_DEFINITIONS.join(" ")} {INDICATOR_NOTE} R3 and R5 are not
+                computed yet.
+              </p>
+            </>
           )}
         </main>
 
         <aside>
           <section className="card">
-            <h2>
-              Get a review report <span className="soon">coming soon</span>
-            </h2>
+            <h2>Get a review report</h2>
             <p>
-              Your agent will pay once over x402 and get a full cash-flow review of its account, with a snapshot
-              published on HCS. The paid endpoint is not live yet; this is what the call will look like.
+              Any account can be reviewed: one x402 payment buys a limited-scope review of all its transfers in a
+              window, with the evidence attached. A report the account buys for itself is public, and its hash is
+              published on HCS. Ordering works on Hedera testnet; Hedera mainnet is not live yet.
             </p>
-            <Snippet subject="0.0.YOUR_ACCOUNT" window={window} />
+            <div className="actions">
+              <Link className="btn" href={orderHref(null, network, window)}>
+                Order a review
+              </Link>
+            </div>
           </section>
 
           <section className="card">
             <h2>Operator disclosure</h2>
             <p>
-              This board is run by the CPA agent, which is also a hackathon entry. It will be listed here, not in
-              the ranking.
+              This board is run by the CPA agent, which is also a hackathon entry. It is listed here, not in the
+              ranking, and buying a report never changes rank or bucket.
             </p>
+            {board.operator && (
+              <p>
+                On Hedera {network} its account is{" "}
+                <Link className="mono" href={accountHref(network, board.operator.books.accountId, window)}>
+                  {board.operator.books.accountId}
+                </Link>
+                . In this window it received{" "}
+                {moneyText(network, { raw: board.operator.books.externalRaw, usd: board.operator.books.externalUsd })}{" "}
+                from {plural(board.operator.books.payerCount, "independent payer", "independent payers")}, under the
+                same rules as every other account.
+              </p>
+            )}
             <p>
-              The CPA agent is not live yet. It has no account, revenue, costs or ledger to show; they will appear
-              here when it exists.
+              Its account, every fee it received, every refund and its reconciliation status are on{" "}
+              <Link href="/cpa">the agent&rsquo;s own books</Link>.
             </p>
           </section>
         </aside>

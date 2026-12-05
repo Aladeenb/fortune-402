@@ -1,0 +1,520 @@
+/* The paid pages: /order, /r/[id], /cpa, and the section links in the masthead.
+   Same tokens and motion rules as globals.css (docs/DESIGN.md); kept in its own file so
+   the board's stylesheet is not rewritten. */
+
+/* Section links beside the nameplate. Navigation, so they switch with no animation. */
+.mast-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.mast-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mast-nav a {
+  padding: 6px 0;
+  white-space: nowrap;
+  text-decoration-color: transparent;
+}
+
+/* Page headline under the masthead rule. */
+.headline {
+  margin: 4px 0 14px;
+}
+
+.headline h1 {
+  margin: 0;
+  font: 700 30px/1.15 var(--serif);
+  letter-spacing: -0.012em;
+}
+
+.headline p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+
+.headline .chips {
+  min-width: 0;
+  margin-top: 10px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+/* Forms */
+.field {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+  min-width: 0;
+}
+
+.field > legend,
+.field > label {
+  display: block;
+  padding: 0;
+  margin: 0 0 6px;
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card .field .hint,
+.card .field .field-error {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+}
+
+.card .field .field-error,
+.card p.form-error {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.card p.form-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
+  border-left-width: 4px;
+  max-width: none;
+}
+
+.input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  max-width: 26em;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--ink);
+  /* 16 px keeps a phone from zooming the page when the field takes focus. */
+  font: 16px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.input[aria-invalid="true"] {
+  border-width: 2px;
+  padding: 7px 9px;
+}
+
+/* A choice among a few: radio buttons drawn like the board's tabs. They switch at once. */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.seg label {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.seg span {
+  display: block;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.seg input:checked + span {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.seg input:active:not(:checked):not(:disabled) + span {
+  background: rgba(23, 21, 15, 0.12);
+}
+
+.seg input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: -3px;
+}
+
+.seg input:checked:focus-visible + span {
+  outline-color: var(--paper);
+}
+
+.seg input:disabled + span {
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+.seg label:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.order-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.price {
+  font: 700 22px/1.1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.price small {
+  display: block;
+  margin-top: 3px;
+  font: 400 12.5px/1.3 var(--sans);
+  color: var(--muted);
+  white-space: normal;
+}
+
+.order-foot .btn {
+  margin-left: auto;
+}
+
+/* The one main action on a page. */
+.btn.primary {
+  min-height: 40px;
+  padding: 10px 16px;
+  font-size: 13px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.btn[disabled],
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Lists inside cards: what a report holds, the limits of a report. */
+.card ul.plain {
+  margin: 0;
+  padding: 0 0 0 1.1em;
+  color: var(--muted);
+  font-size: 13.5px;
+  max-width: 68ch;
+}
+
+.card ul.plain li {
+  margin: 0 0 6px;
+}
+
+.card ul.plain li:last-child {
+  margin-bottom: 0;
+}
+
+.card h3.sub-head {
+  margin: 16px 0 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font: 700 15px/1.25 var(--serif);
+}
+
+.card h3.sub-head.first {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.card .snippet {
+  margin: 8px 0 10px;
+}
+
+/* A command keeps its own line breaks. On a narrow screen the block scrolls sideways
+   instead of breaking a flag in two; the copy button stays where it is. */
+.snippet.cmd pre {
+  white-space: pre;
+  word-break: normal;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.card p.wide {
+  max-width: none;
+}
+
+/* Order status */
+.status-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.card .status-head h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.clock {
+  font: 600 13px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.clock b {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.card .status-head + p {
+  margin-top: 6px;
+}
+
+.steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(var(--steps, 6), minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0 4px;
+  padding: 0;
+}
+
+.steps li {
+  padding-top: 7px;
+  border-top: 3px solid var(--rule);
+  font: 600 11px/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  transition:
+    border-color var(--press) ease,
+    color var(--press) ease;
+}
+
+.steps li[data-step="done"] {
+  border-top-color: var(--ink);
+  color: var(--ink);
+}
+
+.steps li[data-step="now"] {
+  border-top-color: var(--ink);
+  color: var(--ink);
+}
+
+.steps li .n {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* No looping animation on the waiting step: nothing here runs longer than 300 ms. The page
+   says in words that it is still checking. */
+
+.result {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.result .actions {
+  margin: 0 0 12px;
+}
+
+.kv + .kv,
+.card p + .kv,
+.card .kv + p {
+  margin-top: 10px;
+}
+
+.kv dd .ext,
+.kv dd a {
+  font-weight: 600;
+}
+
+.kv dd.plain {
+  font-weight: 400;
+}
+
+/* The reasons behind a report read as newspaper columns on a wide page. */
+.card.reasons {
+  columns: 2;
+  column-gap: 32px;
+  column-rule: 1px solid var(--rule);
+}
+
+.card.reasons p {
+  break-inside: avoid;
+}
+
+.card.reasons p.note {
+  margin-top: 10px;
+}
+
+.kv dd .sub-strong {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--ink);
+  border-left-width: 4px;
+  text-align: left;
+  font-weight: 600;
+}
+
+/* A long hash or id in a card: every character shown, wrapped where it must. */
+.hash {
+  display: block;
+  font: 12.5px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  color: var(--ink);
+}
+
+/* Totals in the agent's books: a signed figure per asset. */
+td .line.in,
+dd .line.in {
+  color: var(--green);
+  font-weight: 600;
+}
+
+tr.group-head td {
+  padding-top: 14px;
+  padding-bottom: 6px;
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+  background: var(--paper);
+}
+
+tr.sum td {
+  font-weight: 600;
+  border-top: 1px solid var(--ink);
+}
+
+td.kind-cell .sub-line {
+  max-width: 34em;
+  white-space: normal;
+}
+
+table.ledger td,
+table.ledger th {
+  white-space: nowrap;
+}
+
+table.ledger td.wrap-ok {
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .headline h1 {
+    font-size: 25px;
+  }
+
+  .input {
+    max-width: none;
+  }
+
+  .card.reasons {
+    columns: 1;
+  }
+
+  /* Long values (a hash, an id) go under their label instead of squeezing it. */
+  .kv.tall {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .kv.tall dd {
+    text-align: left;
+    margin-bottom: 8px;
+  }
+
+  .kv.tall dd:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Labels keep close to half the card, so a long figure wraps instead of the label. */
+  .kv.figures {
+    grid-template-columns: minmax(46%, 1fr) minmax(0, auto);
+  }
+
+  .order-foot .btn {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .steps li {
+    display: flex;
+    gap: 10px;
+    padding: 7px 0 7px 10px;
+    border-top: 0;
+    border-left: 3px solid var(--rule);
+  }
+
+  .steps li[data-step="done"],
+  .steps li[data-step="now"] {
+    border-left-color: var(--ink);
+  }
+
+  .steps li .n {
+    order: -1;
+    min-width: 1.4em;
+  }
+
+  table.ledger.stack td {
+    white-space: normal;
+  }
+
+  tr.group-head td {
+    padding: 10px 8px 6px;
+  }
+}
+
+/* Reduced motion: the step colours change at once. Buttons and arrivals are handled in
+   globals.css. */
+@media (prefers-reduced-motion: reduce) {
+  .steps li {
+    transition: none;
+  }
+}

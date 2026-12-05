@@ -9,6 +9,22 @@ function assetInfo(network: Network, asset: AssetId): { symbol: string; decimals
   return { symbol: asset, decimals: 0 };
 }
 
+/** "HBAR", "USDC", or the token id for anything else. */
+export function assetSymbol(network: Network, asset: AssetId): string {
+  return assetInfo(network, asset).symbol;
+}
+
+/**
+ * Basis points as a percentage, cut (not rounded): "48%" for 4850, "2.3%" for 230, "<0.1%"
+ * for a share too small for one decimal. Integer arithmetic only.
+ */
+export function percentText(bps: number): string {
+  if (!Number.isInteger(bps) || bps <= 0) return "0%";
+  if (bps < 10) return "<0.1%";
+  if (bps < 1000) return `${Math.floor(bps / 100)}.${Math.floor(bps / 10) % 10}%`;
+  return `${Math.floor(bps / 100)}%`;
+}
+
 function group(whole: string): string {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }

@@ -23,6 +23,9 @@ import type { AccountId, LedgerKind, Network, OrderState, Payment, Report, Visib
 import type { AgentConfig, NetworkConfig } from "./config";
 import { num, rows } from "./db";
 import type { Db } from "./db";
+import { Crash } from "./faults";
+import type { FaultPoint } from "./faults";
+import { OwnLedger, bookEntry } from "./ledger";
 import type { MirrorReader } from "./mirror";
 import { checkedNote } from "./note";
 import type { NoteWriter } from "./note";
@@ -50,19 +53,8 @@ import type { SignerClient } from "./signer-client";
 // id, an HCS message carries an idempotency key, a refund is one record per payment on
 // the signer.
 
-/** The moments just before and just after each outside call, for crash tests. */
-export type FaultPoint =
-  | "before_settle"
-  | "after_settle"
-  | "before_publish"
-  | "after_publish"
-  | "before_refund_prepare"
-  | "after_refund_prepare"
-  | "before_refund_submit"
-  | "after_refund_submit";
-
-/** Thrown by a test's fault hook to stand for the process dying: nothing is cleaned up. */
-export class Crash extends Error {}
+export { Crash };
+export type { FaultPoint };
 
 export class HttpError extends Error {
   constructor(
@@ -151,6 +143,9 @@ interface LedgerRow {
   hcs_sequence: string | null;
   hcs_consensus_ts: string | null;
   hcs_tx_id: string | null;
+  event_ts: string | null;
+  since_ts: string | null;
+  tx_id: string | null;
 }
 
 interface LookupRow {
@@ -201,10 +196,21 @@ export class Cpa {
   readonly owner = `w_${randomBytes(6).toString("hex")}`;
   private readonly d: Deps;
   private readonly writeNote: NoteWriter;
+  /** The books as read back from the mirror node: capital, fees, everything unasked for, and the reconciliation. */
+  private readonly books: OwnLedger;
 
   constructor(deps: Deps) {
     this.d = deps;
     this.writeNote = deps.writeNote ?? (async () => null);
+    this.books = new OwnLedger({
+      db: deps.db,
+      config: deps.config,
+      mirror: deps.mirror,
+      now: () => this.now(),
+      log: (message) => this.log(message),
+      fault: deps.fault,
+      owner: this.owner,
+    });
   }
 
   private now(): number {
@@ -611,6 +617,8 @@ export class Cpa {
           counterparty: paid.purchaser,
           orderId: id,
           idemKey: `receipt:${o.network}:${paid.consensusTs}`,
+          eventTs: paid.consensusTs,
+          txId,
         });
       });
       return;
@@ -646,16 +654,21 @@ export class Cpa {
       counterparty: AccountId | null;
       orderId: string | null;
       idemKey: string;
+      /** When the account's balance moved. A refund's is filled in when its transfer is read on the mirror node. */
+      eventTs?: string | null;
+      txId?: string | null;
     },
   ): Promise<void> {
-    // One writer per network at a time, so the sequence has no gaps and no collisions.
-    await t.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`f402-ledger-${e.network}`}))`);
-    await t.execute(sql`INSERT INTO ledger_entries
-      (network, n, kind, asset, amount_raw, usd, ts, counterparty, order_id, idem_key, created_ms)
-      SELECT ${e.network}, coalesce(max(n), 0) + 1, ${e.kind}, ${e.asset}, ${e.amountRaw}, NULL, ${e.ts},
-        ${e.counterparty}, ${e.orderId}, ${e.idemKey}, ${this.now()}
-      FROM ledger_entries WHERE network = ${e.network}
-      ON CONFLICT (idem_key) DO NOTHING`);
+    await bookEntry(t, this.now(), e);
+  }
+
+  /**
+   * Read the account's own records back from the mirror node and complete the books:
+   * capital, hourly fees, unsolicited transfers, and the balance at a cutoff to compare
+   * with (ledger.ts). One bounded pass.
+   */
+  async reconcileLedger(network: Network): Promise<void> {
+    await this.books.pass(network);
   }
 
   /** Publish every unpublished ledger entry to the ledger topic, in order. Stops at the first failure. */
@@ -676,6 +689,7 @@ export class Cpa {
         ts: e.ts,
         counterparty: e.counterparty,
         orderId: e.order_id,
+        since: e.since_ts,
       });
       const ref = `ledger:${network}:${e.n}`;
       try {
@@ -702,12 +716,16 @@ export class Cpa {
       this.d.db,
       sql`SELECT * FROM ledger_entries WHERE network = ${network} ORDER BY n`,
     );
-    // The booked side of the reconciliation. The observed side (the account's balance
-    // change at a cutoff) is compared once capital and fee entries are booked.
+    // Every entry, signed. The comparison with the account's balance is at a cutoff: `reconciliation`.
     const booked: Reconciliation[] = reconcile(
       entries.map((e) => ({ kind: e.kind, asset: e.asset, amountRaw: e.amount_raw })),
       {},
     );
+    const view = await this.books.view(
+      cfg,
+      entries.map((e) => ({ ...e, n: Number(e.n) })),
+    );
+    const related = new Set(cfg.relatedAccounts);
     return {
       network,
       account: cfg.payTo,
@@ -724,14 +742,18 @@ export class Cpa {
         hcs: e.hcs_sequence
           ? { topic_id: e.hcs_topic_id, sequence_number: e.hcs_sequence, consensus_ts: e.hcs_consensus_ts }
           : null,
+        // One of our own accounts is on the other side: counted, and kept out of external revenue.
+        related_party: e.counterparty !== null && related.has(e.counterparty),
+        // When the account's balance moved. For a fees entry: the cutoff, and `since` is where its span starts.
+        event_ts: e.event_ts,
+        since: e.since_ts,
+        transaction_id: e.tx_id,
+        hashscan: e.event_ts && e.kind !== "fees" ? hashscanTx(network, e.event_ts) : null,
       })),
       totals: booked.map((r) => ({ asset: r.asset, booked_raw: r.booked })),
       unpublished: entries.filter((e) => !e.hcs_sequence).length,
-      reconciliation: {
-        status: "not_run",
-        detail:
-          "Receipts and refunds are booked as they happen. Capital, hourly fees and unsolicited transfers are not booked yet, so the entries are not compared with the account balance.",
-      },
+      reconciliation: view.reconciliation,
+      summary: view.summary,
     };
   }
 
@@ -1158,6 +1180,18 @@ export class Cpa {
           await this.sleep(intervalMs);
         }
       })();
+      // The books are read back from the mirror node on their own, slower loop: once at
+      // start, then every few minutes. A slow mirror node holds up no order.
+      void (async () => {
+        while (running) {
+          try {
+            await this.reconcileLedger(cfg.network);
+          } catch (err) {
+            this.log(`${cfg.network} ledger: ${(err as Error).message}`);
+          }
+          await this.sleep(this.d.config.ledgerReconcileMs);
+        }
+      })();
     }
     return () => {
       running = false;
@@ -1279,6 +1313,8 @@ export class Cpa {
           counterparty: paid.purchaser,
           orderId: row.id,
           idemKey: `receipt:${network}:${paid.consensusTs}`,
+          eventTs: paid.consensusTs,
+          txId,
         });
         return true;
       });
@@ -1307,6 +1343,12 @@ export class Cpa {
 
   // --- health ---------------------------------------------------------------------------
 
+  private async ledgerHealth(cfg: NetworkConfig): Promise<Record<string, unknown>> {
+    const ledger = await this.ledger(cfg.network);
+    const r = ledger.reconciliation as { status: string; cutoff: string | null; unexplained: unknown[] };
+    return { reconciliation: r.status, cutoff: r.cutoff, unexplained: r.unexplained.length, unpublished: ledger.unpublished };
+  }
+
   async health(): Promise<Record<string, unknown>> {
     const networks: Record<string, unknown> = {};
     for (const cfg of Object.values(this.d.config.networks)) {
@@ -1330,6 +1372,7 @@ export class Cpa {
         queued_jobs: Number(c?.queued ?? 0),
         refunds_in_progress: Number(c?.refunds ?? 0),
         needs_review: Number(c?.review ?? 0),
+        ledger: await this.ledgerHealth(cfg),
       };
     }
     return { ok: true, rule_version: RULE_VERSION, signer: (await this.d.signer.health()) ? "ok" : "unreachable", networks };

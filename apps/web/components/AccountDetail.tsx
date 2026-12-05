@@ -1,10 +1,23 @@
+import NextLink from "next/link";
+import type { FlowSide } from "@fortune402/books";
 import type { Link } from "@fortune402/shared";
 import type { AccountView, Money } from "@/lib/data";
-import { cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, plural } from "@/lib/format";
-import { CLUSTER_NOTE, clusterSentence, linkLabel, linkSentence } from "@/lib/labels";
+import { accountHref, cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, moneyText, plural } from "@/lib/format";
+import {
+  CLUSTER_NOTE,
+  INDICATOR_NOTE,
+  clusterSentence,
+  linkLabel,
+  linkSentence,
+  singleSellerSentence,
+  twoWayPayerLabel,
+  twoWaySentence,
+} from "@/lib/labels";
+import { orderHref, reportHref } from "@/lib/paid";
+
+type HardLink = Link;
 import { Amount, AmountText, Count } from "./Amount";
 import { Ext } from "./Ext";
-import { Snippet } from "./Snippet";
 
 /** Longer payer lists are cut here; the page says so under the table. */
 const COUNTERPARTY_LIMIT = 100;
@@ -19,7 +32,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const clustered: Money = { raw: books.clusteredRaw ?? {}, usd: null };
   const accounts = books.externalAccountCount ?? books.payerCount;
   /** One link per creation step of a chain link; one link for a one-step rule. */
-  const evidenceLinks = (link: Link) =>
+  const evidenceLinks = (link: HardLink) =>
     link.path && link.path.length > 0 ? (
       <>
         Creation transactions:{" "}
@@ -37,13 +50,25 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const inconclusive = links.filter((l) => l.kind === "inconclusive");
   const shown = counterparties.slice(0, COUNTERPARTY_LIMIT);
   /** "created and funded" only when both rules fired for that payer. */
-  const payerLinkLabel = (payer: string, link: Link): string => {
+  const payerLinkLabel = (payer: string, link: HardLink): string => {
     const rules = new Set(links.filter((l) => l.payer === payer && l.kind === "related").map((l) => l.rule));
     return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "created and funded by seller" : linkLabel(link);
   };
   const relatedPayments = counterparties
     .filter((c) => c.link?.kind === "related")
     .reduce((sum, c) => sum + c.paymentCount, 0);
+  const twoWay = view.flow?.twoWay ?? null;
+  const singleSeller = view.flow?.singleSeller ?? null;
+  const twoWayByPayer = new Map((twoWay?.payers ?? []).map((p) => [p.payer, p]));
+  const singleSellerPayers = new Set((singleSeller?.payers ?? []).map((p) => p.payer));
+  /** "5 payments · 97.94 HBAR" */
+  const sideText = (side: FlowSide): string =>
+    `${plural(side.paymentCount, "payment", "payments")} · ${moneyText(network, { raw: side.amountRaw, usd: null })}`;
+  const accountLink = (id: string) => (
+    <NextLink className="mono" href={accountHref(network, id, view.window)}>
+      {id}
+    </NextLink>
+  );
 
   return (
     <>
@@ -148,6 +173,31 @@ export function AccountDetail({ view }: { view: AccountView }) {
               )}
             </p>
           ))}
+          {twoWay && (
+            <p className="reason">
+              <span className={twoWay.observedPayerCount > 0 ? "chip amber" : "chip"}>R4</span>
+              <span>
+                {twoWaySentence(network, twoWay)}{" "}
+                {twoWay.observedPayerCount > 0 && (
+                  <span className="dim">
+                    Sample: {plural(twoWay.observedPaymentCount, "payment", "payments")} from{" "}
+                    {plural(twoWay.observedPayerCount, "payer", "payers")}.
+                  </span>
+                )}
+              </span>
+            </p>
+          )}
+          {singleSeller && (
+            <p className="reason">
+              <span className={singleSeller.payers.length > 0 ? "chip amber" : "chip"}>R2</span>
+              <span>
+                {singleSellerSentence(network, singleSeller)}{" "}
+                {singleSeller.payers.length > 0 && (
+                  <span className="dim">Sample: {plural(singleSeller.paymentCount, "payment", "payments")}.</span>
+                )}
+              </span>
+            </p>
+          )}
           {books.notEnoughHistory && (
             <p className="reason">
               <span className="chip">history</span>
@@ -161,11 +211,66 @@ export function AccountDetail({ view }: { view: AccountView }) {
             {hardLinks.length > 0
               ? `Evidence: the creation transaction and ${plural(relatedPayments, "payment", "payments")}. A link of this kind is labelled related-party or self-test; most of it is a team testing its own service. `
               : ""}
-            R2 to R6 are descriptive indicators that never move revenue; R2 to R5 are not computed yet. Rules v
+            R2, R4 and R6 are indicators. {INDICATOR_NOTE} R3 and R5 are not computed yet. Rules v
             {books.ruleVersion}.
           </p>
         </section>
       </div>
+
+      {twoWay && (
+        <>
+          <h2 className="section">Two-way flow</h2>
+          <div className="table-wrap">
+            <table className="stack">
+              <thead>
+                <tr>
+                  <th className="l">Counterpart</th>
+                  <th>It paid this account</th>
+                  <th>This account paid it</th>
+                  <th className="l">Through one other account</th>
+                  <th className="l">Observed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {twoWay.payers.map((p) => {
+                  const label = twoWayPayerLabel(p);
+                  return (
+                    <tr key={p.payer}>
+                      <td className="l head">
+                        <strong>{accountLink(p.payer)}</strong>
+                        <span className="id">
+                          <Ext href={hashscanAccount(network, p.payer)}>HashScan ↗</Ext>
+                        </span>
+                      </td>
+                      <td data-label="It paid this account">{sideText(p.received)}</td>
+                      <td data-label="This account paid it" className={p.returned ? undefined : "dim"}>
+                        {p.returned ? sideText(p.returned) : "nothing directly"}
+                      </td>
+                      <td className={p.paths.length > 0 ? "l" : "l dim"} data-label="Through one other account">
+                        {p.paths.length === 0
+                          ? "none seen"
+                          : p.paths.map((path) => (
+                              <span className="via" key={path.via}>
+                                this account paid {accountLink(path.via)} {sideText(path.out)}; it paid the counterpart{" "}
+                                {sideText(path.back)}
+                              </span>
+                            ))}
+                      </td>
+                      <td className="l" data-label="Observed">
+                        <span className={label.tone === "amber" ? "chip amber" : "chip"}>{label.label}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="note">
+            Payments in this window only, in the assets the board adds up. Each account id opens that account&apos;s
+            page. Two services that buy from each other look the same, so this is a prompt to look and nothing more.
+          </p>
+        </>
+      )}
 
       <h2 className="section">Counterparties</h2>
       {counterparties.length === 0 ? (
@@ -245,6 +350,20 @@ export function AccountDetail({ view }: { view: AccountView }) {
                       </span>
                     </Ext>
                   )}
+                  {twoWayByPayer.has(c.payer) && (
+                    <>
+                      {" "}
+                      <span className={twoWayByPayer.get(c.payer)!.observed ? "chip amber" : "chip"}>
+                        {twoWayByPayer.get(c.payer)!.observed ? "two-way flow" : "two-way: not enough history"}
+                      </span>
+                    </>
+                  )}
+                  {singleSellerPayers.has(c.payer) && (
+                    <>
+                      {" "}
+                      <span className="chip amber">pays only this account</span>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -258,14 +377,12 @@ export function AccountDetail({ view }: { view: AccountView }) {
         </p>
       )}
 
-      <h2 className="section">
-        Review reports <span className="soon">coming soon</span>
-      </h2>
+      <h2 className="section">Review reports</h2>
       <div className="card">
         {reports.length === 0 ? (
           <p>
-            No report exists for this account. A report will cover all transfers, not only x402 settlements, and
-            be published as a hash on HCS.
+            No public report exists for this account, so it is unreviewed. A report covers all of the account&rsquo;s
+            transfers in the window, not only x402 settlements. A public one has its hash published on HCS.
           </p>
         ) : (
           reports.map((r) => (
@@ -282,15 +399,24 @@ export function AccountDetail({ view }: { view: AccountView }) {
               </dd>
               <dt>Visibility</dt>
               <dd>{r.visibility}</dd>
+              {r.visibility === "public" && (
+                <>
+                  <dt>Report</dt>
+                  <dd>
+                    <NextLink href={reportHref(r.id)}>reviewed: read the report</NextLink>
+                  </dd>
+                </>
+              )}
             </dl>
           ))
         )}
-        <p className="note">
-          Buying a report never changes rank or bucket. The paid endpoint is not live yet; ordering one for this
-          account will look like this:
-        </p>
-        <div style={{ marginTop: 10 }}>
-          <Snippet subject={books.accountId} window={view.window} />
+        <div className="actions">
+          <NextLink className="btn" href={orderHref(books.accountId, network, view.window)}>
+            Order a review of this account
+          </NextLink>
+          <span className="note" style={{ margin: 0 }}>
+            Anyone can order one. Buying a report never changes rank or bucket. Works on Hedera testnet; mainnet is not live yet.
+          </span>
         </div>
       </div>
 

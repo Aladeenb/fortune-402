@@ -6,6 +6,7 @@ import { Ext } from "@/components/Ext";
 import { Footer, Masthead, WindowTabs } from "@/components/Shell";
 import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 import { accountHref, boardHref, cleanName, formatTs, hashscanAccount } from "@/lib/format";
+import { orderHref, reportHref } from "@/lib/paid";
 import Link from "next/link";
 
 interface Props {
@@ -56,6 +57,8 @@ export default async function AccountPage({ params, searchParams }: Props) {
 
   const { view } = result;
   const { books } = view;
+  // The marker links to a report only when the data carries one that anyone may read.
+  const publicReport = view.reports.find((r) => r.visibility === "public");
 
   return (
     <div className="wrap">
@@ -64,7 +67,8 @@ export default async function AccountPage({ params, searchParams }: Props) {
         <Ext href={hashscanAccount(network, books.accountId)} className="mono">
           {books.accountId} ↗
         </Ext>{" "}
-        · <span dir="auto">{cleanName(view.name) ?? "unclaimed"}</span> · {view.reviewed ? "reviewed" : "unreviewed"}{" "}
+        · <span dir="auto">{cleanName(view.name) ?? "unclaimed"}</span> ·{" "}
+        {publicReport ? <Link href={reportHref(publicReport.id)}>reviewed</Link> : view.reviewed ? "reviewed" : "unreviewed"}{" "}
         · window {formatTs(books.windowStart)} to {formatTs(books.windowEnd)}
       </Masthead>
 
@@ -76,6 +80,9 @@ export default async function AccountPage({ params, searchParams }: Props) {
         <CopyButton value={books.accountId} done="Account id copied">
           Copy account id
         </CopyButton>
+        <Link className="btn" href={orderHref(books.accountId, network, window)}>
+          Order a review
+        </Link>
       </div>
 
       <main>

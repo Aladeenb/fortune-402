@@ -92,14 +92,21 @@ export function reportMessage(input: ReportMessageInput, allowedOrigin: string):
   });
 }
 
-/** One message on the ledger topic per entry in the CPA's own books. */
-export function ledgerMessage(entry: Omit<LedgerEntry, "network"> & { network?: Network }): string {
+/**
+ * One message on the ledger topic per entry in the CPA's own books. A `fees` entry also
+ * says where its span starts: it sums the fees the account paid after `since`, up to and
+ * including `ts`. The field is left out of every other entry.
+ */
+export function ledgerMessage(
+  entry: Omit<LedgerEntry, "network"> & { network?: Network; since?: ConsensusTs | null },
+): string {
   need(Number.isSafeInteger(entry.n) && entry.n > 0, "n is not a positive integer");
   need((LEDGER_KINDS as readonly string[]).includes(entry.kind), `unknown kind ${entry.kind}`);
   need(ID.test(entry.asset), `asset ${entry.asset} is not an id`);
   need(UINT.test(entry.amountRaw), "amount is not a non-negative integer string");
   need(entry.usd === null || /^\d+(\.\d+)?$/.test(entry.usd), "usd is not a decimal string");
   need(entry.counterparty === null || ID.test(entry.counterparty), "counterparty is not an account id");
+  need(entry.since == null || TS.test(entry.since), "since is not a consensus timestamp");
   return bounded("ledger", {
     t: "f402.ledger",
     v: HCS_MESSAGE_VERSION,
@@ -111,6 +118,7 @@ export function ledgerMessage(entry: Omit<LedgerEntry, "network"> & { network?: 
     ts: entry.ts,
     counterparty: entry.counterparty,
     order: entry.orderId,
+    ...(entry.since ? { since: entry.since } : {}),
   });
 }
 

@@ -266,6 +266,15 @@ td.l {
   white-space: nowrap;
 }
 
+/* Two-way evidence: one line per account the money came back through. */
+.via {
+  display: block;
+}
+
+.via + .via {
+  margin-top: 4px;
+}
+
 .unit {
   font: 600 11px/1 var(--mono);
   letter-spacing: 0.02em;
@@ -300,6 +309,14 @@ number-flow-react::part(suffix) {
   white-space: nowrap;
 }
 
+/* The board puts seven columns in a main column that is 820 px wide beside the sidebar.
+   Tighter cells than the other tables keep it from scrolling sideways inside its card. */
+table.board th,
+table.board td {
+  padding-left: 9px;
+  padding-right: 9px;
+}
+
 .pos {
   color: var(--green);
   font-weight: 600;
@@ -317,7 +334,7 @@ number-flow-react::part(suffix) {
   display: block;
   text-decoration: none;
   /* Names wrap rather than push the figures off the row. */
-  min-width: 8.5em;
+  min-width: 7.5em;
   max-width: 16em;
 }
 
@@ -343,7 +360,8 @@ number-flow-react::part(suffix) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  min-width: 11em;
+  /* Room for the widest one-line chip; a longer one wraps (.chip.long). */
+  min-width: 9.5em;
 }
 
 .chip {
@@ -868,6 +886,13 @@ h2.section {
   }
 }
 
+/* Just above the one-column breakpoint the sidebar leaves the board its narrowest column. */
+@media (min-width: 1181px) and (max-width: 1239px) {
+  .mid-hide {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .mid-hide {
     display: none;
@@ -912,6 +937,22 @@ h2.section {
   th,
   td {
     padding: 10px 8px;
+  }
+
+  /* Four columns in 345 px: rank, agent, a figure such as "1,440.00 HBAR" and payers. */
+  table.board th,
+  table.board td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  /* The last column here. A rolling count fades its digits 8 px past its own box. */
+  table.board td.payers {
+    padding-right: 9px;
+  }
+
+  table.board .rank {
+    font-size: 18px;
   }
 
   /* Wide enough for an account id on one line. If a huge figure needs the room, the table

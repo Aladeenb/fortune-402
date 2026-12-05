@@ -23,3 +23,6 @@ coverage/
 
 # the signer's durable state (caps used, refunds sent)
 .signer-state/
+
+# written by next dev
+apps/web/AGENTS.md

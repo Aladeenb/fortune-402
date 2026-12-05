@@ -11,7 +11,7 @@ import { Cpa, Crash } from "../src/cpa";
 import type { Deps, FaultPoint } from "../src/cpa";
 import { openDb } from "../src/db";
 import type { OpenDb } from "../src/db";
-import type { MirrorReader } from "../src/mirror";
+import type { BalanceAt, MirrorReader } from "../src/mirror";
 import { requirementsFor, toMirrorTxId } from "../src/payment";
 import type { InspectedPayment, Requirements } from "../src/payment";
 import { PaymentUndecodable } from "../src/settler";
@@ -54,6 +54,9 @@ export function testConfig(over: Partial<AgentConfig> = {}): AgentConfig {
         lookupPriceRaw: LOOKUP_PRICE,
         facilitatorUrl: "http://facilitator.invalid",
         feePayer: FEE_PAYER,
+        capitalAccounts: [],
+        ownerAccounts: [],
+        relatedAccounts: [],
       },
     },
     orderTtlMs: 15 * 60_000,
@@ -67,6 +70,7 @@ export function testConfig(over: Partial<AgentConfig> = {}): AgentConfig {
     confirmAttempts: 2,
     confirmDelayMs: 1,
     noteApiKey: null,
+    ledgerReconcileMs: 180_000,
     ...over,
   };
 }
@@ -168,6 +172,14 @@ export function recordsFor(t: FakeTransfer): MirrorTransaction[] {
   }
 }
 
+const nanos = (ts: string) => BigInt(ts.replace(".", ""));
+
+/** The first UTC hour boundary of the test world, and the hours after it. */
+export const HOUR = 3600;
+export const H1 = 1796400000;
+/** A consensus timestamp `seconds` after `H1`, `n` nanoseconds in. */
+export const at = (seconds: number, n = 0) => `${H1 + seconds}.${String(n).padStart(9, "0")}`;
+
 export class FakeMirror implements MirrorReader {
   byTxId = new Map<string, MirrorTransaction[]>();
   /** False: the mirror node has not caught up, lookups find nothing. */
@@ -175,11 +187,33 @@ export class FakeMirror implements MirrorReader {
   down = false;
   lookups = 0;
   accountRecordsCalls = 0;
+  /** When the CPA account was created; null: the mirror node does not know it. */
+  createdTs: string | null = null;
+  /** Records on the ledger that no test payment made: the seed, fees, transfers in and out. */
+  chain: MirrorTransaction[] = [];
+  /** Consensus timestamps the account listing leaves out, although they moved the balance. */
+  hidden = new Set<string>();
+  /** The mirror node takes a balance snapshot every fifteen minutes, seven minutes past the hour first. */
+  snapshotEvery = 900;
+  snapshotOffset = 420;
+  pageSize = 100;
+  listings = 0;
+  balanceCalls = 0;
+
+  constructor(private readonly clock: { now: number } = { now: 0 }) {}
+
+  /** Everything on the ledger, oldest first. */
+  all(): MirrorTransaction[] {
+    const byTs = new Map<string, MirrorTransaction>();
+    for (const r of [...[...this.byTxId.values()].flat(), ...this.chain]) byTs.set(r.consensus_timestamp, r);
+    return [...byTs.values()].sort((a, b) => (nanos(a.consensus_timestamp) < nanos(b.consensus_timestamp) ? -1 : 1));
+  }
 
   async getTransactionsById(mirrorTxId: string): Promise<MirrorTransaction[]> {
     this.lookups += 1;
     if (this.down) throw new Error("mirror node is down");
-    return this.visible ? (this.byTxId.get(mirrorTxId) ?? []) : [];
+    if (!this.visible) return [];
+    return [...(this.byTxId.get(mirrorTxId) ?? []), ...this.chain.filter((r) => r.transaction_id === mirrorTxId)];
   }
 
   async accountRecords(): Promise<{ records: MirrorTransaction[]; partial: boolean }> {
@@ -187,6 +221,148 @@ export class FakeMirror implements MirrorReader {
     if (this.down) throw new Error("mirror node is down");
     return { records: [], partial: false };
   }
+
+  async getAccount(): Promise<{ createdTs: string | null } | null> {
+    if (this.down) throw new Error("mirror node is down");
+    return this.createdTs ? { createdTs: this.createdTs } : null;
+  }
+
+  async latestConsensusTs(): Promise<string | null> {
+    if (this.down) throw new Error("mirror node is down");
+    return `${Math.floor(this.clock.now / 1000)}.000000000`;
+  }
+
+  async accountTransactions(account: string, after: string, through: string, maxPages: number) {
+    this.listings += 1;
+    if (this.down) throw new Error("mirror node is down");
+    const mine = this.all().filter(
+      (r) =>
+        !this.hidden.has(r.consensus_timestamp) &&
+        nanos(r.consensus_timestamp) > nanos(after) &&
+        nanos(r.consensus_timestamp) <= nanos(through) &&
+        (r.transaction_id.startsWith(`${account}-`) ||
+          (r.transfers ?? []).some((t) => t.account === account) ||
+          (r.token_transfers ?? []).some((t) => t.account === account)),
+    );
+    const cap = maxPages * this.pageSize;
+    if (mine.length <= cap) return { records: mine, through };
+    const records = mine.slice(0, cap);
+    return { records, through: records.at(-1)!.consensus_timestamp };
+  }
+
+  async balanceAt(account: string, ts: string): Promise<BalanceAt | null> {
+    this.balanceCalls += 1;
+    if (this.down) throw new Error("mirror node is down");
+    const second = Number(ts.split(".")[0]);
+    const snapshot = Math.floor((second - this.snapshotOffset) / this.snapshotEvery) * this.snapshotEvery + this.snapshotOffset;
+    const snapshotTs = `${snapshot}.000000000`;
+    if (!this.createdTs || nanos(snapshotTs) < nanos(this.createdTs)) return null;
+    // The balance is what the ledger did, whether or not the listing shows it.
+    const balances: Record<string, bigint> = { [HBAR]: 0n };
+    for (const r of this.all()) {
+      if (nanos(r.consensus_timestamp) > nanos(snapshotTs)) continue;
+      for (const t of r.transfers ?? []) if (t.account === account) balances[HBAR]! += BigInt(t.amount);
+      for (const t of r.token_transfers ?? []) {
+        if (t.account === account) balances[t.token_id] = (balances[t.token_id] ?? 0n) + BigInt(t.amount);
+      }
+    }
+    return { ts: snapshotTs, balances: Object.fromEntries(Object.entries(balances).map(([k, v]) => [k, v.toString()])) };
+  }
+}
+
+/** The world's mirror node with some of its answers replaced. */
+export function mirrorWith(mirror: FakeMirror, over: Partial<MirrorReader>): MirrorReader {
+  return {
+    getTransactionsById: (id) => mirror.getTransactionsById(id),
+    accountRecords: () => mirror.accountRecords(),
+    getAccount: () => mirror.getAccount(),
+    latestConsensusTs: () => mirror.latestConsensusTs(),
+    accountTransactions: (account, after, through, maxPages) => mirror.accountTransactions(account, after, through, maxPages),
+    balanceAt: (account, ts) => mirror.balanceAt(account, ts),
+    ...over,
+  };
+}
+
+const chainRecord = (over: Partial<MirrorTransaction>): MirrorTransaction => ({
+  consensus_timestamp: at(0),
+  transaction_id: `${CPA}-${H1}-000000000`,
+  name: "CRYPTOTRANSFER",
+  result: "SUCCESS",
+  nonce: 0,
+  parent_consensus_timestamp: null,
+  entity_id: null,
+  charged_tx_fee: 0,
+  memo_base64: "",
+  transfers: [],
+  token_transfers: [],
+  nft_transfers: [],
+  ...over,
+});
+const idBefore = (payer: string, ts: string) => `${payer}-${Number(ts.split(".")[0]) - 8}-${ts.split(".")[1]}`;
+
+/** The account is created by a transfer of ten HBAR: the creation record, then the transfer one nanosecond later. */
+export const SEED = "1000000000";
+export const FUNDER = "0.0.2";
+export function seedAccount(mirror: FakeMirror, createdTs = at(-3000)): string {
+  const fundedTs = `${createdTs.split(".")[0]}.${String(Number(createdTs.split(".")[1]) + 1).padStart(9, "0")}`;
+  const txId = idBefore(FUNDER, createdTs);
+  mirror.createdTs = createdTs;
+  mirror.chain.push(
+    chainRecord({ consensus_timestamp: createdTs, transaction_id: txId, name: "CRYPTOCREATEACCOUNT", nonce: 1, entity_id: CPA }),
+    chainRecord({
+      consensus_timestamp: fundedTs,
+      transaction_id: txId,
+      transfers: [
+        { account: FUNDER, amount: -Number(SEED) },
+        { account: CPA, amount: Number(SEED) },
+      ],
+    }),
+  );
+  return fundedTs;
+}
+
+/** A transaction the CPA account paid for and that moved nothing else: a topic message, a record query. */
+export function feeRecord(ts: string, fee: number, nodePayment = 0): MirrorTransaction {
+  return chainRecord({
+    consensus_timestamp: ts,
+    transaction_id: idBefore(CPA, ts),
+    name: nodePayment ? "CRYPTOTRANSFER" : "CONSENSUSSUBMITMESSAGE",
+    charged_tx_fee: fee,
+    transfers: [
+      ...(nodePayment ? [{ account: "0.0.5", amount: nodePayment }] : []),
+      { account: "0.0.802", amount: fee },
+      { account: CPA, amount: -(fee + nodePayment) },
+    ],
+  });
+}
+
+/** Someone sends HBAR to the CPA account in a transaction of their own. */
+export function sendIn(ts: string, from: string, amount: number): MirrorTransaction {
+  return chainRecord({
+    consensus_timestamp: ts,
+    transaction_id: idBefore(from, ts),
+    charged_tx_fee: 100000,
+    transfers: [
+      { account: "0.0.802", amount: 100000 },
+      { account: from, amount: -(amount + 100000) },
+      { account: CPA, amount },
+    ],
+  });
+}
+
+/** A transfer out that the CPA account signed and paid for. */
+export function sendOut(ts: string, to: string, amount: number, memo = "", fee = 221052): MirrorTransaction {
+  return chainRecord({
+    consensus_timestamp: ts,
+    transaction_id: idBefore(CPA, ts),
+    charged_tx_fee: fee,
+    memo_base64: Buffer.from(memo).toString("base64"),
+    transfers: [
+      { account: "0.0.802", amount: fee },
+      { account: CPA, amount: -(amount + fee) },
+      { account: to, amount },
+    ],
+  });
 }
 
 export class FakeSettler implements Settler {
@@ -267,6 +443,19 @@ export class FakeSigner implements SignerClient {
   submitCalls = 0;
   failPublish = false;
   refuseRefund = false;
+  /**
+   * Set to make what the signer does show on the ledger, at the time of the test clock:
+   * a topic message costs its fee, and a refund is a transfer with the signer's memo.
+   */
+  ledger: { mirror: FakeMirror; clock: { now: number } } | null = null;
+  messageFee = 763859;
+  private sent = 0;
+
+  /** A consensus timestamp at the test clock, different on every call. */
+  private stamp(): string {
+    this.sent += 1;
+    return `${Math.floor(this.ledger!.clock.now / 1000)}.${String(this.sent).padStart(9, "0")}`;
+  }
 
   async publish(req: PublishRequest): Promise<PublishResult> {
     this.publishCalls.push(req);
@@ -275,11 +464,16 @@ export class FakeSigner implements SignerClient {
     if (known) return known;
     const sequenceNumber = String(this.published.filter((p) => p.topic === req.topic).length + 1);
     this.published.push({ ...req, sequenceNumber });
+    let consensusTimestamp = `1796400701.${String(this.published.length).padStart(9, "0")}`;
+    if (this.ledger) {
+      consensusTimestamp = this.stamp();
+      this.ledger.mirror.chain.push(feeRecord(consensusTimestamp, this.messageFee));
+    }
     const result: PublishResult = {
       transactionId: `${CPA}@1796400700.${String(this.published.length).padStart(9, "0")}`,
       topicId: req.topic === "report" ? "0.0.11500002" : "0.0.11500003",
       sequenceNumber,
-      consensusTimestamp: `1796400701.${String(this.published.length).padStart(9, "0")}`,
+      consensusTimestamp,
     };
     if (req.idempotencyKey) this.byKey.set(req.idempotencyKey, result);
     return result;
@@ -308,6 +502,12 @@ export class FakeSigner implements SignerClient {
     if (r.state === "prepared") {
       r.state = "submitted";
       this.refundTransfers.push(req.paymentConsensusTs);
+      if (this.ledger) {
+        const record = sendOut(this.stamp(), SUBJECT, Number(PRICE), `f402 refund ${req.paymentConsensusTs}`);
+        // The transfer goes out under the id the refund was prepared with.
+        record.transaction_id = toMirrorTxId(r.id)!;
+        this.ledger.mirror.chain.push(record);
+      }
       return { refundTransactionId: r.id, state: "submitted" };
     }
     // Confirmed only on a later call.
@@ -375,10 +575,10 @@ export async function makeWorld(): Promise<World> {
       confidence: "confirmed",
     });
   }
-  const mirror = new FakeMirror();
+  const clock = { now: START_MS };
+  const mirror = new FakeMirror(clock);
   const settler = new FakeSettler(mirror);
   const signer = new FakeSigner();
-  const clock = { now: START_MS };
   const logs: string[] = [];
   return {
     opened,

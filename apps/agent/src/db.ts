@@ -137,6 +137,53 @@ export async function migrateAgent(db: Db): Promise<void> {
       created_ms bigint NOT NULL,
       UNIQUE (network, payment_tx_id)
     )`,
+    // The ledger read from the public record (ledger.ts). `event_ts` is the consensus
+    // time at which the entry moved the account's balance: the payment for a receipt, the
+    // refund transfer for a refund, the cutoff for a fees entry. `since_ts` is where a
+    // fees entry's span starts.
+    sql`ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS event_ts text`,
+    sql`ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS since_ts text`,
+    sql`ALTER TABLE ledger_entries ADD COLUMN IF NOT EXISTS tx_id text`,
+    // A receipt is booked with the consensus time of its payment.
+    sql`UPDATE ledger_entries SET event_ts = ts WHERE event_ts IS NULL AND kind = 'receipt'`,
+    // Every way a mirror-node record moved the CPA account, once, keyed as everywhere on
+    // (network, consensus_ts). `part` is fee, in or out; `kind` is the ledger kind it was
+    // classified as, or 'unexplained'. `entry_n` is the ledger entry it is booked under.
+    sql`CREATE TABLE IF NOT EXISTS account_moves (
+      network text NOT NULL,
+      consensus_ts text NOT NULL,
+      asset text NOT NULL,
+      part text NOT NULL,
+      amount_raw text NOT NULL CHECK (amount_raw ~ '^[0-9]+$'),
+      kind text NOT NULL,
+      counterparty text,
+      tx_id text NOT NULL,
+      self_paid boolean NOT NULL,
+      memo text NOT NULL DEFAULT '',
+      entry_n integer,
+      needs_review boolean NOT NULL DEFAULT false,
+      note text,
+      created_ms bigint NOT NULL,
+      PRIMARY KEY (network, consensus_ts, asset, part)
+    )`,
+    sql`CREATE INDEX IF NOT EXISTS account_moves_open_idx ON account_moves (network, part, entry_n)`,
+    // One row per network: how far the account's records have been read, the last fees
+    // cutoff, and the balance the mirror node gave at the reconciliation cutoff.
+    sql`CREATE TABLE IF NOT EXISTS ledger_state (
+      network text PRIMARY KEY,
+      account text NOT NULL,
+      created_ts text,
+      scanned_through text,
+      fees_cutoff text,
+      fees_hour bigint,
+      recon_hour bigint,
+      recon_cutoff text,
+      recon_balances text,
+      recon_ms bigint,
+      lease_owner text,
+      lease_until_ms bigint,
+      updated_ms bigint NOT NULL
+    )`,
   ];
   for (const statement of statements) await db.execute(statement);
 }

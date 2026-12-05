@@ -1,9 +1,18 @@
 // Turns a snapshot (from the file or built from Postgres) into what the pages show.
 // Pure: no file or network access here.
 
-import { SNAPSHOT_VERSION, rankRows, type Snapshot } from "@fortune402/books";
+import {
+  INDICATOR_VERSION,
+  SNAPSHOT_VERSION,
+  rankRows,
+  windowIndicators,
+  type AccountIndicators,
+  type Snapshot,
+  type SnapshotWindow,
+} from "@fortune402/books";
 import type { AccountId, Link, Network } from "@fortune402/shared";
-import type { AccountView, Board, Counterparty, WindowKey } from "./data";
+import type { AccountView, Board, Counterparty, ReviewReport, WindowKey } from "./data";
+import type { SnapshotWithReports } from "./source-db";
 
 export function disconnectedBoard(network: Network, window: WindowKey): Board {
   return {
@@ -11,6 +20,7 @@ export function disconnectedBoard(network: Network, window: WindowKey): Board {
     window,
     connected: false,
     rows: [],
+    operator: null,
     facilitators: [],
     watermark: null,
     ruleVersion: null,
@@ -41,21 +51,75 @@ export function assertSnapshot(value: unknown): Snapshot {
   return s as Snapshot;
 }
 
-export function boardFromSnapshot(snapshot: Snapshot, network: Network, window: WindowKey): Board {
+// Indicators per window, read from the snapshot or computed for it, once.
+const indicatorCache = new WeakMap<SnapshotWindow, Record<AccountId, AccountIndicators>>();
+
+/**
+ * Indicators R4 and R2 per account. The database path builds its snapshot with this build,
+ * so they are already in it. A snapshot file written by an older build has none, or an
+ * older version: for that one the same function runs here, on the counterparties it holds.
+ */
+/** Public reports for one account, newest first. Only the database source carries them. */
+function reportsOf(snapshot: Snapshot, network: Network, accountId: AccountId): ReviewReport[] {
+  const all = (snapshot as SnapshotWithReports).publicReports ?? [];
+  return all
+    .filter((r) => r.network === network && r.subject === accountId)
+    .map((r) => ({
+      id: r.id,
+      publishedTs: r.publishedTs,
+      hcsTopic: r.hcsTopic,
+      hcsSequence: r.hcsSequence,
+      sha256: r.sha256,
+      visibility: "public" as const,
+    }));
+}
+
+function reviewedSet(snapshot: Snapshot, network: Network): Set<AccountId> {
+  const all = (snapshot as SnapshotWithReports).publicReports ?? [];
+  return new Set(all.filter((r) => r.network === network).map((r) => r.subject));
+}
+
+function indicatorsOf(snapshot: Snapshot, network: Network, win: SnapshotWindow): Record<AccountId, AccountIndicators> {
+  let found = indicatorCache.get(win);
+  if (!found) {
+    found =
+      snapshot.indicatorVersion === INDICATOR_VERSION
+        ? Object.fromEntries(Object.entries(win.accounts).flatMap(([id, a]) => (a.indicators ? [[id, a.indicators]] : [])))
+        : windowIndicators(win.accounts, network);
+    indicatorCache.set(win, found);
+  }
+  return found;
+}
+
+/**
+ * `operator` is the account that runs the board. Its row is taken out of the ranking and
+ * returned on its own; its books and its account page are untouched.
+ */
+export function boardFromSnapshot(
+  snapshot: Snapshot,
+  network: Network,
+  window: WindowKey,
+  operator: AccountId | null = null,
+): Board {
   const net = snapshot.networks[network];
   const win = net.windows?.[window];
+  const flow = win ? indicatorsOf(snapshot, network, win) : {};
+  const reviewed = reviewedSet(snapshot, network);
+  const ranked = win
+    ? rankRows(win.rows).map((books) => ({
+        books,
+        name: null,
+        reviewed: reviewed.has(books.accountId),
+        links: win.accounts[books.accountId]?.links ?? [],
+        flow: flow[books.accountId] ?? null,
+      }))
+    : [];
   return {
     network,
     window,
     connected: true,
-    rows: win
-      ? rankRows(win.rows).map((books) => ({
-          books,
-          name: null,
-          reviewed: false,
-          links: win.accounts[books.accountId]?.links ?? [],
-        }))
-      : [],
+    rows: ranked.filter((row) => row.books.accountId !== operator),
+    operator: ranked.find((row) => row.books.accountId === operator) ?? null,
     facilitators: net.facilitators,
     watermark: net.watermark,
     ruleVersion: snapshot.ruleVersion,
@@ -79,6 +143,7 @@ export function accountFromSnapshot(
   const books = win?.rows.find((r) => r.accountId === accountId);
   if (!win || !books) return null;
   const account = win.accounts[accountId] ?? { links: [], counterparties: [] };
+  const flow = indicatorsOf(snapshot, network, win)[accountId] ?? null;
   const clusters = account.clusters ?? [];
   const clusterOf = (payer: AccountId): Counterparty["cluster"] => {
     const cluster = clusters.find((x) => x.payers.includes(payer));
@@ -108,12 +173,13 @@ export function accountFromSnapshot(
     window,
     books,
     name: null,
-    reviewed: false,
+    reviewed: reportsOf(snapshot, network, accountId).length > 0,
     // Fees the account paid itself are not indexed; the facilitator pays for a settlement.
     fees: null,
     links: account.links,
     clusters,
+    flow,
     counterparties,
-    reports: [],
+    reports: reportsOf(snapshot, network, accountId),
   };
 }
