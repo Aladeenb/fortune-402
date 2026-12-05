@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Tooltip } from "@base-ui/react/tooltip";
 import { toast } from "sonner";
 import type { Network } from "@fortune402/shared";
 import type { WindowKey } from "@/lib/data";
@@ -60,7 +61,11 @@ function windowStart(offer: Offer | undefined, window: WindowKey): string | null
 
 export function OrderForm({ offers, reachable, initial }: Props) {
   const router = useRouter();
-  const [network, setNetwork] = useState<Network>(initial.network);
+  // A network that is not on sale cannot be picked: start on one that is, when there is one.
+  const servedNetwork = (n: Network) => offers.find((o) => o.network === n)?.served ?? false;
+  const [network, setNetwork] = useState<Network>(() =>
+    !reachable || servedNetwork(initial.network) ? initial.network : (ORDER_NETWORKS.find(servedNetwork) ?? initial.network),
+  );
   const [subject, setSubject] = useState(initial.subject);
   const [window, setWindow] = useState<WindowKey>(initial.window);
   const [visibility, setVisibility] = useState<Visibility>("private");
@@ -77,7 +82,7 @@ export function OrderForm({ offers, reachable, initial }: Props) {
   const price = offer?.asset && offer.priceRaw ? exactAmount(network, offer.asset, offer.priceRaw) : null;
   const start = windowStart(offer, window);
   // With the agent's health unread, nothing is known to be unavailable: let the person try.
-  const available = (n: Network) => !reachable || (offers.find((o) => o.network === n)?.served ?? false);
+  const available = (n: Network) => !reachable || servedNetwork(n);
   const canOrder = available(network);
 
   async function submit(event: FormEvent) {
@@ -141,22 +146,35 @@ export function OrderForm({ offers, reachable, initial }: Props) {
       <fieldset className="field">
         <legend>Network</legend>
         <div className="seg">
-          {ORDER_NETWORKS.map((n) => (
-            <label key={n}>
-              <input
-                type="radio"
-                name="network"
-                value={n}
-                checked={network === n}
-                disabled={!available(n) && network !== n}
-                onChange={() => setNetwork(n)}
-              />
-              <span>
-                {n}
-                {!available(n) && " · soon"}
-              </span>
-            </label>
-          ))}
+          {ORDER_NETWORKS.map((n) => {
+            const pill = (
+              <label key={n}>
+                <input
+                  type="radio"
+                  name="network"
+                  value={n}
+                  checked={network === n}
+                  disabled={!available(n)}
+                  onChange={() => setNetwork(n)}
+                />
+                <span>{n}</span>
+              </label>
+            );
+            if (available(n)) return pill;
+            // Not on sale yet: greyed out, and "Soon" on hover or focus.
+            return (
+              <Tooltip.Root key={n}>
+                <Tooltip.Trigger render={<div className="seg-soon" tabIndex={0} />} aria-label={`Hedera ${n}: soon`}>
+                  {pill}
+                </Tooltip.Trigger>
+                <Tooltip.Portal>
+                  <Tooltip.Positioner side="top" align="center" sideOffset={8} collisionPadding={10}>
+                    <Tooltip.Popup className="tip soon">Soon</Tooltip.Popup>
+                  </Tooltip.Positioner>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            );
+          })}
         </div>
       </fieldset>
 
