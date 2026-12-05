@@ -1,0 +1,10 @@
+[
+  {
+    "id": "example-provider",
+    "network": "testnet",
+    "accountId": "0.0.0",
+    "asset": "0.0.0",
+    "maxPerPaymentRaw": "100000000",
+    "maxDailyRaw": "300000000"
+  }
+]
