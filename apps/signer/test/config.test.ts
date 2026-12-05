@@ -2,6 +2,10 @@ import { PrivateKey } from "@hiero-ledger/sdk";
 import { describe as group, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import { ConfigError, describe, loadConfig } from "../src/config";
+import { MemoryStore } from "../src/store";
+import { Clock, FakeLedger, FakeMirror } from "./helpers";
+
+const fakes = () => ({ store: new MemoryStore(), ledger: new FakeLedger(new Clock()), mirror: new FakeMirror() });
 
 // Keys generated per test run, never written anywhere.
 const ecdsa = () => PrivateKey.generateECDSA();
@@ -90,7 +94,7 @@ group("signer http", () => {
   );
 
   it("success_health_shows_public_keys_only", async () => {
-    const res = await createApp(config).request("/health");
+    const res = await createApp(config, fakes()).request("/health");
     const body = JSON.stringify(await res.json());
     expect(res.status).toBe(200);
     expect(body).toContain(key.publicKey.toStringDer());
@@ -99,12 +103,12 @@ group("signer http", () => {
   });
 
   it("fail_ops_without_token", async () => {
-    const res = await createApp(config).request("/ops/publish", { method: "POST" });
+    const res = await createApp(config, fakes()).request("/ops/publish", { method: "POST" });
     expect(res.status).toBe(401);
   });
 
   it("fail_ops_when_disabled", async () => {
-    const res = await createApp({ ...config, disabled: true }).request("/ops/publish", {
+    const res = await createApp({ ...config, disabled: true }, fakes()).request("/ops/publish", {
       method: "POST",
       headers: { authorization: `Bearer ${token}` },
     });
