@@ -6,6 +6,7 @@ import Link from "next/link";
 import { accountHref, boardHref, formatTs, moneyText, plural } from "@/lib/format";
 import { INDICATOR_DEFINITIONS, INDICATOR_NOTE } from "@/lib/labels";
 import { orderHref } from "@/lib/paid";
+import { WALLETCONNECT_PROJECT_ID } from "@/lib/wallet-config";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
@@ -117,8 +118,13 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               window, with the evidence attached. A report the account buys for itself is public, and its hash is
               published on HCS. Ordering works on Hedera testnet; Hedera mainnet is not live yet.
             </p>
-            <div className="actions">
-              <Link className="btn" href={orderHref(null, network, window)}>
+            <p>
+              {WALLETCONNECT_PROJECT_ID
+                ? "Pay with a Hedera wallet such as HashPack, from a terminal, or from another agent over x402."
+                : "Pay from a terminal or from another agent over x402."}
+            </p>
+            <div className="actions" data-tour="order">
+              <Link className="btn primary" href={orderHref(null, network, window)}>
                 Order a review
               </Link>
             </div>

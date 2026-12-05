@@ -31,7 +31,7 @@ import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
 import { Units } from "./Units";
 import { WalletPay } from "./WalletPay";
-import { WALLETCONNECT_PROJECT_ID } from "@/lib/wallet";
+import { WALLETCONNECT_PROJECT_ID } from "@/lib/wallet-config";
 
 const POLL_QUOTED_MS = 4000;
 const POLL_WORKING_MS = 2500;

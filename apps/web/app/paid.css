@@ -518,3 +518,48 @@ table.ledger td.wrap-ok {
     transition: none;
   }
 }
+
+/* Paying with a wallet: connect, then one main button with the exact price on it. */
+.wallet-pay {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.wallet-line,
+.hint-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.wallet-line .mono {
+  color: var(--ink);
+}
+
+.wallet-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--aside);
+  background: var(--soft);
+  font-size: 13.5px;
+}
+
+/* A text-sized action inside a sentence. */
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link-btn[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
