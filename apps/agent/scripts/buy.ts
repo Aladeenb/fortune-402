@@ -14,6 +14,7 @@ import { decodePaymentResponseHeader, wrapFetchWithPayment } from "@x402/fetch";
 // client signer was built against (it pins its own @hiero-ledger/sdk version).
 import { PrivateKey, createClientHederaSigner } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
+import { BUYER_MIRROR_URLS, busyMessage, buyerKeyStatus, hollowAccountMessage } from "../src/buyer";
 
 const { values } = parseArgs({
   args: process.argv.slice(2).filter((a) => a !== "--"),
@@ -75,6 +76,18 @@ if (visibility === "public" && subject !== accountId) {
   console.log("note: the report will be private. A report is public only when the subject account itself pays.");
 }
 
+// 0. Can this account sign at all? The mirror node knows whether it has a key. Checked
+// before anything is ordered, because a payment from an account without one cannot settle.
+const mirrorUrl = process.env.HEDERA_MIRROR_URL?.trim() || BUYER_MIRROR_URLS[network];
+const keyStatus = await buyerKeyStatus(fetch, mirrorUrl, accountId);
+if (keyStatus === "hollow") fail(hollowAccountMessage(accountId));
+if (keyStatus === "missing") {
+  fail(`the mirror node knows no account ${accountId} on Hedera ${network}. Check BUYER_ACCOUNT_ID and --network. Nothing was ordered and nothing was paid.`);
+}
+if (keyStatus === "unchecked") {
+  console.log(`note: could not check ${accountId} on the mirror node (${mirrorUrl}); going on.`);
+}
+
 // 1. Order.
 const window: Record<string, string> = {};
 if (values["window-start"]) window.start = values["window-start"];
@@ -85,7 +98,9 @@ const orderRes = await fetch(`${agent}/orders`, {
   body: JSON.stringify({ network, subject, visibility, ...(Object.keys(window).length ? { window } : {}) }),
 });
 const order = await json(orderRes);
-if (!orderRes.ok) fail(`the agent refused the order (${orderRes.status}): ${order.error ?? JSON.stringify(order)}`);
+if (!orderRes.ok) {
+  fail(busyMessage(orderRes.status, "order", order.code) ?? `the agent refused the order (${orderRes.status}): ${order.error ?? JSON.stringify(order)}`);
+}
 if (order.free) {
   console.log("A public report for this account and window already exists. Nothing to pay.");
   console.log(`report: ${order.report_url}`);
@@ -117,7 +132,15 @@ const payingFetch = wrapFetchWithPayment(fetch, client);
 const payRes = await payingFetch(order.pay_url, { method: "POST" });
 const paid = await json(payRes);
 if (payRes.status !== 202) {
-  fail(`payment was not accepted (${payRes.status}): ${paid.error ?? JSON.stringify(paid)}. Nothing is owed unless a transfer shows on HashScan; the order status tells.`);
+  const said = String(paid.error ?? JSON.stringify(paid));
+  // The facilitator names a bad signature the same way whether the key is wrong or the ledger holds none.
+  const hint = /signature_invalid/.test(said)
+    ? ` The signature did not match the key the ledger holds for ${accountId}: check that BUYER_PRIVATE_KEY is that account's key (and BUYER_KEY_TYPE), and that the account has signed at least one transaction of its own.`
+    : "";
+  fail(
+    busyMessage(payRes.status, "pay", paid.code) ??
+      `payment was not accepted (${payRes.status}): ${said}.${hint} Nothing is owed unless a transfer shows on HashScan; the order status tells.`,
+  );
 }
 const hashscan = `https://hashscan.io/${network}`;
 const responseHeader = payRes.headers.get("PAYMENT-RESPONSE");
