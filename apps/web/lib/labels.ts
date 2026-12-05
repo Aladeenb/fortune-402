@@ -1,9 +1,11 @@
 // Neutral wording for rules. Source of meaning: docs/ARCHITECTURE.md section 6.
 // A hard link reads "related-party or self-test"; no link reads "no link found".
 
-import type { HardRule, Indicator, IndicatorRule, Link } from "@fortune402/shared";
+import { INDICATOR_THRESHOLDS } from "@fortune402/books";
+import type { SingleSellerPayers, TwoWayFlow, TwoWayPayer } from "@fortune402/books";
+import type { AssetId, HardRule, Indicator, IndicatorRule, Link, Network } from "@fortune402/shared";
 import type { BoardRow } from "./data";
-import { formatCount, plural } from "./format";
+import { assetSymbol, formatCount, moneyText, percentText, plural } from "./format";
 
 export type Tone = "red" | "amber" | "green" | "plain";
 
@@ -97,6 +99,101 @@ function indicatorChip(ind: Indicator, i: number): ChipSpec {
   };
 }
 
+const MIN_EACH_WAY = INDICATOR_THRESHOLDS.twoWay.minPaymentsEachWay;
+const MIN_SINGLE = INDICATOR_THRESHOLDS.singleSeller.minPayments;
+
+/** One plain sentence per indicator, for wherever a page explains its method. */
+export const INDICATOR_DEFINITIONS: readonly string[] = [
+  `Two-way flow (R4): the account also paid one of its payers in the same window, directly or through one other account, with at least ${MIN_EACH_WAY} payments each way or at least half of the amount coming back.`,
+  `Single-seller payer (R2): a payer that made ${MIN_SINGLE} or more indexed payments in the window, every one of them to this account.`,
+  "Payer cluster (R6): two or more payers created by one account, counted as one independent payer.",
+];
+
+/** What an indicator is and is not. Shown with every one of them. */
+export const INDICATOR_NOTE =
+  "Indicators describe what was observed, and honest trade shows them too: two services that buy from each other, or a first customer. They never move revenue between buckets and never change the ranking.";
+
+/** "48% of external revenue", or one share per asset when the account earned in more than one. */
+export function shareText(network: Network, shareBps: Record<AssetId, number>): string {
+  const entries = Object.entries(shareBps);
+  if (entries.length <= 1) return `${percentText(entries[0]?.[1] ?? 0)} of external revenue`;
+  return `${entries.map(([asset, bps]) => `${percentText(bps)} of ${assetSymbol(network, asset)}`).join(" and ")} external revenue`;
+}
+
+const largestShare = (shareBps: Record<AssetId, number>): number => Math.max(0, ...Object.values(shareBps));
+
+const payersText = (count: number): string => plural(count, "of its payers", "of its payers");
+
+/** What R4 found for an account, as one or two sentences. */
+export function twoWaySentence(network: Network, flow: TwoWayFlow): string {
+  const observed = flow.observedPayerCount;
+  const below = flow.payers.length - observed;
+  if (observed === 0) {
+    return `Money went both ways between this account and ${payersText(below)} in this window, but with fewer than ${MIN_EACH_WAY} payments each way and less than half coming back. Not enough history to say more.`;
+  }
+  const through = observed - flow.directPayerCount;
+  const how =
+    through === 0
+      ? ""
+      : through === observed
+        ? ", through one other account"
+        : ` (${formatCount(through)} of them through one other account)`;
+  const rest =
+    below > 0 ? ` ${plural(below, "more payer has", "more payers have")} money going both ways but not enough history.` : "";
+  return `Two-way flow observed: this account also paid ${payersText(observed)} in this window${how}. ${observed === 1 ? "That payer" : "Those payers"} supplied ${moneyText(network, { raw: flow.observedRaw, usd: null })}, ${shareText(network, flow.shareBps)}.${rest}`;
+}
+
+/** What R2 found for an account, as one or two sentences. */
+export function singleSellerSentence(network: Network, single: SingleSellerPayers): string {
+  const listed = single.payers.length;
+  const few = single.notEnoughHistoryCount;
+  const fewText = (more: boolean): string =>
+    `${plural(few, more ? "more payer" : "payer", more ? "more payers" : "payers")} paid only this account but fewer than ${MIN_SINGLE} times: not enough history.`;
+  if (listed === 0) return fewText(false);
+  return `${formatCount(listed)} of this account's ${plural(single.externalPayerCount, "outside payer account", "outside payer accounts")} made every one of their indexed payments in this window to this account, ${MIN_SINGLE} or more each. ${listed === 1 ? "It" : "They"} supplied ${moneyText(network, { raw: single.raw, usd: null })}, ${shareText(network, single.shareBps)}.${few > 0 ? ` ${fewText(true)}` : ""}`;
+}
+
+/** The chip beside one payer in a two-way list. */
+export function twoWayPayerLabel(payer: TwoWayPayer): { tone: Tone; label: string } {
+  if (payer.observed === "direct") return { tone: "amber", label: "two-way flow" };
+  if (payer.observed === "circular") return { tone: "amber", label: "returns through one account" };
+  return { tone: "plain", label: "not enough history" };
+}
+
+/** Chips for indicators R4 and R2 on one board row. */
+function flowChips(row: BoardRow): ChipSpec[] {
+  const { network } = row.books;
+  const chips: ChipSpec[] = [];
+  const twoWay = row.flow?.twoWay;
+  if (twoWay) {
+    const observed = twoWay.observedPayerCount > 0;
+    chips.push({
+      key: "ind-R4",
+      tone: observed ? "amber" : "plain",
+      label: observed
+        ? `two-way flow · ${percentText(largestShare(twoWay.shareBps))} of revenue`
+        : "two-way flow · not enough history",
+      rule: "R4",
+      detail: twoWaySentence(network, twoWay),
+      sample: observed
+        ? `Sample: ${plural(twoWay.observedPaymentCount, "payment", "payments")} from ${plural(twoWay.observedPayerCount, "payer", "payers")}. ${INDICATOR_NOTE}`
+        : INDICATOR_NOTE,
+    });
+  }
+  const single = row.flow?.singleSeller;
+  if (single && single.payers.length > 0) {
+    chips.push({
+      key: "ind-R2",
+      tone: "amber",
+      label: `single-seller payers · ${formatCount(single.payers.length)} of ${formatCount(single.externalPayerCount)}`,
+      rule: "R2",
+      detail: singleSellerSentence(network, single),
+      sample: `Sample: ${plural(single.paymentCount, "payment", "payments")}. ${INDICATOR_NOTE}`,
+    });
+  }
+  return chips;
+}
+
 /** Chips for one board row, most consequential first. */
 export function rowChips(row: BoardRow): ChipSpec[] {
   const chips: ChipSpec[] = [];
@@ -119,6 +216,7 @@ export function rowChips(row: BoardRow): ChipSpec[] {
     );
   }
   row.books.indicators.forEach((ind, i) => chips.push(indicatorChip(ind, i)));
+  chips.push(...flowChips(row));
   if (row.books.notEnoughHistory) {
     chips.push({
       key: "history",

@@ -1,9 +1,10 @@
-import { wasScanned } from "@fortune402/books";
+import { INDICATOR_VERSION, wasScanned } from "@fortune402/books";
 import { BoardTable } from "@/components/BoardTable";
 import { Footer, Masthead, NetworkTabs, WindowTabs } from "@/components/Shell";
 import { Snippet } from "@/components/Snippet";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
 import { boardHref, formatTs, plural } from "@/lib/format";
+import { INDICATOR_DEFINITIONS, INDICATOR_NOTE } from "@/lib/labels";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
@@ -23,7 +24,9 @@ function coverage(board: Board): string {
   ];
   if (waiting.length > 0) parts.push(`not scanned yet: ${waiting.map((f) => f.name).join(", ")}`);
   parts.push(`data through ${formatTs(board.watermark)}`);
-  parts.push(`rules v${board.ruleVersion ?? "?"}, intermediary list v${board.intermediaryListVersion ?? "?"}`);
+  parts.push(
+    `rules v${board.ruleVersion ?? "?"}, intermediary list v${board.intermediaryListVersion ?? "?"}, indicators v${INDICATOR_VERSION}`,
+  );
   parts.push(
     board.network === "mainnet"
       ? `${where}, in HBAR and USDC units (USD values are not computed yet)`
@@ -86,12 +89,17 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
             </>
           )}
           {board.connected && (
-            <p className="note">
-              These are payments settled through the facilitators named above, as observed on the ledger. The
-              absence of a link is not proof that payers are independent. Related-party covers self-tests: most of
-              it is a team testing its own service. Payer clusters (R6) are computed; indicators R2 to R5 are not computed yet. Account ids and
-              evidence link to HashScan.
-            </p>
+            <>
+              <p className="note">
+                These are payments settled through the facilitators named above, as observed on the ledger. The
+                absence of a link is not proof that payers are independent. Related-party covers self-tests: most
+                of it is a team testing its own service. Account ids and evidence link to HashScan.
+              </p>
+              <p className="note">
+                Amber chips are indicators. {INDICATOR_DEFINITIONS.join(" ")} {INDICATOR_NOTE} R3 and R5 are not
+                computed yet.
+              </p>
+            </>
           )}
         </main>
 

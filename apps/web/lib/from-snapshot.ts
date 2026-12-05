@@ -1,7 +1,15 @@
 // Turns a snapshot (from the file or built from Postgres) into what the pages show.
 // Pure: no file or network access here.
 
-import { SNAPSHOT_VERSION, rankRows, type Snapshot } from "@fortune402/books";
+import {
+  INDICATOR_VERSION,
+  SNAPSHOT_VERSION,
+  rankRows,
+  windowIndicators,
+  type AccountIndicators,
+  type Snapshot,
+  type SnapshotWindow,
+} from "@fortune402/books";
 import type { AccountId, Link, Network } from "@fortune402/shared";
 import type { AccountView, Board, Counterparty, WindowKey } from "./data";
 
@@ -41,9 +49,30 @@ export function assertSnapshot(value: unknown): Snapshot {
   return s as Snapshot;
 }
 
+// Indicators per window, read from the snapshot or computed for it, once.
+const indicatorCache = new WeakMap<SnapshotWindow, Record<AccountId, AccountIndicators>>();
+
+/**
+ * Indicators R4 and R2 per account. The database path builds its snapshot with this build,
+ * so they are already in it. A snapshot file written by an older build has none, or an
+ * older version: for that one the same function runs here, on the counterparties it holds.
+ */
+function indicatorsOf(snapshot: Snapshot, network: Network, win: SnapshotWindow): Record<AccountId, AccountIndicators> {
+  let found = indicatorCache.get(win);
+  if (!found) {
+    found =
+      snapshot.indicatorVersion === INDICATOR_VERSION
+        ? Object.fromEntries(Object.entries(win.accounts).flatMap(([id, a]) => (a.indicators ? [[id, a.indicators]] : [])))
+        : windowIndicators(win.accounts, network);
+    indicatorCache.set(win, found);
+  }
+  return found;
+}
+
 export function boardFromSnapshot(snapshot: Snapshot, network: Network, window: WindowKey): Board {
   const net = snapshot.networks[network];
   const win = net.windows?.[window];
+  const flow = win ? indicatorsOf(snapshot, network, win) : {};
   return {
     network,
     window,
@@ -54,6 +83,7 @@ export function boardFromSnapshot(snapshot: Snapshot, network: Network, window: 
           name: null,
           reviewed: false,
           links: win.accounts[books.accountId]?.links ?? [],
+          flow: flow[books.accountId] ?? null,
         }))
       : [],
     facilitators: net.facilitators,
@@ -79,6 +109,7 @@ export function accountFromSnapshot(
   const books = win?.rows.find((r) => r.accountId === accountId);
   if (!win || !books) return null;
   const account = win.accounts[accountId] ?? { links: [], counterparties: [] };
+  const flow = indicatorsOf(snapshot, network, win)[accountId] ?? null;
   const clusters = account.clusters ?? [];
   const clusterOf = (payer: AccountId): Counterparty["cluster"] => {
     const cluster = clusters.find((x) => x.payers.includes(payer));
@@ -113,6 +144,7 @@ export function accountFromSnapshot(
     fees: null,
     links: account.links,
     clusters,
+    flow,
     counterparties,
     reports: [],
   };

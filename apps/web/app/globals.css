@@ -266,6 +266,15 @@ td.l {
   white-space: nowrap;
 }
 
+/* Two-way evidence: one line per account the money came back through. */
+.via {
+  display: block;
+}
+
+.via + .via {
+  margin-top: 4px;
+}
+
 .unit {
   font: 600 11px/1 var(--mono);
   letter-spacing: 0.02em;

@@ -13,7 +13,7 @@ import type {
   Link,
   Network,
 } from "@fortune402/shared";
-import type { PayerCluster, Snapshot } from "@fortune402/books";
+import type { AccountIndicators, PayerCluster, Snapshot } from "@fortune402/books";
 import { accountFromSnapshot, boardFromSnapshot, disconnectedBoard } from "./from-snapshot";
 import { readDatabase } from "./source-db";
 import { readSnapshotFile } from "./source-file";
@@ -41,6 +41,8 @@ export interface BoardRow {
   reviewed: boolean;
   /** Hard links behind the related-party figure, and inconclusive ones. */
   links: Link[];
+  /** Indicators R4 and R2. Display only; null when there is nothing to show. */
+  flow: AccountIndicators | null;
 }
 
 export interface Board {
@@ -106,6 +108,8 @@ export interface AccountView {
   links: Link[];
   /** Rule R6: clusters among the external payers, largest first. */
   clusters: PayerCluster[];
+  /** Indicators R4 and R2. Display only; null when there is nothing to show. */
+  flow: AccountIndicators | null;
   counterparties: Counterparty[];
   reports: ReviewReport[];
 }
