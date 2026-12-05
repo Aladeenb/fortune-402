@@ -1150,6 +1150,12 @@ h2.section {
     gap: 0;
   }
 
+  /* On a phone the board keeps rank, agent, external revenue and payers. The copy button
+     would cost the payers column; the account page has one beside the id. */
+  table.board .copy-id {
+    display: none;
+  }
+
   /* On a phone the board keeps rank, agent, external revenue and payers. */
   .wide-only {
     display: none !important;
