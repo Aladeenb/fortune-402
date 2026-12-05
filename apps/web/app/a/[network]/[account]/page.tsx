@@ -34,7 +34,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
   if (result.status === "disconnected") {
     return (
       <div className="wrap">
-        <Masthead small>
+        <Masthead>
           Hedera {network} · <span className="mono">{accountId}</span>
         </Masthead>
         <div className="bar">
@@ -63,7 +63,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
 
   return (
     <div className="wrap">
-      <Masthead small>
+      <Masthead>
         Hedera {network} ·{" "}
         <Ext href={hashscanAccount(network, books.accountId)} className="mono">
           {books.accountId} ↗

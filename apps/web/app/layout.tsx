@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Mono, Inter_Tight } from "next/font/google";
 import { Toaster } from "sonner";
+import { Latest } from "@/components/Latest";
+import { Navbar } from "@/components/Navbar";
 import { TipsProvider } from "@/components/Tips";
 import "./globals.css";
 
@@ -31,7 +33,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <TipsProvider>{children}</TipsProvider>
+        <TipsProvider>
+          {/* In the layout, so the bar stays mounted between pages and its pill can slide. */}
+          <div className="shell-top">
+            <Navbar />
+            <Latest />
+          </div>
+          {children}
+        </TipsProvider>
         {/* Toasts enter and leave from the same edge (bottom). */}
         <Toaster
           position="bottom-center"

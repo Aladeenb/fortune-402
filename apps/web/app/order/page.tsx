@@ -62,7 +62,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Search
 
   return (
     <div className="wrap">
-      <Masthead small>
+      <Masthead>
         The Certified Public Agent sells one thing: a limited-scope review of a Hedera account, paid once over x402.
       </Masthead>
       <DemoSteps step={2} />

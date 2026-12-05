@@ -102,45 +102,182 @@ p {
 .wrap {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 28px max(32px, env(safe-area-inset-right, 0px)) 40px max(32px, env(safe-area-inset-left, 0px));
+  padding: 0 max(32px, env(safe-area-inset-right, 0px)) 40px max(32px, env(safe-area-inset-left, 0px));
 }
 
 
-/* Masthead */
-.masthead {
-  border-bottom: 3px double var(--ink);
-  padding-bottom: 14px;
-  margin-bottom: 16px;
+/* Navbar: the logo stands on the left, over the start of the bar; the bar has no left
+   edge and is round on the right only. */
+.shell-top {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px));
 }
 
-.mast {
-  display: inline-block;
-  font: 500 44px/1 var(--sans);
-  letter-spacing: -0.03em;
-  /* Open tracking is the newspaper nameplate. Other headings are set tighter. */
+.navbar {
+  display: flex;
+  align-items: center;
+}
+
+.nav-logo {
+  display: block;
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+
+.nav-logo img {
+  display: block;
+  width: 127px;
+  height: 134px;
+}
+
+.nav-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: -64px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 82px;
+  border: 1px solid var(--rule);
+  border-left: 0;
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+  background: var(--card);
+}
+
+.nav-name {
+  font: 500 20px/1 var(--mono);
   letter-spacing: 0.02em;
+  text-transform: uppercase;
   text-decoration: none;
+}
+
+.nav-links {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.nav-links a {
+  position: relative;
+  z-index: 1;
+  padding: 12px 16px;
+  border-radius: var(--r-pill);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--tip) ease, color var(--arrive) ease;
+}
+
+.nav-links a[aria-current="page"] {
+  color: #ffffff;
+}
+
+.nav-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  transition: transform var(--arrive) var(--ease-out), width var(--arrive) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-links a:not([aria-current="page"]):hover {
+    background: var(--soft);
+  }
+}
+
+/* Latest: one event at a time in a grey pill. */
+.latest {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  font-size: 14px;
+}
+
+.latest-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--clean);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.latest-track {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.latest-item {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  animation: latest-in 300ms var(--ease-out) both;
+}
+
+@keyframes latest-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The page under the navbar: headline, step pills, one line saying what the page is. */
+.page-head {
+  margin: 28px 0 20px;
+}
+
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.page-title h1 {
   margin: 0;
-}
-
-.mast.small {
-  font-size: 30px;
-}
-
-.mast span {
-  color: var(--aside);
+  font: 400 44px/1.05 var(--sans);
+  letter-spacing: -0.045em;
 }
 
 .tag {
   color: var(--muted);
-  margin: 6px 0 0;
-  font-size: 15px;
+  margin: 12px 0 0;
+  font-size: 18px;
   overflow-wrap: anywhere;
 }
 
 .tag .mono {
   font-family: var(--mono);
-  font-size: 13.5px;
+  font-size: 16px;
   color: var(--ink);
 }
 
@@ -800,11 +937,9 @@ h2.section {
 
 /* Footer */
 .footer {
-  margin-top: 20px;
+  margin-top: 24px;
   color: var(--muted);
-  font-size: 12.5px;
-  border-top: 1px solid var(--rule);
-  padding-top: 12px;
+  font-size: 13px;
 }
 
 .footer p {
@@ -969,19 +1104,38 @@ h2.section {
 
 @media (max-width: 720px) {
   .wrap {
-    padding: 40px max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px));
+    padding: 0 max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px));
   }
 
-  .mast {
-    font-size: 34px;
+  .shell-top {
+    padding: 14px max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
   }
 
-  .mast.small {
-    font-size: 26px;
+  /* Under 56 px of room the head-only logo; the name and links share the bar. */
+  .nav-logo img {
+    width: 64px;
+    height: 68px;
+  }
+
+  .nav-bar {
+    margin-left: -30px;
+    padding: 6px 6px 6px 36px;
+  }
+
+  .nav-name {
+    font-size: 15px;
+  }
+
+  .nav-links a {
+    padding: 10px 10px;
+  }
+
+  .page-title h1 {
+    font-size: 32px;
   }
 
   .tag {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .tabs a {
@@ -1099,6 +1253,14 @@ h2.section {
 
 /* Reduced motion: keep fades, drop movement. */
 @media (prefers-reduced-motion: reduce) {
+  .nav-pill {
+    transition: none;
+  }
+
+  .latest-item {
+    animation-name: f402-fade-in;
+  }
+
   .btn:active {
     transform: none;
     opacity: 0.7;

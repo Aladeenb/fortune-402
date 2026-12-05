@@ -42,7 +42,7 @@ export default async function ReportPage({ params }: Props) {
 
   return (
     <div className="wrap">
-      <Masthead small>
+      <Masthead>
         A report by the Certified Public Agent: what the ledger shows about one account, by published rules.
       </Masthead>
       <DemoSteps step={3} />

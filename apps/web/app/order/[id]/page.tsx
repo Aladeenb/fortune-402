@@ -21,7 +21,7 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ id
 
   return (
     <div className="wrap">
-      <Masthead small>A limited-scope review, paid once over x402.</Masthead>
+      <Masthead>A limited-scope review, paid once over x402.</Masthead>
       <DemoSteps step={2} />
 
       <div className="headline">

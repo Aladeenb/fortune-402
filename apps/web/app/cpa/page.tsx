@@ -176,7 +176,7 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
 
   return (
     <div className="wrap">
-      <Masthead small>
+      <Masthead>
         The board is run by the Certified Public Agent, a hackathon entry itself. It is not ranked. These are its
         books.
       </Masthead>
