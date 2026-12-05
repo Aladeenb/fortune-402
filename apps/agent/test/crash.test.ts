@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Crash } from "../src/cpa";
 import type { FaultPoint } from "../src/cpa";
 import { rows } from "../src/db";
-import { NET, PRICE, SUBJECT, makeWorld, order, paymentHeader, transfer } from "./helpers";
+import { NET, PRICE, SUBJECT, makeWorld, mirrorWith, order, paymentHeader, transfer } from "./helpers";
 import type { Booted, World } from "./helpers";
 
 // "Kill the agent just before and just after settle, HCS submit and refund: one charge,
@@ -232,8 +232,8 @@ describe("refunds", () => {
 
   it("refunds a job that keeps failing, without waiting for the deadline to pass twice", async () => {
     const b = w.boot({
-      mirror: () => ({
-        getTransactionsById: (id: string) => w.mirror.getTransactionsById(id),
+      mirror: () =>
+        mirrorWith(w.mirror, {
         accountRecords: async () => ({ records: [], partial: false }),
       }),
       writeNote: async () => {

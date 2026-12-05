@@ -16,6 +16,7 @@ import {
   SUBJECT,
   WATERMARK,
   makeWorld,
+  mirrorWith,
   order,
   paymentHeader,
   testConfig,
@@ -471,8 +472,8 @@ describe("report building", () => {
     const o2 = await order(b, { subject: PAYER_A, visibility: "private" });
     await pay(b, o2.id, paymentHeader(transfer(w, { from: PAYER_A })));
     const failing = w.boot({
-      mirror: () => ({
-        getTransactionsById: (id: string) => w.mirror.getTransactionsById(id),
+      mirror: () =>
+        mirrorWith(w.mirror, {
         accountRecords: async () => {
           throw new Error("mirror node is down");
         },
@@ -517,8 +518,8 @@ describe("report building", () => {
     let running = 0;
     let peak = 0;
     const slow = w.boot({
-      mirror: () => ({
-        getTransactionsById: (id: string) => w.mirror.getTransactionsById(id),
+      mirror: () =>
+        mirrorWith(w.mirror, {
         accountRecords: async () => {
           running += 1;
           peak = Math.max(peak, running);
