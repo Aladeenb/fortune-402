@@ -15,6 +15,8 @@ import { Ext } from "./Ext";
 
 /** Rows whose figures roll when they change. A 300-row board froze for seconds with all of them rolling. */
 const ROLLING_ROWS = 40;
+/** Indicator chips shown before "+N more". */
+const CHIPS_SHOWN = 2;
 
 /** Below this width the account detail opens in a drawer instead of a new page. */
 const NARROW = "(max-width: 720px)";
@@ -52,6 +54,8 @@ interface Props {
 export function BoardTable({ network, window: win, rows }: Props) {
   const [selected, setSelected] = useState<BoardRow | null>(null);
   const [open, setOpen] = useState(false);
+  /** Rows whose chips were all opened. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   const [detail, setDetail] = useState<Detail | null>(null);
 
   const keyOf = (accountId: string) => `${network}/${accountId}/${win}`;
@@ -217,9 +221,28 @@ export function BoardTable({ network, window: win, rows }: Props) {
                     </td>
                     <td className="l wide-only">
                       <span className="chips">
-                        {rowChips(row).map((chip) => (
-                          <ChipTip key={chip.key} chip={chip} />
-                        ))}
+                        {(() => {
+                          // Two chips and a count keep every row one line high; the rest open on request.
+                          const chips = rowChips(row);
+                          const all = unfolded.has(books.accountId) || chips.length <= CHIPS_SHOWN + 1;
+                          return (
+                            <>
+                              {(all ? chips : chips.slice(0, CHIPS_SHOWN)).map((chip) => (
+                                <ChipTip key={chip.key} chip={chip} />
+                              ))}
+                              {!all && (
+                                <button
+                                  type="button"
+                                  className="chip more"
+                                  aria-label={`Show ${chips.length - CHIPS_SHOWN} more indicators`}
+                                  onClick={() => setUnfolded((u) => new Set(u).add(books.accountId))}
+                                >
+                                  +{chips.length - CHIPS_SHOWN} more
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
                         {evidence && (
                           <Ext href={hashscanTx(network, evidence.evidenceTs)} className="quiet">
                             creation evidence ↗

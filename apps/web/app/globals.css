@@ -367,31 +367,49 @@ table.board td {
   min-width: 9.5em;
 }
 
+/* "+3 more": the rest of a row's indicators, opened on request. */
+.chip.more {
+  cursor: pointer;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-weight: 500;
+  transition: color var(--hover) ease, box-shadow var(--hover) ease;
+}
+
+@media (hover: hover) {
+  .chip.more:hover {
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+}
+
 .chip {
   display: inline-block;
   flex: none;
-  font: 600 11px/1 var(--mono);
+  font: 500 11.5px/1 var(--sans);
   padding: 4px 7px;
-  border-radius: 3px;
-  border: 1px solid var(--rule);
-  background: transparent;
+  border-radius: 4px;
+  border: 0;
+  /* A quiet tint per meaning instead of an outline: the colour still says which, with less noise. */
+  background: #f0ede5;
   color: var(--ink);
   white-space: nowrap;
 }
 
 .chip.red {
-  border-color: var(--red);
-  color: var(--red);
+  background: #fdf0ea;
+  color: var(--aside);
 }
 
 .chip.amber {
-  border-color: var(--amber);
+  background: #faf1df;
   color: var(--amber);
 }
 
 .chip.green {
-  border-color: var(--green);
-  color: var(--green);
+  background: #eaf0f8;
+  color: var(--ext);
 }
 
 /* A chip that is a sentence ("24 payers created by one account") wraps inside the column
@@ -418,7 +436,7 @@ button.chip::after {
 }
 
 button.chip[data-popup-open] {
-  background: var(--paper);
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 /* Tooltips (Base UI). The first waits, then grows 150 ms from its chip. Once one is open a
