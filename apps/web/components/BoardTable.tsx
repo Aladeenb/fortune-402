@@ -187,7 +187,8 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
     if (hit) router.push(accountHref(network, hit.books.accountId, win));
   }
 
-  // Pages of 10, 25 or 50 rows. A band of tied rows is never split across two pages.
+  // Pages of 10, 25 or 50 rows. A band of tied rows stays on one page when it fits on one;
+  // a longer band runs over several pages, and each row still shows the band's rank.
   const [size, setSize] = useState<number>(10);
   const [page, setPage] = useState(0);
   useEffect(() => setPage(0), [q, size, network, win]);
@@ -196,7 +197,9 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
     let from = 0;
     while (from < shown.length) {
       let to = Math.min(from + size, shown.length);
-      while (to < shown.length && !q && bands[shown[to]!.i] === bands[shown[to - 1]!.i]) to++;
+      const band = bands[shown[to - 1]?.i ?? -1];
+      const fits = band !== undefined && band.last - band.first + 1 <= size;
+      while (to < shown.length && !q && fits && bands[shown[to]!.i] === band) to++;
       out.push({ from, to });
       from = to;
     }
@@ -339,20 +342,29 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
                         {(() => {
                           // Two chips and a count keep every row one line high; the rest open on request.
                           const chips = rowChips(row);
-                          const all = unfolded.has(books.accountId) || chips.length <= CHIPS_SHOWN + 1;
+                          const folds = chips.length > CHIPS_SHOWN + 1;
+                          const all = !folds || unfolded.has(books.accountId);
+                          const toggle = () =>
+                            setUnfolded((u) => {
+                              const next = new Set(u);
+                              if (next.has(books.accountId)) next.delete(books.accountId);
+                              else next.add(books.accountId);
+                              return next;
+                            });
                           return (
                             <>
                               {(all ? chips : chips.slice(0, CHIPS_SHOWN)).map((chip) => (
                                 <ChipTip key={chip.key} chip={chip} />
                               ))}
-                              {!all && (
+                              {folds && (
                                 <button
                                   type="button"
                                   className="chip more"
-                                  aria-label={`Show ${chips.length - CHIPS_SHOWN} more indicators`}
-                                  onClick={() => setUnfolded((u) => new Set(u).add(books.accountId))}
+                                  aria-expanded={all}
+                                  aria-label={all ? "Show fewer indicators" : `Show ${chips.length - CHIPS_SHOWN} more indicators`}
+                                  onClick={toggle}
                                 >
-                                  +{chips.length - CHIPS_SHOWN}
+                                  {all ? "Less" : `+${chips.length - CHIPS_SHOWN}`}
                                 </button>
                               )}
                             </>
