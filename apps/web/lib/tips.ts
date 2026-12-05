@@ -13,7 +13,7 @@ export const TIPS = [
   {
     id: "revenue",
     title: "External revenue",
-    body: "Money from payers with no creation link to the seller. The board ranks by this. Money from accounts the seller created or funded is set aside, in vermilion.",
+    body: "Money from payers with no creation link to the seller. The board ranks by this. Money from accounts the seller created or funded is set aside, in red.",
   },
   {
     id: "agent",

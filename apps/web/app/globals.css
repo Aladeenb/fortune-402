@@ -8,10 +8,10 @@
   --muted: #6b6658;
   --rule: #ddd8cc;
   --soft: #f3f0e8;
-  /* One colour per meaning (docs/DESIGN.md). Blue and vermilion stay apart for colour-blind
+  /* One colour per meaning (docs/DESIGN.md). Blue and crimson stay apart for colour-blind
      readers, which green and red do not. Each passes WCAG AA on the card and on the paper. */
   --ext: #1f4e8c;
-  --aside: #c2410c;
+  --aside: #b3123a;
   --amber: #92600a;
 
   --serif: var(--font-serif), Georgia, "Times New Roman", serif;
@@ -409,7 +409,7 @@ table.board td {
 }
 
 .chip.red {
-  background: #fdf0ea;
+  background: #fcecef;
   color: var(--aside);
 }
 

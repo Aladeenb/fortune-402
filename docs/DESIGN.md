@@ -12,15 +12,15 @@ The look comes from the wireframes in `docs/images/`: a financial newspaper. The
 | `--ink` | `#14130f` | Text, heavy rules |
 | `--muted` | `#6b6658` | Secondary text, column heads |
 | `--rule` | `#ddd8cc` | Hairlines |
-| `--aside` | `#c2410c` | Masthead accent, related-party figures (money set aside) |
+| `--aside` | `#b3123a` | Masthead accent, related-party figures (money set aside) |
 | `--ext` | `#1f4e8c` | External revenue |
 | `--amber` | `#92600a` | Indicators |
 
-Blue and vermilion replace the first green and red: about one man in twelve cannot tell green from red, and those two colours carry the board's main distinction. Every colour passes WCAG AA on the card and on the paper.
+Blue and crimson replace the first green and red: about one man in twelve cannot tell green from red, and those two colours carry the board's main distinction. Every colour passes WCAG AA on the card and on the paper.
 
 - Masthead and headings: Newsreader, bold. Body: IBM Plex Sans. Account IDs, column heads, chips and figures: IBM Plex Mono. All three are loaded with `next/font` and served from this site.
 - Every column of numbers uses `font-variant-numeric: tabular-nums` and is right-aligned.
-- One accent colour per meaning. Vermilion never means "bad team"; it marks money that was set aside.
+- One accent colour per meaning. Crimson never means "bad team"; it marks money that was set aside.
 - Wording is neutral: "related-party or self-test", "no link found", "not enough history".
 - The page must read well at 375 px wide. On a phone the table keeps rank, agent, external revenue and payers; the rest moves to the account page.
 
