@@ -252,7 +252,7 @@ const VARIANTS: Record<"wide" | "narrow", Variant> = {
     sinFan: 0.86,
     // Rows on both sides stay nearer the horizontal, so the space under the middle is free
     // for the label of the account under review.
-    sinBoth: 0.66,
+    sinBoth: 0.7,
     fromTop: false,
   },
   narrow: {
@@ -995,8 +995,9 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       }
       const middle = withSpoke[i + Math.floor((j - i) / 2)]!;
       const target = sided(nodes.get(middle)!);
+      // On the outer side of the curve, away from the neighbouring payment.
       const at = bowed(target, true, 0).mid;
-      spokeOf.get(middle)!.label = { text, x: f(at.x), y: f(at.y - 5) };
+      spokeOf.get(middle)!.label = { text, x: f(at.x), y: f(at.y + (target.y < -0.01 ? -6 : 14)) };
       i = j + 1;
     }
   }
@@ -1148,6 +1149,9 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       else lines.push({ text: `+ ${u.members.length} more payers`, role: "note" });
       lines.push({ text: amountText(toRaw(u.amount)), role: "amount" });
       const own = clusterAt(id) ?? (u.kind === "group" && u.cluster?.payers.includes(u.cluster.creator) ? u.cluster : undefined);
+      // A payer that created other payers here says so, like any other creating account.
+      const made = (children.get(id) ?? []).flatMap((c) => linkLabelsUnder(c));
+      if (made.length > 0) lines.push(...wrapped([...new Set(made)].sort().join(", "), "hard"));
       if (own) lines.push(...wrapped(own.label, "cluster"));
       priority = u.payer?.link ? 1 : u.kind !== "payer" ? 2 : own ? 2 : u.payer?.flow || u.payer?.single ? 3 : u.cluster ? 4 : 5;
     } else {
@@ -1209,11 +1213,18 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       { text: center, role: "id" },
       { text: "account under review", role: "note" },
     ];
+    // Under the middle the label sits just low enough to clear the steepest payment line.
+    const slope = Math.max(0, ...[...rows.values()].filter((r) => r.y > 0).map((r) => r.y / Math.max(1, ringX(r.y))));
+    const half = (line: LabelLine): number => (line.text.length * V.font * (line.role === "id" ? MONO : SANS)) / 2 + 5;
+    const under = Math.min(
+      V.centerR + 90,
+      Math.max(V.centerR + 16, slope * half(lines[0]!) + V.font, slope * half(lines[1]!) + V.font - V.line),
+    );
     c.label =
       options.variant === "wide" && fan
         ? { lines, x: -(V.centerR + 10), y: f(-V.line / 2 + V.font * 0.36), anchor: "end", shown: true }
         : options.variant === "wide"
-          ? { lines, x: 0, y: f(V.centerR + 16), anchor: "middle", shown: true }
+          ? { lines, x: 0, y: f(under), anchor: "middle", shown: true }
           : { lines, x: -V.centerR - 3, y: f(-(V.centerR + 9 + V.line)), anchor: "start", shown: true };
   }
 
