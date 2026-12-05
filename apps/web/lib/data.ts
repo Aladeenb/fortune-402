@@ -23,9 +23,10 @@ import { readSnapshotUrl } from "./source-url";
 export type WindowKey = "hackathon" | "7d" | "all";
 
 export const NETWORKS: readonly Network[] = ["mainnet", "testnet"];
-export const WINDOWS: readonly WindowKey[] = ["hackathon", "7d", "all"];
+/** The windows offered as tabs. "hackathon" still parses, so older links keep working. */
+export const WINDOWS: readonly WindowKey[] = ["7d", "all"];
 export const DEFAULT_NETWORK: Network = "mainnet";
-export const DEFAULT_WINDOW: WindowKey = "hackathon";
+export const DEFAULT_WINDOW: WindowKey = "7d";
 
 /** An amount as the books keep it: integer strings per asset, plus exact USD when it has been computed. */
 export interface Money {

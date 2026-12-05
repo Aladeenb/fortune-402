@@ -53,7 +53,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   /** "created and funded" only when both rules fired for that payer. */
   const payerLinkLabel = (payer: string, link: HardLink): string => {
     const rules = new Set(links.filter((l) => l.payer === payer && l.kind === "related").map((l) => l.rule));
-    return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "created and funded by seller" : linkLabel(link);
+    return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "Made and funded" : linkLabel(link);
   };
   const relatedPayments = counterparties
     .filter((c) => c.link?.kind === "related")

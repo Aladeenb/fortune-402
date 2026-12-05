@@ -154,14 +154,15 @@ export const WINDOW_LABEL: Record<WindowKey, string> = {
 export function boardHref(network: Network, window: WindowKey): string {
   const params = new URLSearchParams();
   if (network !== "mainnet") params.set("network", network);
-  if (window !== "hackathon") params.set("window", window);
+  // "7d" is the default window (lib/data.ts); any other is spelled out.
+  if (window !== "7d") params.set("window", window);
   const query = params.toString();
   return query ? `/?${query}` : "/";
 }
 
 export function accountHref(network: Network, accountId: string, window: WindowKey): string {
   const params = new URLSearchParams();
-  if (window !== "hackathon") params.set("window", window);
+  if (window !== "7d") params.set("window", window);
   const query = params.toString();
   const base = `/a/${network}/${encodeURIComponent(accountId)}`;
   return query ? `${base}?${query}` : base;

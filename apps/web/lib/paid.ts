@@ -12,7 +12,7 @@ export const PUBLIC_SITE = "https://fortune-402.vercel.app";
 // lib/data.ts holds the same lists and the same account pattern, but it also opens the
 // database, so nothing that runs in a browser may import it. These are the browser's copies.
 export const ORDER_NETWORKS: readonly Network[] = ["testnet", "mainnet"];
-export const ORDER_WINDOWS: readonly WindowKey[] = ["hackathon", "7d", "all"];
+export const ORDER_WINDOWS: readonly WindowKey[] = ["7d", "all"];
 export const isAccountId = (value: string): boolean => /^\d{1,5}\.\d{1,10}\.\d{1,12}$/.test(value);
 
 export const ORDER_ID = /^ord_[0-9a-f]{32}$/;
@@ -158,7 +158,7 @@ export function orderHref(subject?: string | null, net?: Network | null, window?
   const params = new URLSearchParams();
   if (subject) params.set("subject", subject);
   if (net) params.set("network", net);
-  if (window && window !== "hackathon") params.set("window", window);
+  if (window && window !== "7d") params.set("window", window);
   const query = params.toString();
   return query ? `/order?${query}` : "/order";
 }
