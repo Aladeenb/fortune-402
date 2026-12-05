@@ -288,9 +288,12 @@
 }
 
 .clock {
-  font: 600 13px/1.2 var(--mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 14px/1.2 var(--mono);
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  color: var(--ink);
   white-space: nowrap;
 }
 
@@ -818,4 +821,151 @@ ol.numbered li::before {
 
 .card ol.numbered .info {
   font: inherit;
+}
+
+/* ---- Pay page ---- */
+
+.pay-grid {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 24px;
+}
+
+@media (max-width: 900px) {
+  .pay-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A live dot: the quote's clock, and the wait for payment. */
+.pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--clean);
+  box-shadow: 0 0 0 2px var(--ink);
+  animation: pulse 1.6s ease-in-out infinite;
+  flex: none;
+}
+
+.pulse.dark {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.rows .row .plain,
+.rows .row > a {
+  font-family: var(--sans);
+}
+
+.rows .row > a.ext,
+.rows .row > .ext {
+  font-family: var(--mono);
+}
+
+.rows .price-row > :first-child {
+  font-weight: 500;
+}
+
+.rows .price-row > :last-child {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.rows .hash {
+  max-width: 60%;
+  text-align: right;
+}
+
+.order-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0 0;
+  color: var(--muted);
+}
+
+.order-id .hash {
+  flex: 1 1 100%;
+  color: var(--muted);
+}
+
+.pay-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pay-card > * {
+  margin: 0;
+}
+
+.pay-card .card-head {
+  margin: 0;
+}
+
+/* Buttons that pick one of a few: the pill group, as buttons. */
+.seg-buttons {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+
+.seg-buttons button {
+  font: 500 14px/1 var(--sans);
+  padding: 8px 16px;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--hover) ease;
+}
+
+.seg-buttons button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .seg-buttons button:not([aria-pressed="true"]):hover {
+    background: var(--soft);
+  }
+}
+
+.pay-card .note a {
+  color: var(--ink);
+}
+
+.card p.waiting {
+  max-width: none;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--r-pop);
+  background: var(--soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+
+.pay-grid > .card,
+.account-cards .card {
+  margin-bottom: 0;
 }

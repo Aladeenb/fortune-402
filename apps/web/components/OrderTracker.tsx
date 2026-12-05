@@ -29,6 +29,7 @@ import {
 import { Code } from "./Code";
 import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
+import { Info } from "./Info";
 import { Units } from "./Units";
 import { WalletPay } from "./WalletPay";
 import { Tip, rememberPaidReport } from "./Tips";
@@ -61,6 +62,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
   const [problem, setProblem] = useState<Problem>(null);
   const [now, setNow] = useState(() => Date.now());
   const [pasted, setPasted] = useState("");
+  const [method, setMethod] = useState<"wallet" | "terminal" | "agent" | null>(null);
   const lastState = useRef<string | null>(null);
 
   // Find the secret, keep it in this tab, and keep it in the address so the page can be reopened.
@@ -266,268 +268,286 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
     </ol>
   );
 
-  return (
-    <div className="grid">
-      <main>
-        <section className="card" aria-live="polite">
-          <div className="status-head">
-            <h2>{info.label}</h2>
-            {waiting && Number.isFinite(expiresMs) && (
-              <span className="clock">
-                quote expires in <b>{countdown(expiresMs - now)}</b>
-              </span>
-            )}
-          </div>
-          <p>
-            {info.detail}
-            {working ? " This page checks every few seconds; there is no need to reload it." : ""}
-          </p>
+  const windowText = isBeginning(start)
+    ? `From the first transfer${end ? ` to ${formatTs(end)}` : ""}`
+    : start && end
+      ? `${formatTs(start)} to ${formatTs(end)}`
+      : "unknown";
 
-          {/* The progress tip waits until there is progress to watch. */}
-          {working ? (
-            <Tip id="progress" block>
-              {progress}
+  const quoteCard = (
+    <section className="card">
+      <div className="card-head">
+        <h2>Quote</h2>
+        {waiting && Number.isFinite(expiresMs) && (
+          <span className="clock">
+            <span className="pulse" aria-hidden="true" />
+            {countdown(expiresMs - now)} left
+          </span>
+        )}
+      </div>
+      <div className="rows">
+        <div className="row">
+          <span>Account</span>
+          <Ext href={hashscanAccount(net, subject)}>{subject}</Ext>
+        </div>
+        <div className="row">
+          <span>Window</span>
+          <span className="plain">{windowText}</span>
+        </div>
+        <div className="row">
+          <span>Visibility</span>
+          <span className="plain">{decided ?? asked}</span>
+        </div>
+        <div className="row">
+          <span>Pay to</span>
+          {payTo ? <Ext href={hashscanAccount(net, payTo)}>{payTo}</Ext> : <span className="plain">unknown</span>}
+        </div>
+        <div className="row price-row">
+          <span>Price</span>
+          <span>
+            <Units text={price} />
+          </span>
+        </div>
+      </div>
+      <p className="order-id">
+        <span className="hash">{id}</span>
+        <CopyButton value={id} done="Order id copied" className="btn quiet">
+          Copy order id
+        </CopyButton>
+        <Info
+          label="Keep this address"
+          content={
+            <>
+              The part of this page&rsquo;s address after #secret= is your order secret. It stays in your browser and
+              is sent only in a header. Anyone who has it can read this order and its report, so treat the address
+              like a password.{" "}
+              {asked === "public"
+                ? "Asked to be public: it will be, if the account under review pays by a direct transfer it signs itself."
+                : "Asked to be private: only someone with the order secret can read the report."}
+            </>
+          }
+        />
+      </p>
+    </section>
+  );
+
+  const statusCard = (
+    <section className="card" aria-live="polite">
+      <div className="card-head">
+        <h2>{info.label}</h2>
+      </div>
+      <p>
+        {info.detail}
+        {working ? " This page checks every few seconds; there is no need to reload it." : ""}
+      </p>
+
+      {/* The progress tip waits until there is progress to watch. */}
+      {working ? (
+        <Tip id="progress" block>
+          {progress}
+        </Tip>
+      ) : (
+        progress
+      )}
+
+      {problem === "unreachable" && <p className="note">The agent did not answer the last check. This page is still trying.</p>}
+
+      {flag && (
+        <p className="form-error">
+          This order is waiting for a person to look at it (reason: {flag}). Nothing more will happen on its own.{" "}
+          <a href={`${REPO_URL}/issues/new?title=${encodeURIComponent(`Order needs review: ${id}`)}`} target="_blank" rel="noreferrer">
+            Tell us on GitHub
+          </a>{" "}
+          and quote the order id, never the secret.
+        </p>
+      )}
+
+      {shown === "DELIVERED" && reportId && (
+        <div className="result arrive">
+          <div className="actions">
+            <Tip id="report">
+              <Link className="btn primary" href={reportHref(reportId, reportVisibility === "public" ? null : secret)}>
+                Read the report →
+              </Link>
             </Tip>
-          ) : (
-            progress
-          )}
-
-          {problem === "unreachable" && (
-            <p className="note">The agent did not answer the last check. This page is still trying.</p>
-          )}
-
-          {flag && (
-            <p className="form-error">
-              This order is waiting for a person to look at it (reason: {flag}). Nothing more will happen on its
-              own.{" "}
-              <a href={`${REPO_URL}/issues/new?title=${encodeURIComponent(`Order needs review: ${id}`)}`} target="_blank" rel="noreferrer">
-                Tell us on GitHub
-              </a>{" "}
-              and quote the order id, never the secret.
-            </p>
-          )}
-
-          {shown === "DELIVERED" && reportId && (
-            <div className="result arrive">
-              <div className="actions">
-                <Tip id="report">
-                  <Link className="btn primary" href={reportHref(reportId, reportVisibility === "public" ? null : secret)}>
-                    Read the report →
-                  </Link>
-                </Tip>
-                <span className="note" style={{ margin: 0 }}>
-                  {reportVisibility === "public"
-                    ? "Public: anyone with the link can read it, and its hash is on HCS."
-                    : "Private: the link carries your order secret after the #. Share it only with people who should read the report."}
+            <span className="note" style={{ margin: 0 }}>
+              {reportVisibility === "public"
+                ? "Public: anyone with the link can read it, and its hash is on HCS."
+                : "Private: the link carries your order secret after the #. Share it only with people who should read the report."}
+            </span>
+          </div>
+          <div className="rows">
+            {asked === "public" && reportVisibility === "private" && (
+              <div className="row">
+                <span>Why it is private</span>
+                <span className="plain">
+                  {purchaser && purchaser !== subject
+                    ? "The paying account is not the account under review."
+                    : "The payment was not a direct transfer signed by the account under review."}
                 </span>
               </div>
-              <dl className="kv tall">
-                <dt>Visibility</dt>
-                <dd>{reportVisibility ?? "unknown"}</dd>
-                {asked === "public" && reportVisibility === "private" && (
-                  <>
-                    <dt>Why it is private</dt>
-                    <dd className="plain">
-                      {purchaser && purchaser !== subject
-                        ? "The paying account is not the account under review."
-                        : "The payment was not a direct transfer signed by the account under review."}
-                    </dd>
-                  </>
-                )}
-                {str(report?.sha256) && (
-                  <>
-                    <dt>Report hash (SHA-256)</dt>
-                    <dd className="plain">
-                      <span className="hash">{str(report?.sha256)}</span>
-                    </dd>
-                  </>
-                )}
-                {hcs && (
-                  <>
-                    <dt>Published on HCS</dt>
-                    <dd>
-                      <Ext href={hashscanUrl(hcs.hashscan_message) ?? hashscanUrl(hcs.hashscan_topic)}>
-                        topic {str(hcs.topic_id)} #{str(hcs.sequence_number)} ↗
-                      </Ext>
-                    </dd>
-                  </>
-                )}
-              </dl>
-            </div>
-          )}
-
-          {shown === "EXPIRED" && (
-            <div className="result arrive">
-              <div className="actions">
-                <Link className="btn primary" href={orderHref(subject, net)}>
-                  Ask for a new quote
-                </Link>
+            )}
+            {str(report?.sha256) && (
+              <div className="row">
+                <span>SHA-256</span>
+                <span className="hash">{str(report?.sha256)}</span>
               </div>
-            </div>
-          )}
-
-          {(payment || refund) && (
-            <div className="result">
-              <dl className="kv">
-                {payment && (
-                  <>
-                    <dt>Paid by</dt>
-                    <dd>
-                      {purchaser ? <Ext href={hashscanAccount(net, purchaser)}>{purchaser} ↗</Ext> : "not confirmed yet"}
-                    </dd>
-                    <dt>Payment</dt>
-                    <dd>
-                      <Ext href={hashscanUrl(payment.hashscan)}>on HashScan ↗</Ext>
-                    </dd>
-                    {typeof direct === "boolean" && (
-                      <>
-                        <dt>Signed directly by the paying account</dt>
-                        <dd>{direct ? "yes" : "no"}</dd>
-                      </>
-                    )}
-                    {decided && shown !== "DELIVERED" && (
-                      <>
-                        <dt>The report will be</dt>
-                        <dd>{decided}</dd>
-                      </>
-                    )}
-                  </>
-                )}
-                {refund && (
-                  <>
-                    <dt>Refund</dt>
-                    <dd>
-                      {refundRaw && asset ? `${exactAmount(net, asset, refundRaw)} · ` : ""}
-                      <Ext href={hashscanUrl(refund.hashscan)}>on HashScan ↗</Ext>
-                    </dd>
-                  </>
-                )}
-              </dl>
-            </div>
-          )}
-        </section>
-
-        {waiting && (
-          <section className="card">
-            <h2>How to pay</h2>
-            <p className="wide">
-              Payment is one x402 transfer of {price ?? "the quoted price"} to the agent&rsquo;s account.
-              {WALLETCONNECT_PROJECT_ID ? " Pay with a Hedera wallet such as HashPack, from a terminal, or from an agent." : " Pay from a terminal or from an agent:"}
-            </p>
-
-            {WALLETCONNECT_PROJECT_ID && asset && priceRaw && payTo && price && (
-              <>
-                <h3 className="sub-head first">With a wallet</h3>
-                <Tip id="wallet" block>
-                  <WalletPay quote={{ orderId: id, network: net, asset, priceRaw, payTo }} subject={subject} price={price} />
-                </Tip>
-              </>
             )}
-
-            <h3 className={WALLETCONNECT_PROJECT_ID ? "sub-head" : "sub-head first"}>From a terminal, with the buyer script</h3>
-            <p className="wide">
-              Clone <Ext href={REPO_URL}>the repository ↗</Ext>, run <span className="mono">pnpm install</span>, then
-              this. The account id and key are read from the environment, used to sign one transfer, and never
-              printed or sent anywhere.
-            </p>
-            <Code text={payOrderCommand(id, secret ?? null)} done="Command copied" />
-            <p className="wide">
-              This pays the quote on this page, and the steps above move as the report is built. The command holds
-              this order&rsquo;s secret, so treat it like a password. The paying account must have signed at least
-              one transaction of its own before; the script checks and says so if it has not.
-            </p>
-            <p className="wide">
-              The script also prints the report link. It ends in <span className="mono">/reports/rpt_&hellip;</span>{" "}
-              and returns JSON; the same report for people is at <span className="mono">/r/rpt_&hellip;</span> on
-              this site.
-            </p>
-
-            <h3 className="sub-head">From an agent, over x402</h3>
-            <p className="wide">
-              This is the quote&rsquo;s pay address. It speaks x402 version 2 on Hedera: scheme{" "}
-              <span className="mono">exact</span>, network <span className="mono">hedera:{net}</span>. Paying it
-              moves this page on by itself.
-            </p>
-            <Code text={payUrl(id)} done="Pay address copied" />
-            <p className="wide">
-              Asked without a payment, it answers <span className="mono">402</span> with the terms in a{" "}
-              <span className="mono">PAYMENT-REQUIRED</span> header and in the body:
-            </p>
-            <Code
-              text={[
-                `curl -i -X POST ${payUrl(id)}`,
-                "",
-                "# HTTP/2 402",
-                "# payment-required: <base64 JSON>",
-                `# {"x402Version":2,"resource":{...},"accepts":[{"scheme":"exact",`,
-                `#   "network":"hedera:${net}","asset":"${asset ?? "0.0.0"}","amount":"${priceRaw ?? ""}",`,
-                `#   "payTo":"${payTo ?? ""}","maxTimeoutSeconds":180,"extra":{"feePayer":"..."}}]}`,
-              ].join("\n")}
-              done="Command copied"
-            />
-            <p className="wide">
-              An x402 client signs that transfer and sends the request again with a{" "}
-              <span className="mono">PAYMENT-SIGNATURE</span> header. The answer is <span className="mono">202</span>{" "}
-              with a status address, and the steps above move as the report is built.
-            </p>
-          </section>
-        )}
-      </main>
-
-      <aside>
-        <section className="card">
-          <h2>The quote</h2>
-          <dl className="kv">
-            <dt>Price</dt>
-            <dd>
-              <Units text={price} />
-            </dd>
-            <dt>Pay to</dt>
-            <dd>{payTo ? <Ext href={hashscanAccount(net, payTo)}>{payTo} ↗</Ext> : "unknown"}</dd>
-            <dt>Account under review</dt>
-            <dd>
-              <Ext href={hashscanAccount(net, subject)}>{subject} ↗</Ext>
-            </dd>
-            <dt>Network</dt>
-            <dd>Hedera {net}</dd>
-            <dt>Window from</dt>
-            <dd className="plain">{isBeginning(start) ? "the first transfer" : start ? formatTs(start) : "unknown"}</dd>
-            <dt>Window to</dt>
-            <dd className="plain">{end ? formatTs(end) : "unknown"}</dd>
-            <dt>Rules</dt>
-            <dd>v{str(order.rule_version) ?? "?"}</dd>
-            <dt>Asked to be</dt>
-            <dd>{asked}</dd>
-            {Number.isFinite(expiresMs) && (
-              <>
-                <dt>Quote valid until</dt>
-                <dd className="plain">{new Date(expiresMs).toISOString().slice(11, 16)} UTC</dd>
-              </>
+            {hcs && (
+              <div className="row">
+                <span>HCS message</span>
+                <Ext href={hashscanUrl(hcs.hashscan_message) ?? hashscanUrl(hcs.hashscan_topic)}>
+                  {str(hcs.topic_id)} #{str(hcs.sequence_number)} ↗
+                </Ext>
+              </div>
             )}
-          </dl>
-          <p className="note">Order id</p>
-          <span className="hash">{id}</span>
-          <div className="actions">
-            <CopyButton value={id} done="Order id copied" className="btn quiet">
-              Copy order id
-            </CopyButton>
           </div>
-        </section>
+        </div>
+      )}
 
-        <section className="card">
-          <h2>Keep this address</h2>
-          <p>
-            The part after <span className="mono">#secret=</span> is your order secret. It stays in your browser:
-            it is never put in a request address, only in a header when this page asks for the order. Anyone who
-            has it can read this order and its report, so treat the address like a password.
-          </p>
+      {shown === "EXPIRED" && (
+        <div className="result arrive">
+          <div className="actions">
+            <Link className="btn primary" href={orderHref(subject, net)}>
+              Ask for a new quote
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {(payment || refund) && (
+        <div className="rows result">
+          {payment && (
+            <>
+              <div className="row">
+                <span>Paid by</span>
+                {purchaser ? <Ext href={hashscanAccount(net, purchaser)}>{purchaser} ↗</Ext> : <span className="plain">not confirmed yet</span>}
+              </div>
+              <div className="row">
+                <span>Payment</span>
+                <Ext href={hashscanUrl(payment.hashscan)}>HashScan ↗</Ext>
+              </div>
+              {typeof direct === "boolean" && (
+                <div className="row">
+                  <span>Signed by the paying account</span>
+                  <span className="plain">{direct ? "yes" : "no"}</span>
+                </div>
+              )}
+              {decided && shown !== "DELIVERED" && (
+                <div className="row">
+                  <span>The report will be</span>
+                  <span className="plain">{decided}</span>
+                </div>
+              )}
+            </>
+          )}
+          {refund && (
+            <div className="row">
+              <span>Refund</span>
+              <span>
+                {refundRaw && asset ? `${exactAmount(net, asset, refundRaw)} · ` : ""}
+                <Ext href={hashscanUrl(refund.hashscan)}>HashScan ↗</Ext>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+
+  const canWallet = Boolean(WALLETCONNECT_PROJECT_ID && asset && priceRaw && payTo && price);
+  const tab = method ?? (canWallet ? "wallet" : "terminal");
+
+  const payCard = (
+    <section className="card pay-card">
+      <div className="card-head">
+        <h2>Pay with</h2>
+        <Info label="Refunds" content="If the report is not ready 10 minutes after payment, the payment is sent back." />
+      </div>
+      <div className="seg-buttons" role="group" aria-label="Payment method">
+        {(canWallet ? (["wallet", "terminal", "agent"] as const) : (["terminal", "agent"] as const)).map((m) => (
+          <button key={m} type="button" aria-pressed={tab === m} onClick={() => setMethod(m)}>
+            {m === "wallet" ? "Wallet" : m === "terminal" ? "Terminal" : "Agent"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "wallet" && canWallet && (
+        <>
+          <Tip id="wallet" block>
+            <WalletPay quote={{ orderId: id, network: net, asset: asset!, priceRaw: priceRaw!, payTo: payTo! }} subject={subject} price={price!} />
+          </Tip>
           <p className="note">
-            {asked === "public"
-              ? "Asked to be public: it will be, if the account under review pays by a direct transfer it signs itself. Otherwise the report is private to the buyer."
-              : "Asked to be private: only someone with the order secret can read the report."}
+            HashPack and other Hedera wallets ·{" "}
+            <a href="https://portal.hedera.com/faucet" target="_blank" rel="noopener noreferrer">
+              Free test HBAR ↗
+            </a>
           </p>
-        </section>
-      </aside>
+        </>
+      )}
+
+      {tab === "terminal" && (
+        <>
+          <p>
+            Clone <Ext href={REPO_URL}>the repository ↗</Ext>, run <span className="mono">pnpm install</span>, then
+            this. The account id and key are read from the environment, used to sign one transfer, and never printed or
+            sent anywhere.
+          </p>
+          <Code text={payOrderCommand(id, secret ?? null)} done="Command copied" />
+          <p className="note">
+            The command holds this order&rsquo;s secret, so treat it like a password. The paying account must have
+            signed at least one transaction of its own before; the script checks and says so if it has not.
+          </p>
+        </>
+      )}
+
+      {tab === "agent" && (
+        <>
+          <p>
+            This is the quote&rsquo;s pay address. It speaks x402 version 2 on Hedera: scheme{" "}
+            <span className="mono">exact</span>, network <span className="mono">hedera:{net}</span>.
+          </p>
+          <Code text={payUrl(id)} done="Pay address copied" />
+          <p>
+            Asked without a payment, it answers <span className="mono">402</span> with the terms in a{" "}
+            <span className="mono">PAYMENT-REQUIRED</span> header and in the body:
+          </p>
+          <Code
+            text={[
+              `curl -i -X POST ${payUrl(id)}`,
+              "",
+              "# HTTP/2 402",
+              "# payment-required: <base64 JSON>",
+              `# {"x402Version":2,"resource":{...},"accepts":[{"scheme":"exact",`,
+              `#   "network":"hedera:${net}","asset":"${asset ?? "0.0.0"}","amount":"${priceRaw ?? ""}",`,
+              `#   "payTo":"${payTo ?? ""}","maxTimeoutSeconds":180,"extra":{"feePayer":"..."}}]}`,
+            ].join("\n")}
+            done="Command copied"
+          />
+          <p className="note">
+            An x402 client signs that transfer and sends the request again with a{" "}
+            <span className="mono">PAYMENT-SIGNATURE</span> header. The answer is <span className="mono">202</span> with
+            a status address.
+          </p>
+        </>
+      )}
+
+      <p className="waiting">
+        <span className="pulse dark" aria-hidden="true" />
+        Waiting for payment
+      </p>
+    </section>
+  );
+
+  return waiting ? (
+    <div className="two pay-grid">
+      {quoteCard}
+      {payCard}
+    </div>
+  ) : (
+    <div className="two pay-grid">
+      {statusCard}
+      {quoteCard}
     </div>
   );
 }
