@@ -129,6 +129,8 @@ export interface Arrow {
   y: number;
   /** Degrees, 0 pointing right, clockwise on screen. */
   angle: number;
+  /** 1 is full size; smaller where arrowheads sit close together. */
+  size: number;
 }
 
 export interface LayoutEdge {
@@ -217,21 +219,26 @@ interface Variant {
   bow: number;
   pad: number;
   wrap: number;
+  /** The furthest a row may sit from the middle, as a share of the arc's half height. */
+  sinFan: number;
+  sinBoth: number;
+  /** Rows run down from the account under review instead of to both sides of it. */
+  fromTop: boolean;
 }
 
 const VARIANTS: Record<"wide" | "narrow", Variant> = {
   wide: {
     width: 1000,
-    rxFan: 290,
-    rxBoth: 215,
-    ryMinFan: 260,
-    ryMinBoth: 205,
-    ryMax: 255,
+    rxFan: 380,
+    rxBoth: 240,
+    ryMinFan: 270,
+    ryMinBoth: 235,
+    ryMax: 290,
     fanMax: 7,
     pitchMax: 46,
     pitchMin: 30,
     pitchFloor: 12,
-    level: 14,
+    level: 18,
     nodeR: 5,
     centerR: 22,
     bigR: 12,
@@ -242,14 +249,19 @@ const VARIANTS: Record<"wide" | "narrow", Variant> = {
     bow: 17,
     pad: 14,
     wrap: 36,
+    sinFan: 0.86,
+    // Rows on both sides stay nearer the horizontal, so the space under the middle is free
+    // for the label of the account under review.
+    sinBoth: 0.66,
+    fromTop: false,
   },
   narrow: {
     width: 344,
     rxFan: 150,
     rxBoth: 150,
-    ryMinFan: 150,
-    ryMinBoth: 150,
-    ryMax: 420,
+    ryMinFan: 230,
+    ryMinBoth: 230,
+    ryMax: 700,
     fanMax: Number.POSITIVE_INFINITY,
     pitchMax: 42,
     pitchMin: 28,
@@ -265,11 +277,17 @@ const VARIANTS: Record<"wide" | "narrow", Variant> = {
     bow: 12,
     pad: 8,
     wrap: 21,
+    sinFan: 0.86,
+    sinBoth: 0.86,
+    // On a phone the account sits at the top left and its payers run down the page, so the
+    // space above it is free for its label and the rows read from the top.
+    fromTop: true,
   },
 };
 
-/** The furthest a row may sit from the middle, as a share of the arc's half height. */
-const SIN_MAX = 0.86;
+/** Distance between the lines of a label, for whoever draws them. */
+export const LINE_HEIGHT: Record<"wide" | "narrow", number> = { wide: VARIANTS.wide.line, narrow: VARIANTS.narrow.line };
+
 const MONO = 0.602;
 const SANS = 0.5;
 
@@ -717,17 +735,20 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
   const rx = fan ? V.rxFan : V.rxBoth;
   const ryMin = fan ? V.ryMinFan : V.ryMinBoth;
   const ryMax = Math.max(V.ryMax, ryMin);
+  const SIN_MAX = fan ? V.sinFan : V.sinBoth;
   let pitch = V.pitchMax;
   let ry = ryMin;
   if (most > 1) {
-    const need = (p: number): number => ((most - 1) * p) / (2 * SIN_MAX);
-    if (need(pitch) > ryMin) pitch = Math.max(V.pitchMin, (2 * SIN_MAX * ryMin) / (most - 1));
-    if (need(pitch) > ryMax) pitch = Math.max(V.pitchFloor, (2 * SIN_MAX * ryMax) / (most - 1));
+    const reach = (V.fromTop ? 1 : 2) * SIN_MAX;
+    const need = (p: number): number => ((most - 1) * p) / reach;
+    if (need(pitch) > ryMin) pitch = Math.max(V.pitchMin, (reach * ryMin) / (most - 1));
+    if (need(pitch) > ryMax) pitch = Math.max(V.pitchFloor, (reach * ryMax) / (most - 1));
     ry = Math.max(ryMin, need(pitch));
   }
   const rows = new Map<string, Row>();
   all.forEach((id, i) => {
-    if (i < split) rows.set(id, { side: 1, y: (i - (sideCounts[0]! - 1) / 2) * pitch, index: i });
+    if (V.fromTop) rows.set(id, { side: 1, y: i * pitch, index: i });
+    else if (i < split) rows.set(id, { side: 1, y: (i - (sideCounts[0]! - 1) / 2) * pitch, index: i });
     else {
       const j = i - split;
       rows.set(id, { side: -1, y: ((sideCounts[1]! - 1) / 2 - j) * pitch, index: i });
@@ -831,6 +852,15 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
   const scaleOf = (u: Unit): bigint => (scale ? (u.amount.get(scale) ?? 0n) : 0n);
   let largest = 0n;
   for (const u of units.values()) if (scaleOf(u) > largest) largest = scaleOf(u);
+  // Arrowheads meet round the middle: where rows are many they are drawn smaller.
+  const tipR = V.centerR + 5;
+  const angles = [...units.keys()].map((id) => Math.atan2(nodes.get(id)!.y, nodes.get(id)!.x)).sort((a, b) => a - b);
+  let gap = Number.POSITIVE_INFINITY;
+  angles.forEach((a, i) => {
+    if (i > 0) gap = Math.min(gap, (a - angles[i - 1]!) * tipR);
+  });
+  if (angles.length > 2) gap = Math.min(gap, (angles[0]! + 2 * Math.PI - angles.at(-1)!) * tipR);
+  const headSize = f(Math.max(0.5, Math.min(1, gap / 6.2)));
   for (const u of [...units.values()].sort((a, b) => rows.get(a.id)!.index - rows.get(b.id)!.index)) {
     const n = nodes.get(u.id)!;
     const bps = largest > 0n ? Number((scaleOf(u) * 10000n) / largest) : 0;
@@ -840,8 +870,8 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
     const dy = -n.y / len;
     const sx = n.x + dx * (n.r + 1.5);
     const sy = n.y + dy * (n.r + 1.5);
-    const tip = V.centerR + 2.5;
-    const neck = tip + 6;
+    const tip = tipR;
+    const neck = tip + 5.5 * headSize;
     const ex = -dx * neck;
     const ey = -dy * neck;
     const nx = -dy;
@@ -857,18 +887,23 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       d,
       width: f(w),
       shareBps: bps,
-      arrow: { x: f(-dx * tip), y: f(-dy * tip), angle: f((Math.atan2(dy, dx) * 180) / Math.PI) },
+      arrow: { x: f(-dx * tip), y: f(-dy * tip), angle: f((Math.atan2(dy, dx) * 180) / Math.PI), size: headSize },
     });
   }
 
-  /** A curve between the middle and a node, bowed to one side so it clears the payment wedge. */
-  const bowed = (to: Sided, sign: 1 | -1, towardNode: boolean, dots: number): { d: string; arrow: Arrow; mid: { x: number; y: number }; at: { x: number; y: number }[] } => {
+  /**
+   * A curve between the middle and a node, bowed so it clears the payment wedge. It bows away
+   * from the middle row, and less where another row sits on that side.
+   */
+  const bowed = (to: Sided, towardNode: boolean, dots: number): { d: string; arrow: Arrow; mid: { x: number; y: number }; at: { x: number; y: number }[] } => {
     const len = Math.hypot(to.x, to.y);
     const ux = to.x / len;
     const uy = to.y / len;
-    const a = { x: ux * (V.centerR + 4), y: uy * (V.centerR + 4) };
+    const a = { x: ux * (V.centerR + 6), y: uy * (V.centerR + 6) };
     const b = { x: to.x - ux * (to.r + 4), y: to.y - uy * (to.r + 4) };
-    const bow = sign * to.side * V.bow;
+    const outward = to.y < -0.01 ? -1 : 1;
+    const crowded = [...rows.values()].some((r) => r.side === to.side && (r.y - to.y) * outward > 0.01);
+    const bow = outward * to.side * (crowded ? Math.max(6, Math.min(V.bow, pitch * 0.2)) : V.bow);
     const c = { x: (a.x + b.x) / 2 - uy * bow * 2, y: (a.y + b.y) / 2 + ux * bow * 2 };
     const q = (t: number): { x: number; y: number } => ({
       x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
@@ -880,7 +915,7 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
     const at = Array.from({ length: dots }, (_, i) => q(towardNode ? (i + 1) / (dots + 1) : 1 - (i + 1) / (dots + 1)));
     return {
       d: `M${pt(from.x, from.y)}Q${pt(c.x, c.y)} ${pt(end.x, end.y)}`,
-      arrow: { x: f(end.x), y: f(end.y), angle: f(angle) },
+      arrow: { x: f(end.x), y: f(end.y), angle: f(angle), size: 1 },
       mid: q(0.5),
       at,
     };
@@ -896,7 +931,7 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
     const len = Math.hypot(ring.x, ring.y);
     const ux = ring.x / len;
     const uy = ring.y / len;
-    const inner = { x: ux * (V.centerR + 4), y: uy * (V.centerR + 4) };
+    const inner = { x: ux * (V.centerR + 6), y: uy * (V.centerR + 6) };
     const outer = { x: hub.x - side * (hub.r + 3), y: hub.y };
     const at = Array.from({ length: dots }, (_, i) => {
       // The first dot is the one nearest the creating account.
@@ -904,10 +939,10 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       return { x: inner.x + (ring.x - inner.x) * t, y: inner.y + (ring.y - inner.y) * t };
     });
     return towardHub
-      ? { d: `M${pt(inner.x, inner.y)}L${pt(ring.x, ring.y)}L${pt(outer.x, outer.y)}`, arrow: { x: f(outer.x), y: f(outer.y), angle: side === 1 ? 0 : 180 }, at }
+      ? { d: `M${pt(inner.x, inner.y)}L${pt(ring.x, ring.y)}L${pt(outer.x, outer.y)}`, arrow: { x: f(outer.x), y: f(outer.y), angle: side === 1 ? 0 : 180, size: 1 }, at }
       : {
           d: `M${pt(outer.x, outer.y)}L${pt(ring.x, ring.y)}L${pt(inner.x, inner.y)}`,
-          arrow: { x: f(inner.x), y: f(inner.y), angle: f((Math.atan2(-uy, -ux) * 180) / Math.PI) },
+          arrow: { x: f(inner.x), y: f(inner.y), angle: f((Math.atan2(-uy, -ux) * 180) / Math.PI), size: 1 },
           at,
         };
   };
@@ -922,7 +957,7 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
   if (upAnchor !== null) {
     const anchor = nodes.get(upAnchor)!;
     const tone = stepTone(upTone);
-    const path = isUnit(upAnchor) ? bowed(sided(anchor), 1, false, chain.length) : elbow(anchor, false, chain.length);
+    const path = isUnit(upAnchor) ? bowed(sided(anchor), false, chain.length) : elbow(anchor, false, chain.length);
     // `chain` runs from the account under review outward; the dots run the other way.
     const outward = [...chain].reverse();
     outward.forEach((id, i) => dot(id, path.at[i]!.x, path.at[i]!.y, tone, outward[i - 1] ?? upAnchor));
@@ -932,14 +967,14 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
   for (const [account, p] of [...down.entries()].sort(([a], [b]) => compareIds(a, b))) {
     const target = nodes.get(account);
     if (!target) continue;
-    const path = isUnit(account) ? bowed(sided(target), 1, true, 0) : elbow(target, true, 0);
+    const path = isUnit(account) ? bowed(sided(target), true, 0) : elbow(target, true, 0);
     const e = edge({ id: `down:${account}`, kind: "creation", tone: stepTone(p.tone), from: center, to: account, d: path.d, how: p.how, arrow: path.arrow });
     if (isUnit(account)) spokeOf.set(account, e);
   }
   // A hard link with no creation step that could be drawn still shows as a line.
   for (const u of [...units.values()].sort((a, b) => compareIds(a.id, b.id))) {
     if (!u.payer?.link || spokeOf.has(u.id) || inForest(u.id)) continue;
-    const path = bowed(sided(nodes.get(u.id)!), 1, true, 0);
+    const path = bowed(sided(nodes.get(u.id)!), true, 0);
     spokeOf.set(u.id, edge({ id: `link:${u.id}`, kind: "link", tone: "hard", from: center, to: u.id, d: path.d }));
   }
   // One label per run of neighbouring payers that carry the same link.
@@ -960,7 +995,7 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       }
       const middle = withSpoke[i + Math.floor((j - i) / 2)]!;
       const target = sided(nodes.get(middle)!);
-      const at = bowed(target, 1, true, 0).mid;
+      const at = bowed(target, true, 0).mid;
       spokeOf.get(middle)!.label = { text, x: f(at.x), y: f(at.y - 5) };
       i = j + 1;
     }
@@ -988,7 +1023,8 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       to: account,
       d: `${stem}${arc}${reach}`,
       how: p.how,
-      arrow: reach ? { x: f(tip.x), y: f(tip.y), angle: side === 1 ? 180 : 0 } : null,
+      // Only a hard link carries an arrowhead out here; an indicator stays quiet.
+      arrow: reach && p.tone === "hard" && isUnit(account) ? { x: f(tip.x), y: f(tip.y), angle: side === 1 ? 180 : 0, size: 0.8 } : null,
     });
   }
 
@@ -1000,7 +1036,7 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
     if (flows.length === 0) continue;
     if (flows.some((m) => m.flow!.returned)) {
       const observed = flows.some((m) => m.flow!.returned && m.flow!.observed === "direct");
-      const path = bowed(sided(n), -1, true, 0);
+      const path = bowed(sided(n), true, 0);
       edge({ id: `back:${u.id}`, kind: "return", tone: observed ? "flow" : "muted", from: center, to: u.id, d: path.d, arrow: path.arrow });
     }
     for (const m of flows) {
@@ -1021,10 +1057,10 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
               from: center,
               to: v.account,
               d: `M${pt(a.x, a.y)}L${pt(b.x, b.y)}`,
-              arrow: { x: f(b.x), y: f(b.y), angle: f((Math.atan2(via.y, via.x) * 180) / Math.PI) },
+              arrow: { x: f(b.x), y: f(b.y), angle: f((Math.atan2(via.y, via.x) * 180) / Math.PI), size: 1 },
             });
           } else {
-            const path = bowed(sided(via), -1, true, 0);
+            const path = bowed(sided(via), true, 0);
             edge({ id: `out:${v.account}`, kind: "via", tone, from: center, to: v.account, d: path.d, arrow: path.arrow });
           }
         }
@@ -1043,7 +1079,7 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
           from: v.account,
           to: u.id,
           d: `M${pt(a.x, a.y)}Q${pt(c.x, c.y)} ${pt(b.x, b.y)}`,
-          arrow: { x: f(b.x), y: f(b.y), angle: f((Math.atan2(b.y - c.y, b.x - c.x) * 180) / Math.PI) },
+          arrow: { x: f(b.x), y: f(b.y), angle: f((Math.atan2(b.y - c.y, b.x - c.x) * 180) / Math.PI), size: 1 },
         });
       }
     }
@@ -1080,12 +1116,13 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
   // --- labels ----------------------------------------------------------------------------
   const widthOf = (l: LabelLine): number => l.text.length * V.font * (l.role === "id" || l.role === "amount" ? MONO : SANS);
   const wrapped = (text: string, role: LineRole): LabelLine[] => wrapText(text, V.wrap).map((t) => ({ text: t, role }));
+  /** The links that rest on a creating account: those of the payers under it, up to the next such account. */
   const linkLabelsUnder = (id: string): string[] => {
     const out = new Set<string>();
     const walk = (x: string): void => {
       const l = units.get(x)?.payer?.link;
       if (l) out.add(l.label);
-      for (const c of children.get(x) ?? []) walk(c);
+      for (const c of children.get(x) ?? []) if (isUnit(c) || !rows.has(c)) walk(c);
     };
     walk(id);
     return [...out].sort();
@@ -1125,7 +1162,11 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
       priority = 0;
     }
     const deep = inForest(id) ? height(rootOf(id)) : 0;
-    const out = isUnit(id) ? ringX(row.y) + Math.max(deep * V.level, n.r) + 7 : Math.abs(n.x) + n.r + 6;
+    // The arc bulges toward the middle rows, so a label clears it at its widest line.
+    const half = (lines.length * V.line) / 2;
+    const near = row.y - half <= 0 && row.y + half >= 0 ? 0 : Math.abs(row.y - half) < Math.abs(row.y + half) ? row.y - half : row.y + half;
+    const bulge = ringX(Math.max(-ry, Math.min(ry, near)));
+    const out = isUnit(id) ? bulge + Math.max(deep * V.level, n.r) + 7 : bulge + height(id) * V.level + n.r + 6;
     n.label = {
       lines,
       x: f(row.side * out),
@@ -1173,7 +1214,7 @@ export function layoutGraph(input: GraphInput, options: LayoutOptions): GraphLay
         ? { lines, x: -(V.centerR + 10), y: f(-V.line / 2 + V.font * 0.36), anchor: "end", shown: true }
         : options.variant === "wide"
           ? { lines, x: 0, y: f(V.centerR + 16), anchor: "middle", shown: true }
-          : { lines, x: -V.centerR, y: f(V.centerR + 15), anchor: "start", shown: true };
+          : { lines, x: -V.centerR - 3, y: f(-(V.centerR + 9 + V.line)), anchor: "start", shown: true };
   }
 
   // --- the box that holds it all ---------------------------------------------------------

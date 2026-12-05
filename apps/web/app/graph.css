@@ -141,7 +141,7 @@
 .eg-single {
   fill: none;
   stroke: var(--amber);
-  stroke-width: 1.3px;
+  stroke-width: 1px;
 }
 
 .eg-ancestor {

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { WindowKey } from "@/lib/data";
 import { accountHref, assetSymbol, formatCount, moneyText, plural } from "@/lib/format";
 import {
+  LINE_HEIGHT,
   layoutGraph,
   type GraphInput,
   type GraphLayout,
@@ -87,7 +88,7 @@ export function EvidenceGraph({ input, network, window = "hackathon", linkCenter
     });
   }
   if (has((l) => l.nodes.some((n) => n.kind === "ancestor" && !n.intermediary))) {
-    legend.push({ key: "ancestor", glyph: <Glyph kind="ancestor" />, text: "An account that paid nothing here but created accounts in the picture." });
+    legend.push({ key: "ancestor", glyph: <Glyph kind={s.hardLinked > 0 ? "ancestor" : "ancestor-amber"} />, text: "An account that paid nothing here but created accounts in the picture." });
   }
   if (s.clusters > 0) {
     legend.push({
@@ -328,7 +329,7 @@ function Drawing({ layout, input, network, window, linkCenter, label }: DrawingP
     muted: "eg-why eg-text-muted",
     note: "eg-what",
   };
-  const lineHeight = layout.variant === "wide" ? 14 : 13;
+  const lineHeight = LINE_HEIGHT[layout.variant];
 
   const nodeLabel = (n: LayoutNode): ReactNode => {
     const l = n.label;
@@ -393,7 +394,7 @@ function Drawing({ layout, input, network, window, linkCenter, label }: DrawingP
         <g key={e.id} className="eg-pay">
           <title>{edgeTitle(e)}</title>
           <path d={e.d} />
-          {e.arrow && <path d={SMALL_ARROW} transform={`translate(${e.arrow.x} ${e.arrow.y}) rotate(${e.arrow.angle})`} />}
+          {e.arrow && <path d={SMALL_ARROW} transform={`translate(${e.arrow.x} ${e.arrow.y}) rotate(${e.arrow.angle}) scale(${e.arrow.size})`} />}
         </g>
       ))}
       {lines.map((e) => (
@@ -401,7 +402,9 @@ function Drawing({ layout, input, network, window, linkCenter, label }: DrawingP
           <title>{edgeTitle(e)}</title>
           <path className="eg-hitline" d={e.d} />
           <path className="eg-stroke" d={e.d} />
-          {e.arrow && <path className="eg-head" d={ARROW} transform={`translate(${e.arrow.x} ${e.arrow.y}) rotate(${e.arrow.angle})`} />}
+          {e.arrow && (
+            <path className="eg-head" d={ARROW} transform={`translate(${e.arrow.x} ${e.arrow.y}) rotate(${e.arrow.angle}) scale(${e.arrow.size})`} />
+          )}
         </g>
       ))}
       {center0.map(drawNode)}
@@ -420,7 +423,7 @@ function Drawing({ layout, input, network, window, linkCenter, label }: DrawingP
 
 // --- legend glyphs ---------------------------------------------------------------------------
 
-type GlyphKind = "center" | "pay" | "plain" | "hard" | "ancestor" | "cluster" | "flow" | "single" | "muted" | "group" | "more";
+type GlyphKind = "center" | "pay" | "plain" | "hard" | "ancestor" | "ancestor-amber" | "cluster" | "flow" | "single" | "muted" | "group" | "more";
 
 function Glyph({ kind }: { kind: GlyphKind }) {
   const body: Record<GlyphKind, ReactNode> = {
@@ -445,15 +448,16 @@ function Glyph({ kind }: { kind: GlyphKind }) {
       </g>
     ),
     ancestor: <rect className="eg-ancestor eg-stroke-hard" x="13" y="5" width="8" height="8" />,
+    "ancestor-amber": <rect className="eg-ancestor eg-stroke-cluster" x="13" y="5" width="8" height="8" />,
     cluster: (
       <>
-        <path className="eg-hull" d="M1 1H33V17H1Z" />
+        <path className="eg-hull" d="M0 0H34V18H0Z" />
         <g className="eg-line eg-creation eg-tone-cluster">
-          <path className="eg-stroke" d="M10 5H24V13H10M24 9H20" />
+          <path className="eg-stroke" d="M9 4.5H21V13.5H9" />
         </g>
-        <circle className="eg-payer eg-fill-ink" cx="8" cy="5" r="3" />
-        <circle className="eg-payer eg-fill-ink" cx="8" cy="13" r="3" />
-        <rect className="eg-ancestor eg-stroke-cluster" x="24" y="6" width="6" height="6" />
+        <circle className="eg-payer eg-fill-ink" cx="6.5" cy="4.5" r="3.4" />
+        <circle className="eg-payer eg-fill-ink" cx="6.5" cy="13.5" r="3.4" />
+        <rect className="eg-ancestor eg-stroke-cluster" x="18" y="6" width="6" height="6" />
       </>
     ),
     flow: (
