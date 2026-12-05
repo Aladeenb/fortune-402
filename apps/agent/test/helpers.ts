@@ -405,7 +405,7 @@ export async function makeWorld(): Promise<World> {
           : undefined,
         ...deps,
       });
-      const app = createApp(cpa);
+      const app = createApp(cpa, { max: 1000, windowMs: 60_000, trustProxy: false });
       return {
         cpa,
         app,

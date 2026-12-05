@@ -57,8 +57,50 @@ function settledHeader(c: Context, settled: { transaction: string; network: stri
   c.header("Access-Control-Expose-Headers", "PAYMENT-RESPONSE");
 }
 
-export function createApp(cpa: Cpa) {
+/** How many quotes one client may ask for in a window, so one caller cannot fill the global unpaid-order cap. */
+export interface QuoteLimit {
+  max: number;
+  windowMs: number;
+  /** True when a proxy we run sits in front and appends the caller's address to `x-forwarded-for`. */
+  trustProxy: boolean;
+  now?: () => number;
+}
+
+const DEFAULT_QUOTE_LIMIT: QuoteLimit = {
+  max: 5,
+  windowMs: 10 * 60_000,
+  trustProxy: process.env.TRUST_PROXY === "1",
+};
+
+function clientOf(c: Context, trustProxy: boolean): string {
+  if (trustProxy) {
+    // The last entry is the one our own proxy added; earlier ones are whatever the caller sent.
+    const last = c.req.header("x-forwarded-for")?.split(",").pop()?.trim();
+    if (last) return last;
+  }
+  const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
+  return incoming?.socket?.remoteAddress ?? "unknown";
+}
+
+export function createApp(cpa: Cpa, quoteLimit: QuoteLimit = DEFAULT_QUOTE_LIMIT) {
   const app = new Hono();
+  const quotes = new Map<string, number[]>();
+  const now = quoteLimit.now ?? Date.now;
+
+  function takeQuoteSlot(client: string): boolean {
+    const since = now() - quoteLimit.windowMs;
+    const recent = (quotes.get(client) ?? []).filter((t) => t > since);
+    if (recent.length >= quoteLimit.max) {
+      quotes.set(client, recent);
+      return false;
+    }
+    recent.push(now());
+    quotes.set(client, recent);
+    if (quotes.size > 10_000) {
+      for (const [key, times] of quotes) if (times.every((t) => t <= since)) quotes.delete(key);
+    }
+    return true;
+  }
 
   app.onError((err, c) => {
     if (/^\/(orders|reports)(\/|$)/.test(c.req.path)) privateResponse(c);
@@ -77,6 +119,9 @@ export function createApp(cpa: Cpa) {
       body = await c.req.json();
     } catch {
       throw new HttpError(400, "bad_json", "the body must be JSON");
+    }
+    if (!takeQuoteSlot(clientOf(c, quoteLimit.trustProxy))) {
+      throw new HttpError(429, "too_many_quotes", "too many quotes from this address; pay or wait for one to expire");
     }
     const res = await cpa.createOrder(body);
     privateResponse(c);
