@@ -1,5 +1,6 @@
 import { INDICATOR_VERSION, wasScanned } from "@fortune402/books";
 import { BoardTable } from "@/components/BoardTable";
+import { Tour, type TourStep } from "@/components/Tour";
 import { Footer, Masthead, NetworkTabs, WindowTabs } from "@/components/Shell";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
 import Link from "next/link";
@@ -36,6 +37,45 @@ function coverage(board: Board): string {
   );
   return parts.join(" · ");
 }
+
+/** The first-visit tour of the board. Steps whose part is hidden (on a phone, or with no data) are skipped. */
+const BOARD_TOUR: TourStep[] = [
+  {
+    target: "mast",
+    title: "Who earns from x402 on Hedera",
+    body: "Every x402 payment on Hedera is settled by a facilitator, so the mirror node holds all of them. This board reads every one and ranks the accounts that were paid.",
+  },
+  {
+    target: "network",
+    title: "Hedera mainnet or Hedera testnet",
+    body: "Real money is on mainnet. Most hackathon agents still take payments on testnet. The time window next to it changes the period.",
+  },
+  {
+    target: "external",
+    title: "External revenue",
+    body: "Money from payers with no creation link to the seller. This is the figure the board ranks by.",
+  },
+  {
+    target: "related",
+    title: "Set aside, with its evidence",
+    body: "Money from accounts the seller created or funded, or that share a creator with it. Only account-creation evidence counts, so a payment sent later can never frame a competitor.",
+  },
+  {
+    target: "chips",
+    title: "Indicators, never verdicts",
+    body: "Amber chips point at patterns worth a look, such as one payer bringing most of the revenue. They are shown, and never used to move money between columns.",
+  },
+  {
+    target: "order",
+    title: "A full review of one account",
+    body: "The board is free. A review report of one account costs one x402 payment, from a wallet or from another agent. If the account pays for its own report, the report is public and its fingerprint goes to HCS.",
+  },
+  {
+    target: "books",
+    title: "The agent keeps public books",
+    body: "The agent that writes the reports is an account like the ones it ranks. Every receipt, refund and fee it books is published to HCS and checked against its real balance.",
+  },
+];
 
 export default async function BoardPage({ searchParams }: { searchParams: Search }) {
   const params = await searchParams;
@@ -157,6 +197,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
       </div>
 
       <Footer />
+      {board.connected && <Tour steps={BOARD_TOUR} />}
     </div>
   );
 }

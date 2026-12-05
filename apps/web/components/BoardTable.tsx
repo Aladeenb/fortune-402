@@ -152,14 +152,18 @@ export function BoardTable({ network, window: win, rows }: Props) {
               <tr>
                 <th className="l">#</th>
                 <th className="l">Agent</th>
-                <th>External revenue</th>
-                <th className="wide-only">Related-party or self-test</th>
+                <th data-tour="external">External revenue</th>
+                <th className="wide-only" data-tour="related">
+                  Related-party or self-test
+                </th>
                 <th className="wide-only mid-hide">Paid out</th>
                 <th title="Independent payers: a cluster of payers created by one account counts as one">
                   {/* The long word sets this column's width; it goes where Paid out goes. */}
                   <span className="wide-only mid-hide">Independent </span>payers
                 </th>
-                <th className="l wide-only">Indicators</th>
+                <th className="l wide-only" data-tour="chips">
+                  Indicators
+                </th>
               </tr>
             </thead>
             <tbody>
