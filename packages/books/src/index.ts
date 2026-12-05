@@ -7,6 +7,7 @@ export * from "./ancestry";
 export * from "./links";
 export * from "./clusters";
 export * from "./books";
+export * from "./indicators";
 export * from "./snapshot";
 export * from "./canonical";
 export * from "./evidence";

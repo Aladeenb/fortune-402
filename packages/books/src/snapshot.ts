@@ -14,6 +14,8 @@ import { buildBooks, valuedAssets } from "./books";
 import { payerClusters } from "./clusters";
 import type { PayerCluster } from "./clusters";
 import { nanosToTs, tsToNanos } from "./ids";
+import { INDICATOR_VERSION, flowIndicators, flowsFromCounterparties } from "./indicators";
+import type { AccountIndicators, CounterpartyFlows } from "./indicators";
 import { INTERMEDIARIES, INTERMEDIARY_LIST_VERSION } from "./intermediaries";
 import type { Intermediary } from "./intermediaries";
 import { hardLinksIndexed, isRelated, provenanceIndex } from "./links";
@@ -59,6 +61,12 @@ export interface SnapshotAccount {
   clusters?: PayerCluster[];
   /** Most payments first. */
   counterparties: SnapshotCounterparty[];
+  /**
+   * Indicators R4 and R2 (`flowIndicators`). Display only: nothing in `rows` or in the
+   * ranking reads them. Absent when there is nothing to show, and in a snapshot written
+   * before indicators existed; `windowIndicators` computes them for such a snapshot.
+   */
+  indicators?: AccountIndicators;
 }
 
 export interface SnapshotWindow {
@@ -87,6 +95,12 @@ export interface Snapshot {
   generatedAt: string;
   ruleVersion: string;
   intermediaryListVersion: string;
+  /**
+   * Version of the indicator definitions and thresholds behind `accounts[].indicators`.
+   * Not a rule version: indicators move no revenue. Absent in a snapshot written before
+   * indicators existed.
+   */
+  indicatorVersion?: string;
   networks: Record<Network, SnapshotNetwork>;
 }
 
@@ -201,7 +215,23 @@ export function buildWindow(
     }
     accounts[row.accountId] = { links: counterparties.flatMap((c) => c.links), clusters, counterparties };
   }
+  // Display only, and computed after the rows: nothing above reads it.
+  const indicators = windowIndicators(accounts, network, intermediaries);
+  for (const [accountId, found] of Object.entries(indicators)) accounts[accountId]!.indicators = found;
   return { start, end, rows, accounts };
+}
+
+/**
+ * Indicators R4 and R2 for every account of one window, from the counterparties the
+ * window holds. `buildWindow` stores the result; a reader holding a snapshot written
+ * before indicators existed calls this to get the same thing.
+ */
+export function windowIndicators(
+  accounts: Readonly<Record<AccountId, CounterpartyFlows>>,
+  network: Network,
+  intermediaries: ReadonlyArray<Intermediary> = INTERMEDIARIES,
+): Record<AccountId, AccountIndicators> {
+  return flowIndicators(flowsFromCounterparties(accounts), network, intermediaries);
 }
 
 export function buildSnapshotNetwork(
@@ -235,6 +265,7 @@ export function buildSnapshot(input: SnapshotInput, options: BuildSnapshotOption
     generatedAt: (options.generatedAt ?? new Date()).toISOString(),
     ruleVersion: RULE_VERSION,
     intermediaryListVersion: INTERMEDIARY_LIST_VERSION,
+    indicatorVersion: INDICATOR_VERSION,
     networks: {
       testnet: buildSnapshotNetwork("testnet", input, options),
       mainnet: buildSnapshotNetwork("mainnet", input, options),
