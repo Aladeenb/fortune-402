@@ -15,6 +15,8 @@ import { Ext } from "./Ext";
 
 /** Rows whose figures roll when they change. A 300-row board froze for seconds with all of them rolling. */
 const ROLLING_ROWS = 40;
+/** Indicator chips shown before "+N more". */
+const CHIPS_SHOWN = 2;
 
 /** Below this width the account detail opens in a drawer instead of a new page. */
 const NARROW = "(max-width: 720px)";
@@ -52,6 +54,8 @@ interface Props {
 export function BoardTable({ network, window: win, rows }: Props) {
   const [selected, setSelected] = useState<BoardRow | null>(null);
   const [open, setOpen] = useState(false);
+  /** Rows whose chips were all opened. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   const [detail, setDetail] = useState<Detail | null>(null);
 
   const keyOf = (accountId: string) => `${network}/${accountId}/${win}`;
@@ -148,14 +152,18 @@ export function BoardTable({ network, window: win, rows }: Props) {
               <tr>
                 <th className="l">#</th>
                 <th className="l">Agent</th>
-                <th>External revenue</th>
-                <th className="wide-only">Related-party or self-test</th>
+                <th data-tour="external">External revenue</th>
+                <th className="wide-only" data-tour="related">
+                  Related-party or self-test
+                </th>
                 <th className="wide-only mid-hide">Paid out</th>
                 <th title="Independent payers: a cluster of payers created by one account counts as one">
                   {/* The long word sets this column's width; it goes where Paid out goes. */}
                   <span className="wide-only mid-hide">Independent </span>payers
                 </th>
-                <th className="l wide-only">Indicators</th>
+                <th className="l wide-only" data-tour="chips">
+                  Indicators
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -180,10 +188,18 @@ export function BoardTable({ network, window: win, rows }: Props) {
                         row,
                         "agent",
                         <>
-                          <strong dir="auto" title={name ?? undefined}>
-                            {name ?? "unclaimed"}
-                          </strong>
-                          <span className="id">{books.accountId}</span>
+                          {/* An account with no claimed name is known by its id; a bold "unclaimed"
+                              on every row said nothing and hid the one thing that tells rows apart. */}
+                          {name ? (
+                            <>
+                              <strong dir="auto" title={name}>
+                                {name}
+                              </strong>
+                              <span className="id">{books.accountId}</span>
+                            </>
+                          ) : (
+                            <strong className="acct">{books.accountId}</strong>
+                          )}
                         </>,
                       )}
                       <span className="id">
@@ -205,6 +221,17 @@ export function BoardTable({ network, window: win, rows }: Props) {
                           clustered
                         </span>
                       )}
+                      {/* The related-party column does not fit a phone; what it says still must. */}
+                      {!isZero(related) && (
+                        <span className="sub-line aside narrow-only" title="Paid by related parties or self-tests. Not counted above.">
+                          {moneyParts(network, related).map((part, n) => (
+                            <span key={part.key}>
+                              <span className="amt">{n > 0 ? `+ ${part.text}` : part.text}</span>{" "}
+                            </span>
+                          ))}
+                          set aside
+                        </span>
+                      )}
                     </td>
                     <td className={isZero(related) ? "dim wide-only" : "neg wide-only"}>
                       <Figure parts={moneyParts(network, related)} />
@@ -217,9 +244,28 @@ export function BoardTable({ network, window: win, rows }: Props) {
                     </td>
                     <td className="l wide-only">
                       <span className="chips">
-                        {rowChips(row).map((chip) => (
-                          <ChipTip key={chip.key} chip={chip} />
-                        ))}
+                        {(() => {
+                          // Two chips and a count keep every row one line high; the rest open on request.
+                          const chips = rowChips(row);
+                          const all = unfolded.has(books.accountId) || chips.length <= CHIPS_SHOWN + 1;
+                          return (
+                            <>
+                              {(all ? chips : chips.slice(0, CHIPS_SHOWN)).map((chip) => (
+                                <ChipTip key={chip.key} chip={chip} />
+                              ))}
+                              {!all && (
+                                <button
+                                  type="button"
+                                  className="chip more"
+                                  aria-label={`Show ${chips.length - CHIPS_SHOWN} more indicators`}
+                                  onClick={() => setUnfolded((u) => new Set(u).add(books.accountId))}
+                                >
+                                  +{chips.length - CHIPS_SHOWN} more
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
                         {evidence && (
                           <Ext href={hashscanTx(network, evidence.evidenceTs)} className="quiet">
                             creation evidence ↗
@@ -250,7 +296,7 @@ export function BoardTable({ network, window: win, rows }: Props) {
                 <Drawer.Content className="drawer-content">
                   <div className="drawer-head">
                     <Drawer.Title className="drawer-title" dir="auto">
-                      {selectedName ?? "unclaimed"}
+                      {selectedName ?? selected.books.accountId}
                     </Drawer.Title>
                     <Drawer.Description className="drawer-sub">
                       {network} ·{" "}

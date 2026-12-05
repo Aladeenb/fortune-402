@@ -161,7 +161,7 @@
 }
 
 .seg input:active:not(:checked):not(:disabled) + span {
-  background: rgba(23, 21, 15, 0.12);
+  background: rgba(20, 19, 15, 0.12);
 }
 
 .seg input:focus-visible + span {
@@ -407,7 +407,7 @@
 /* Totals in the agent's books: a signed figure per asset. */
 td .line.in,
 dd .line.in {
-  color: var(--green);
+  color: var(--ext);
   font-weight: 600;
 }
 
@@ -516,5 +516,185 @@ table.ledger td.wrap-ok {
 @media (prefers-reduced-motion: reduce) {
   .steps li {
     transition: none;
+  }
+}
+
+/* Paying with a wallet: connect, then one main button with the exact price on it. */
+.wallet-pay {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.wallet-line,
+.hint-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.wallet-line .mono {
+  color: var(--ink);
+}
+
+.wallet-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--aside);
+  background: var(--soft);
+  font-size: 13.5px;
+}
+
+/* A text-sized action inside a sentence. */
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link-btn[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Guided tour. The lit element keeps its place; the rest of the page dims around it. */
+.tour-spot {
+  position: fixed;
+  z-index: 60;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px var(--aside),
+    0 0 0 9999px rgba(20, 19, 15, 0.42);
+  pointer-events: none;
+  /* Moving between two parts already on screen: ease-in-out (docs/DESIGN.md). */
+  transition:
+    top var(--arrive) var(--ease-in-out),
+    left var(--arrive) var(--ease-in-out),
+    width var(--arrive) var(--ease-in-out),
+    height var(--arrive) var(--ease-in-out);
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 61;
+  top: 50%;
+  left: 50%;
+  width: min(340px, calc(100vw - 24px));
+  padding: 16px 16px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 12px 32px rgba(20, 19, 15, 0.22);
+  animation: tour-in var(--arrive) var(--ease-out);
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.tour-count {
+  margin: 0 0 4px;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--aside);
+}
+
+.tour-title {
+  margin: 0 0 6px;
+  font: 700 19px/1.2 var(--serif);
+}
+
+.tour-body {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour-actions .push {
+  flex: 1;
+}
+
+.tour-actions .link-btn {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The once-only offer: small, in a corner, and gone for good with one press. */
+.tour-offer {
+  position: fixed;
+  z-index: 50;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 6px 20px rgba(20, 19, 15, 0.16);
+  overflow: hidden;
+  animation: tour-in var(--arrive) var(--ease-out);
+}
+
+.tour-offer button {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 13.5px/1 var(--sans);
+  cursor: pointer;
+}
+
+.tour-offer-go {
+  padding: 11px 6px 11px 16px;
+}
+
+.tour-offer-go strong {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--aside);
+  text-underline-offset: 3px;
+}
+
+.tour-offer-close {
+  padding: 0 14px 0 8px;
+  font-size: 18px !important;
+  color: var(--muted) !important;
+}
+
+@media (max-width: 720px) {
+  /* On a phone the card sits at the bottom, clear of the lit element and of the thumb's reach. */
+  .tour-card {
+    top: auto !important;
+    left: 12px !important;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot {
+    transition: none;
+  }
+
+  .tour-card,
+  .tour-offer {
+    animation: none;
   }
 }
