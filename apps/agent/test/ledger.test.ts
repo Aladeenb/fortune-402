@@ -420,6 +420,60 @@ describe("refunds", () => {
     expect(ledgerMessages().filter((m) => m.kind === "refund")).toHaveLength(1);
   });
 
+  // What happened on Hedera testnet on Dec 5: a second instance of the agent, with its own
+  // database, took two orders and had the shared signer refund them. This database holds
+  // neither order, so the payments were unsolicited and the refunds matched nothing.
+  it("books a signer refund of a payment it has no order for, against that payment", async () => {
+    seedAccount(w.mirror);
+    const paidTs = at(700);
+    w.mirror.chain.push(sendIn(paidTs, PAYER_A, Number(PRICE)), sendOut(at(800), PAYER_A, Number(PRICE), `f402 refund ${paidTs}`));
+    go(HOUR + 600);
+    await pass();
+    const l = await ledger();
+    expect(l.entries.map((e: { kind: string; amount_raw: string; counterparty: string | null }) => [e.kind, e.amount_raw, e.counterparty])).toEqual([
+      ["capital", SEED, FUNDER],
+      ["unsolicited", PRICE, PAYER_A],
+      ["refund", PRICE, PAYER_A],
+      ["fees", "221052", null],
+    ]);
+    expect(l.entries[2]).toMatchObject({ ts: paidTs, event_ts: at(800), order: null });
+    expect(l.reconciliation).toMatchObject({ status: "ok", unexplained: [] });
+    // Money handed back, not revenue returned.
+    expect(l.summary[0]).toMatchObject({ unsolicited_raw: "0", returned_raw: PRICE, refunds_raw: "0", revenue_raw: "0" });
+  });
+
+  it("does not book such a refund when amount or recipient differ from the payment", async () => {
+    seedAccount(w.mirror);
+    const paidTs = at(700);
+    w.mirror.chain.push(
+      sendIn(paidTs, PAYER_A, Number(PRICE)),
+      sendOut(at(800), PAYER_A, Number(PRICE) + 1, `f402 refund ${paidTs}`),
+      sendOut(at(900), STRANGER, Number(PRICE), `f402 refund ${paidTs}`),
+    );
+    go(HOUR + 600);
+    await pass();
+    const l = await ledger();
+    expect(await count("ledger_entries", "kind = 'refund'")).toBe(0);
+    expect(l.reconciliation.status).toBe("mismatch");
+    expect(l.reconciliation.unexplained.map((u: { consensus_ts: string }) => u.consensus_ts)).toEqual([at(800), at(900)]);
+  });
+
+  it("books one such refund per payment, and shows a second transfer as unexplained", async () => {
+    seedAccount(w.mirror);
+    const paidTs = at(700);
+    w.mirror.chain.push(
+      sendIn(paidTs, PAYER_A, Number(PRICE)),
+      sendOut(at(800), PAYER_A, Number(PRICE), `f402 refund ${paidTs}`),
+      sendOut(at(900), PAYER_A, Number(PRICE), `f402 refund ${paidTs}`),
+    );
+    go(HOUR + 600);
+    await pass();
+    await pass();
+    const l = await ledger();
+    expect(await count("ledger_entries", "kind = 'refund'")).toBe(1);
+    expect(l.reconciliation.unexplained).toEqual([expect.objectContaining({ consensus_ts: at(900) })]);
+  });
+
   it("does not take a transfer for a refund because its memo says so", async () => {
     const o = await paidAndLate();
     const [row] = await rows<{ paid_consensus_ts: string }>(w.opened.db, sql`SELECT paid_consensus_ts FROM orders`);
