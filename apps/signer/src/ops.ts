@@ -10,7 +10,7 @@ import type { NetworkKeys, Provider, SignerConfig } from "./config";
 import { LedgerError, MirrorError } from "./hedera";
 import type { Ledger, Mirror } from "./hedera";
 import { dayUsage, utcDay } from "./store";
-import type { InputRecord, PendingTransfer, PublishResult, RefundRecord, StateStore, TransferState } from "./store";
+import type { InputRecord, PendingPublish, PendingTransfer, PublishResult, RefundRecord, StateStore, TransferState } from "./store";
 
 export interface OpsDeps {
   config: SignerConfig;
@@ -35,10 +35,10 @@ export class OpError extends Error {
 export const MAX_MESSAGE_BYTES = 1024;
 const MAX_MEMO_BYTES = 100;
 /**
- * After a transaction id stops being valid we wait this long for the mirror node to catch
- * up before deciding the id never reached consensus and minting a new one.
+ * A stored transaction id counts as never used only when the mirror node's newest
+ * ingested transaction is at least this far past the id's validity window.
  */
-export const EXPIRY_GRACE_MS = 60_000;
+export const MIRROR_PAST_MARGIN_MS = 10_000;
 
 const CONSENSUS_TS = /^\d{1,12}\.\d{9}$/;
 const ENTITY_ID = /^\d+\.\d+\.\d+$/;
@@ -120,7 +120,48 @@ export function createOps(deps: OpsDeps) {
     }
   }
 
+  /**
+   * True only when the mirror node itself has ingested transactions clearly later than
+   * `validUntilMs`. Our own clock is not evidence: a mirror node that is behind or
+   * partly unavailable answers "not found" for transactions that did happen.
+   */
+  async function mirrorIsPast(network: Network, validUntilMs: number): Promise<boolean> {
+    const latest = await fromMirror(() => mirror.latestConsensusTs(network));
+    if (!latest) return false;
+    return Number(latest.split(".")[0]) * 1000 > validUntilMs + MIRROR_PAST_MARGIN_MS;
+  }
+
   // --- publish ---------------------------------------------------------------------
+
+  /**
+   * Resolve a publish whose id was stored but whose outcome is unknown. Returns the
+   * result when the message is on the ledger, null when it provably never happened
+   * (the caller may send again), and throws while the answer is still open.
+   */
+  async function settlePending(network: Network, storeKey: string, pending: PendingPublish): Promise<PublishResult | null> {
+    // Read the mirror node's high-water mark first, then look the id up: if the mark is
+    // already past the window and the id is still absent, it can never appear.
+    const past = now() > pending.validUntilMs && (await mirrorIsPast(network, pending.validUntilMs));
+    const seen = await fromMirror(() => mirror.getByTransactionId(network, pending.transactionId));
+    const ok = seen.find((r) => r.result === "SUCCESS");
+    if (ok) {
+      const found = await fromMirror(() => mirror.getTopicMessage(network, ok.consensus_timestamp));
+      if (!found) throw new OpError(503, "publish_pending", "the message is on the ledger but not yet readable; retry shortly");
+      const result: PublishResult = {
+        transactionId: pending.transactionId,
+        topicId: found.topicId,
+        sequenceNumber: found.sequenceNumber,
+        consensusTimestamp: ok.consensus_timestamp,
+      };
+      store.update((s) => {
+        s.publishes[storeKey] = result;
+        delete s.pendingPublishes[storeKey];
+      });
+      return result;
+    }
+    if (seen.length > 0 || past) return null;
+    throw new OpError(503, "publish_pending", "an earlier publish with this idempotencyKey has no known outcome yet; retry shortly");
+  }
 
   async function publish(input: PublishInput): Promise<PublishResult> {
     const keys = networkOf(input.network);
@@ -146,31 +187,58 @@ export function createOps(deps: OpsDeps) {
 
     const send = async (): Promise<PublishResult> => {
       const storeKey = key === null ? null : `${network}:${key}`;
+      let reuseSlot: string | null = null;
       if (storeKey) {
-        const done = store.read().publishes[storeKey];
+        const state = store.read();
+        const done = state.publishes[storeKey];
         if (done) return done;
-      }
-      const day = utcDay(now());
-      // Count the message before sending. If we crash in between, the cap is one short
-      // for the day, which is the safe direction.
-      store.update((s) => {
-        const usage = dayUsage(s, day, network);
-        if (usage.messages >= config.dailyMessageCap) {
-          throw new OpError(429, "daily_message_cap", `daily message cap of ${config.dailyMessageCap} reached for ${network}`);
+        const pending = state.pendingPublishes[storeKey];
+        if (pending) {
+          // An earlier attempt stored this id and we never learned how it ended. Ask the
+          // mirror node; do not send again while the answer is open.
+          const settled = await settlePending(network, storeKey, pending);
+          if (settled) return settled;
+          reuseSlot = pending.day; // that attempt provably never happened; its cap slot carries over
         }
-        usage.messages += 1;
+      }
+
+      const day = reuseSlot ?? utcDay(now());
+      // Count the message and store its transaction id before sending. After a crash the
+      // id tells us whether the message went out.
+      const minted = store.update((s) => {
+        if (!reuseSlot) {
+          const usage = dayUsage(s, day, network);
+          if (usage.messages >= config.dailyMessageCap) {
+            throw new OpError(429, "daily_message_cap", `daily message cap of ${config.dailyMessageCap} reached for ${network}`);
+          }
+          usage.messages += 1;
+        }
+        const id = ledger.newTransactionId(network);
+        if (storeKey) s.pendingPublishes[storeKey] = { ...id, topicId, day };
+        return id;
       });
+
       let result: PublishResult;
       try {
-        result = await ledger.submitMessage(network, topicId, message);
+        result = await ledger.submitMessage(network, topicId, message, minted.transactionId);
       } catch (err) {
-        store.update((s) => {
-          const usage = dayUsage(s, day, network);
-          usage.messages = Math.max(0, usage.messages - 1);
-        });
+        // The slot comes back only when the network clearly refused the transaction before
+        // taking it. Anything less certain keeps the slot and the pending id.
+        if (err instanceof LedgerError && err.rejectedBeforeSubmission) {
+          store.update((s) => {
+            const usage = dayUsage(s, day, network);
+            usage.messages = Math.max(0, usage.messages - 1);
+            if (storeKey) delete s.pendingPublishes[storeKey];
+          });
+        }
         throw new OpError(502, "ledger_error", err instanceof LedgerError ? err.message : "topic message failed");
       }
-      if (storeKey) store.update((s) => void (s.publishes[storeKey] = result));
+      if (storeKey) {
+        store.update((s) => {
+          s.publishes[storeKey] = result;
+          delete s.pendingPublishes[storeKey];
+        });
+      }
       return result;
     };
     return key === null ? send() : withLock(`publish:${network}:${key}`, send);
@@ -185,8 +253,11 @@ export function createOps(deps: OpsDeps) {
    *   nothing is sent.
    * - Not there and the id is still valid: send under the same id. The network rejects a
    *   second use of an id, so a repeat cannot pay twice.
-   * - There as a failure, or not there well after the id stopped being valid: that id can
-   *   never move money. Store a new id first, then send under it.
+   * - Sent and acknowledged by the network, but not on the mirror node yet: wait. Never
+   *   a new id.
+   * - There with a failure result, or never acknowledged and the mirror node has itself
+   *   moved past the id's validity window without it: that id can never move money.
+   *   Store a new id first, then send under it.
    */
   async function drive<R extends PendingTransfer>(
     network: Network,
@@ -207,13 +278,18 @@ export function createOps(deps: OpsDeps) {
       }
     }
 
+    // Read the mirror node's high-water mark before looking the id up (see mirrorIsPast).
+    // Only a transfer the network never acknowledged can be declared expired this way.
+    const expired = now() > record.validUntilMs;
+    const provablyExpired =
+      record.state === "prepared" && expired && (await mirrorIsPast(network, record.validUntilMs));
+
     const seen = await fromMirror(() => mirror.getByTransactionId(network, record.transactionId));
     if (seen.some((r) => r.result === "SUCCESS")) return save((r) => void (r.state = "confirmed"));
 
     let current = record;
-    const failedOnLedger = seen.length > 0;
-    const msPastValidity = now() - record.validUntilMs;
-    if (failedOnLedger || msPastValidity > EXPIRY_GRACE_MS) {
+    const failedOnLedger = seen.length > 0; // the mirror node shows the id with a failure result
+    if (failedOnLedger || provablyExpired) {
       const minted = ledger.newTransactionId(network);
       current = save((r) => {
         r.retiredIds.push(r.transactionId);
@@ -221,9 +297,12 @@ export function createOps(deps: OpsDeps) {
         r.validUntilMs = minted.validUntilMs;
         r.state = "prepared";
       });
-    } else if (msPastValidity > 0) {
-      const wait = Math.ceil((EXPIRY_GRACE_MS - msPastValidity) / 1000);
-      throw new OpError(503, "awaiting_expiry", `the stored transaction id just expired; retry in ${wait} s`);
+    } else if (record.state === "submitted") {
+      // The network took this transfer. Absence from the mirror node is not evidence of
+      // failure, so wait for it to appear, however long that takes. Never a new id.
+      return record;
+    } else if (expired) {
+      throw new OpError(503, "awaiting_expiry", "the stored transaction id expired; waiting for the mirror node to pass its validity window before replacing it");
     }
 
     try {
@@ -268,7 +347,13 @@ export function createOps(deps: OpsDeps) {
       if (!record) throw new OpError(422, "payment_not_found", "the mirror node has no transaction at that timestamp");
       if (records.length > 1) throw new OpError(422, "payment_ambiguous", "more than one record at that timestamp");
 
-      const match = matchSettlement(record, txIdAccount(record.transaction_id), network);
+      // Only a payment settled by a known x402 facilitator is refundable. Anyone can send
+      // us money in a transaction of their own making; that is not an order payment.
+      const feePayer = txIdAccount(record.transaction_id);
+      if (!keys.facilitators.includes(feePayer)) {
+        throw new OpError(422, "payment_not_from_facilitator", "that transaction was not paid for by a configured facilitator");
+      }
+      const match = matchSettlement(record, feePayer, network);
       if (!match.ok) {
         if (match.reason === "not_success") throw new OpError(422, "payment_not_success", `payment ${match.detail}`);
         throw new OpError(422, "payment_ambiguous", `payment is not one clean debit and credit: ${match.detail}`);
@@ -277,6 +362,12 @@ export function createOps(deps: OpsDeps) {
       if (payment.payee !== us) throw new OpError(422, "payment_not_to_us", `that payment did not credit ${us}`);
       if (payment.payer === us || !ENTITY_ID.test(payment.payer)) {
         throw new OpError(422, "payment_ambiguous", "the paying account could not be determined");
+      }
+
+      // HBAR and the network's USDC only. An arbitrary token could carry custom fees that
+      // make a refund cost more than its face amount.
+      if (!keys.refundableAssets.includes(payment.asset)) {
+        throw new OpError(422, "asset_not_refundable", `asset ${payment.asset} is not on the refundable list for ${network}`);
       }
 
       const amount = BigInt(payment.amountRaw);

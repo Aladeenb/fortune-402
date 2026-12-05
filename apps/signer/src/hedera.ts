@@ -39,8 +39,12 @@ export interface TransferRequest {
 }
 
 export interface Ledger {
-  /** Submit one HCS message, signed with the submit key and paid for by the CPA account. */
-  submitMessage(network: Network, topicId: string, message: string): Promise<PublishResult>;
+  /**
+   * Submit one HCS message under a fixed transaction id, signed with the submit key and
+   * paid for by the CPA account. Throws LedgerError; its `rejectedBeforeSubmission` says
+   * whether the network clearly refused the transaction before taking it.
+   */
+  submitMessage(network: Network, topicId: string, message: string, transactionId: string): Promise<PublishResult>;
   /** A fresh transaction id paid for by the CPA account. Nothing is sent. */
   newTransactionId(network: Network): MintedId;
   /**
@@ -56,9 +60,25 @@ export interface Mirror {
   getByTimestamp(network: Network, consensusTs: string): Promise<MirrorTransaction[]>;
   /** Records under a transaction id (SDK or mirror form). Empty when the mirror node has none. */
   getByTransactionId(network: Network, transactionId: string): Promise<MirrorTransaction[]>;
+  /**
+   * Consensus timestamp of the newest transaction the mirror node has ingested, or null
+   * when it cannot say. An empty answer for a transaction id proves nothing unless this
+   * is already past the id's validity window.
+   */
+  latestConsensusTs(network: Network): Promise<string | null>;
+  /** The topic message at a consensus timestamp, or null when there is none. */
+  getTopicMessage(network: Network, consensusTs: string): Promise<{ topicId: string; sequenceNumber: string } | null>;
 }
 
-export class LedgerError extends Error {}
+export class LedgerError extends Error {
+  constructor(
+    message: string,
+    /** True only when a node refused the transaction at precheck, so it cannot reach consensus from that attempt. */
+    readonly rejectedBeforeSubmission = false,
+  ) {
+    super(message);
+  }
+}
 export class MirrorError extends Error {}
 
 /** "0.0.X@seconds.nanos" (SDK) to "0.0.X-seconds-nanos" (mirror node). */
@@ -88,13 +108,22 @@ export class HttpMirror implements Mirror {
   ) {}
 
   private async get(network: Network, path: string): Promise<MirrorTransaction[]> {
+    const body = await this.getJson(network, path);
+    if (body === null) return [];
+    const list = (body as { transactions?: unknown }).transactions;
+    if (!Array.isArray(list)) throw new MirrorError("mirror node answer has no transactions list");
+    return list as MirrorTransaction[];
+  }
+
+  /** The parsed body, or null on 404. */
+  private async getJson(network: Network, path: string): Promise<object | null> {
     let res: Response;
     try {
       res = await this.fetchFn(`${this.urls[network]}${path}`, { signal: AbortSignal.timeout(this.timeoutMs) });
     } catch {
       throw new MirrorError("mirror node could not be reached");
     }
-    if (res.status === 404) return [];
+    if (res.status === 404) return null;
     if (!res.ok) throw new MirrorError(`mirror node answered ${res.status}`);
     let body: unknown;
     try {
@@ -102,9 +131,26 @@ export class HttpMirror implements Mirror {
     } catch {
       throw new MirrorError("mirror node sent a body that is not JSON");
     }
-    const list = (body as { transactions?: unknown } | null)?.transactions;
-    if (!Array.isArray(list)) throw new MirrorError("mirror node answer has no transactions list");
-    return list as MirrorTransaction[];
+    if (typeof body !== "object" || body === null) throw new MirrorError("mirror node sent an unexpected body");
+    return body;
+  }
+
+  async latestConsensusTs(network: Network): Promise<string | null> {
+    const list = await this.get(network, "/api/v1/transactions?order=desc&limit=1");
+    const ts = list[0]?.consensus_timestamp;
+    return typeof ts === "string" && /^\d+\.\d{9}$/.test(ts) ? ts : null;
+  }
+
+  async getTopicMessage(network: Network, consensusTs: string): Promise<{ topicId: string; sequenceNumber: string } | null> {
+    if (!/^\d+\.\d{9}$/.test(consensusTs)) throw new MirrorError("not a consensus timestamp");
+    const body = (await this.getJson(network, `/api/v1/topics/messages/${consensusTs}`)) as
+      | { topic_id?: unknown; sequence_number?: unknown }
+      | null;
+    if (!body) return null;
+    if (typeof body.topic_id !== "string" || typeof body.sequence_number !== "number") {
+      throw new MirrorError("mirror node topic message has no sequence number");
+    }
+    return { topicId: body.topic_id, sequenceNumber: String(body.sequence_number) };
   }
 
   getByTimestamp(network: Network, consensusTs: string): Promise<MirrorTransaction[]> {
@@ -162,18 +208,22 @@ export class SdkLedger implements Ledger {
     return Hbar.fromTinybars(this.maxFeeTinybar.toString());
   }
 
-  async submitMessage(network: Network, topicId: string, message: string): Promise<PublishResult> {
+  async submitMessage(network: Network, topicId: string, message: string, transactionId: string): Promise<PublishResult> {
     const keys = this.keys(network);
-    if (!keys.submitKey) throw new LedgerError(`${network} has no submit key`);
+    if (!keys.submitKey) throw new LedgerError(`${network} has no submit key`, true);
     const client = this.client(network);
+    let taken = false;
     try {
       const tx = await new TopicMessageSubmitTransaction()
+        .setTransactionId(TransactionId.fromString(transactionId))
+        .setTransactionValidDuration(VALID_SECONDS)
         .setTopicId(topicId)
         .setMessage(message)
         .setMaxTransactionFee(this.maxFee())
         .freezeWith(client)
         .sign(keys.submitKey);
       const response = await tx.execute(client);
+      taken = true;
       const record = await response.getRecord(client);
       const ts = record.consensusTimestamp;
       return {
@@ -183,7 +233,10 @@ export class SdkLedger implements Ledger {
         consensusTimestamp: `${ts.seconds.toString()}.${ts.nanos.toString().padStart(9, "0")}`,
       };
     } catch (err) {
-      throw new LedgerError(`topic message failed: ${statusName(err)}`);
+      // Only a precheck refusal of the transaction itself is a clear "not sent". A failure
+      // while fetching the record, or a duplicate id, leaves the outcome open.
+      const refused = !taken && err instanceof PrecheckStatusError && !isDuplicate(err);
+      throw new LedgerError(`topic message failed: ${statusName(err)}`, refused);
     }
   }
 

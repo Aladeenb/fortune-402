@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { VALID_SECONDS } from "../src/hedera";
-import { EXPIRY_GRACE_MS } from "../src/ops";
+import { MIRROR_PAST_MARGIN_MS } from "../src/ops";
 import { JsonFileStore, StateError } from "../src/store";
 import {
   FACILITATOR,
@@ -13,6 +13,7 @@ import {
   PAYER,
   PAYMENT_TS,
   REPORT_TOPIC,
+  START_MS,
   TOKEN_ID,
   US,
 } from "./helpers";
@@ -125,7 +126,54 @@ describe("publish", () => {
     const failed = await h.post("/ops/publish", publish({ idempotencyKey: "k" }));
     expect(failed.status).toBe(502);
     expect(failed.body.error).toContain("INSUFFICIENT_PAYER_BALANCE");
+    expect(h.store.read().pendingPublishes).toEqual({});
     expect((await h.post("/ops/publish", publish({ idempotencyKey: "k" }))).status).toBe(200);
+  });
+
+  it("success_unclear_publish_keeps_its_slot_and_is_resolved_from_the_mirror_node", async () => {
+    const h = harness({ config: { dailyMessageCap: 1 } });
+    h.ledger.failNext = "TIMEOUT"; // the network took the message, then the call failed
+    expect((await h.post("/ops/publish", publish({ idempotencyKey: "k" }))).status).toBe(502);
+    const id = h.ledger.minted[0]!;
+    // The id was stored before the send, and the cap slot was not given back.
+    expect(h.store.read().pendingPublishes["testnet:k"]?.transactionId).toBe(id);
+    expect(h.ledger.messages[0]?.transactionId).toBe(id);
+    expect((await h.post("/ops/publish", publish())).body.code).toBe("daily_message_cap");
+
+    // Retrying does not send again while the outcome is unknown.
+    const retry = await h.post("/ops/publish", publish({ idempotencyKey: "k" }));
+    expect(retry.status).toBe(503);
+    expect(retry.body.code).toBe("publish_pending");
+
+    // Once the mirror node shows it, the retry answers from the ledger.
+    h.mirror.showTransaction(id);
+    h.mirror.topicMessages.set("1796472100.000000001", { topicId: REPORT_TOPIC, sequenceNumber: "7" });
+    const done = await h.post("/ops/publish", publish({ idempotencyKey: "k" }));
+    expect(done.body).toEqual({ transactionId: id, topicId: REPORT_TOPIC, sequenceNumber: "7", consensusTimestamp: "1796472100.000000001" });
+    expect((await h.post("/ops/publish", publish({ idempotencyKey: "k" }))).body).toEqual(done.body);
+    expect(h.store.read().pendingPublishes).toEqual({});
+    expect(h.ledger.messages).toHaveLength(1);
+    expect(h.ledger.minted).toHaveLength(1);
+  });
+
+  it("success_pending_publish_is_sent_again_only_when_it_provably_never_happened", async () => {
+    // Crash right after the id was stored: nothing was sent.
+    const h = harness({ config: { dailyMessageCap: 1 } });
+    h.ledger.failNext = "TIMEOUT";
+    await h.post("/ops/publish", publish({ idempotencyKey: "k" }));
+    h.ledger.messages.length = 0; // in this story the message never reached the network
+    const first = h.ledger.minted[0];
+
+    h.clock.advance(3600_000); // our clock alone is not enough
+    expect((await h.post("/ops/publish", publish({ idempotencyKey: "k" }))).body.code).toBe("publish_pending");
+    expect(h.ledger.messages).toHaveLength(0);
+
+    h.mirror.caughtUpTo(h.clock);
+    const res = await h.post("/ops/publish", publish({ idempotencyKey: "k" }));
+    expect(res.status).toBe(200); // reuses the slot it already counted, despite the cap of 1
+    expect(res.body.transactionId).not.toBe(first);
+    expect(h.ledger.messages.map((m) => m.transactionId)).toEqual([res.body.transactionId]);
+    expect(h.store.read().pendingPublishes).toEqual({});
   });
 
   it("fail_over_daily_cap_until_the_next_utc_day", async () => {
@@ -244,7 +292,7 @@ describe("refund prepare", () => {
         ],
       }),
     );
-    expect((await h.post("/ops/refund", refund)).body.code).toBe("payment_ambiguous");
+    expect((await h.post("/ops/refund", refund)).body.code).toBe("payment_not_from_facilitator");
     // A plain transfer to us that the sender paid for is not an x402 settlement.
     h.mirror.addPayment(
       hbarPayment({
@@ -256,7 +304,56 @@ describe("refund prepare", () => {
         ],
       }),
     );
-    expect((await h.post("/ops/refund", refund)).body.code).toBe("payment_ambiguous");
+    expect((await h.post("/ops/refund", refund)).body.code).toBe("payment_not_from_facilitator");
+    expect(h.ledger.minted).toHaveLength(0);
+  });
+
+  it("fail_clean_payment_settled_by_an_account_that_is_not_a_facilitator", async () => {
+    // Shaped exactly like a settlement, but an attacker's own account paid the fee.
+    const h = harness();
+    h.mirror.addPayment(
+      hbarPayment({
+        transaction_id: "0.0.6666-1796471990-000000001",
+        transfers: [
+          { account: "0.0.6666", amount: -100_000 },
+          { account: "0.0.98", amount: 100_000 },
+          { account: PAYER, amount: -200_000_000 },
+          { account: US, amount: 200_000_000 },
+        ],
+      }),
+    );
+    const res = await h.post("/ops/refund", refund);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("payment_not_from_facilitator");
+    expect(h.ledger.minted).toHaveLength(0);
+  });
+
+  it("success_default_facilitators_and_refundable_assets_per_network", () => {
+    const keys = harness({ env: { SIGNER_TESTNET_FACILITATORS: "" } }).config.networks.testnet!;
+    expect(keys.facilitators).toEqual(["0.0.7162784", "0.0.9185802", "0.0.9839454"]);
+    expect(keys.refundableAssets).toEqual(["0.0.0", "0.0.429274"]);
+    expect(() => harness({ env: { SIGNER_TESTNET_FACILITATORS: US } })).toThrow(/own account/);
+    expect(() => harness({ env: { SIGNER_TESTNET_FACILITATORS: "abc" } })).toThrow(/account ids/);
+  });
+
+  it("fail_token_that_is_not_on_the_refundable_list", async () => {
+    // For example a token with custom fees that would make the refund cost more than it returns.
+    const h = harness();
+    h.mirror.addPayment(
+      hbarPayment({
+        transfers: [
+          { account: FACILITATOR, amount: -100_000 },
+          { account: "0.0.98", amount: 100_000 },
+        ],
+        token_transfers: [
+          { token_id: "0.0.777777", account: PAYER, amount: -100 },
+          { token_id: "0.0.777777", account: US, amount: 100 },
+        ],
+      }),
+    );
+    const res = await h.post("/ops/refund", refund);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("asset_not_refundable");
     expect(h.ledger.minted).toHaveLength(0);
   });
 
@@ -364,9 +461,10 @@ describe("refund submit", () => {
     expect(h.ledger.transfers).toHaveLength(0);
   });
 
-  it("success_expired_unseen_id_is_replaced_then_sent", async () => {
+  it("success_unsent_id_is_replaced_once_the_mirror_node_is_past_its_window", async () => {
     const { h, id } = await prepared();
-    h.clock.advance(VALID_SECONDS * 1000 + EXPIRY_GRACE_MS + 1);
+    h.clock.advance(VALID_SECONDS * 1000 + MIRROR_PAST_MARGIN_MS + 1000);
+    h.mirror.caughtUpTo(h.clock);
     const res = await h.post("/ops/refund/submit", refund);
     expect(res.body.state).toBe("submitted");
     expect(res.body.refundTransactionId).not.toBe(id);
@@ -377,9 +475,58 @@ describe("refund submit", () => {
     expect(record?.to).toBe(PAYER);
   });
 
+  it("fail_empty_mirror_answer_alone_never_replaces_an_id", async () => {
+    // Our clock says the id expired long ago, but the mirror node is behind (or cannot
+    // say how far it has got). "Not found" proves nothing, so no new id and no send.
+    const { h, id } = await prepared();
+    h.clock.advance(3600_000);
+    for (const latest of [null, `${Math.floor((h.clock.ms - 3600_000) / 1000)}.000000000`]) {
+      h.mirror.latest = latest;
+      const res = await h.post("/ops/refund/submit", refund);
+      expect(res.status).toBe(503);
+      expect(res.body.code).toBe("awaiting_expiry");
+    }
+    // Just past the window is not "clearly past" either.
+    h.mirror.latest = `${Math.floor((START_MS + VALID_SECONDS * 1000 + MIRROR_PAST_MARGIN_MS) / 1000)}.000000000`;
+    expect((await h.post("/ops/refund/submit", refund)).status).toBe(503);
+    expect(h.ledger.minted).toEqual([id]);
+    expect(h.ledger.transfers).toHaveLength(0);
+  });
+
+  it("success_acknowledged_transfer_is_never_replaced_while_the_mirror_node_is_silent", async () => {
+    // The network took the refund. The mirror node then shows nothing for it, even after
+    // it has moved far past the window. Without a failure result we keep waiting.
+    const { h, id } = await prepared();
+    expect((await h.post("/ops/refund/submit", refund)).body.state).toBe("submitted");
+    h.clock.advance(24 * 3600_000);
+    h.mirror.caughtUpTo(h.clock);
+    for (let i = 0; i < 3; i++) {
+      const res = await h.post("/ops/refund/submit", refund);
+      expect(res.body).toEqual({ refundTransactionId: id, state: "submitted" });
+    }
+    expect(h.ledger.minted).toEqual([id]);
+    expect(h.ledger.transfers).toHaveLength(1);
+    // When it finally shows up, it is confirmed under the same id.
+    h.mirror.showTransaction(id);
+    expect((await h.post("/ops/refund/submit", refund)).body).toEqual({ refundTransactionId: id, state: "confirmed" });
+  });
+
+  it("success_duplicate_answer_counts_as_acknowledged", async () => {
+    // Crash after sending, before recording: the resend is answered "duplicate".
+    const { h, id } = await prepared();
+    await h.ledger.transfer("testnet", { transactionId: id, to: PAYER, asset: "0.0.0", amountRaw: "200000000", memo: "m" });
+    expect((await h.post("/ops/refund/submit", refund)).body.state).toBe("submitted");
+    h.clock.advance(3600_000);
+    h.mirror.caughtUpTo(h.clock);
+    expect((await h.post("/ops/refund/submit", refund)).body).toEqual({ refundTransactionId: id, state: "submitted" });
+    expect(h.ledger.minted).toEqual([id]);
+    expect(h.ledger.transfers).toHaveLength(1);
+  });
+
   it("success_new_id_is_stored_before_the_send", async () => {
     const { h, id } = await prepared();
-    h.clock.advance(VALID_SECONDS * 1000 + EXPIRY_GRACE_MS + 1);
+    h.clock.advance(VALID_SECONDS * 1000 + MIRROR_PAST_MARGIN_MS + 1000);
+    h.mirror.caughtUpTo(h.clock);
     h.ledger.failNext = "BUSY";
     expect((await h.post("/ops/refund/submit", refund)).status).toBe(502);
     const record = Object.values(h.store.read().refunds)[0];
@@ -392,27 +539,16 @@ describe("refund submit", () => {
     expect(h.ledger.transfers).toHaveLength(1);
   });
 
-  it("fail_just_expired_id_waits_for_the_mirror_node_instead_of_minting", async () => {
-    const { h, id } = await prepared();
-    await h.post("/ops/refund/submit", refund);
-    h.clock.advance(VALID_SECONDS * 1000 + 1000);
-    const res = await h.post("/ops/refund/submit", refund);
-    expect(res.status).toBe(503);
-    expect(res.body.code).toBe("awaiting_expiry");
-    expect(h.ledger.minted).toEqual([id]);
-    expect(h.ledger.transfers).toHaveLength(1);
-  });
-
   it("success_retired_id_that_shows_up_late_wins_and_nothing_more_is_sent", async () => {
     const { h, id } = await prepared();
-    await h.post("/ops/refund/submit", refund);
-    h.clock.advance(VALID_SECONDS * 1000 + EXPIRY_GRACE_MS + 1);
+    h.clock.advance(VALID_SECONDS * 1000 + MIRROR_PAST_MARGIN_MS + 1000);
+    h.mirror.caughtUpTo(h.clock);
     h.ledger.failNext = "BUSY"; // new id minted and stored, send fails
     await h.post("/ops/refund/submit", refund);
-    h.mirror.showTransaction(id); // the first id reached consensus after all
+    h.mirror.showTransaction(id); // the first id is on the ledger after all
     const res = await h.post("/ops/refund/submit", refund);
     expect(res.body).toEqual({ refundTransactionId: id, state: "confirmed" });
-    expect(h.ledger.transfers).toHaveLength(1);
+    expect(h.ledger.transfers).toHaveLength(0);
   });
 
   it("success_id_that_failed_on_the_ledger_is_replaced", async () => {

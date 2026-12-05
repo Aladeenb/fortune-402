@@ -127,6 +127,25 @@ describe("mirror client", () => {
     ]);
   });
 
+  it("success_reads_the_latest_timestamp_and_a_topic_message", async () => {
+    const urls: string[] = [];
+    const mirror = new HttpMirror(async (url) => {
+      urls.push(url);
+      if (url.includes("/topics/messages/")) {
+        return new Response(JSON.stringify({ topic_id: "0.0.8002", sequence_number: 3, consensus_timestamp: "5.000000001" }));
+      }
+      return new Response(JSON.stringify({ transactions: [{ consensus_timestamp: "9.000000002" }] }));
+    });
+    expect(await mirror.latestConsensusTs("testnet")).toBe("9.000000002");
+    expect(await mirror.getTopicMessage("testnet", "5.000000001")).toEqual({ topicId: "0.0.8002", sequenceNumber: "3" });
+    expect(urls).toEqual([
+      "https://testnet.mirrornode.hedera.com/api/v1/transactions?order=desc&limit=1",
+      "https://testnet.mirrornode.hedera.com/api/v1/topics/messages/5.000000001",
+    ]);
+    const empty = new HttpMirror(async () => new Response(JSON.stringify({ transactions: [] })));
+    expect(await empty.latestConsensusTs("testnet")).toBeNull();
+  });
+
   it("fail_mirror_error_is_not_read_as_not_found", async () => {
     const mirror = new HttpMirror(async () => new Response("busy", { status: 503 }));
     await expect(mirror.getByTransactionId("testnet", "0.0.1@1.000000002")).rejects.toThrow(/503/);

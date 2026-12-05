@@ -29,25 +29,30 @@ export class Clock {
 }
 
 export class FakeLedger implements Ledger {
-  messages: { network: Network; topicId: string; message: string }[] = [];
+  messages: { network: Network; topicId: string; message: string; transactionId: string }[] = [];
   transfers: (TransferRequest & { network: Network })[] = [];
   minted: string[] = [];
-  /** When set, the next transfer or message throws this status. */
+  /**
+   * When set, the next transfer or message throws this status. "TIMEOUT" models an
+   * unclear outcome: a message is taken by the network and then the call fails. Any
+   * other status is a clear refusal before submission.
+   */
   failNext: string | null = null;
   private seenIds = new Set<string>();
 
   constructor(private readonly clock: Clock) {}
 
-  async submitMessage(network: Network, topicId: string, message: string): Promise<PublishResult> {
+  async submitMessage(network: Network, topicId: string, message: string, transactionId: string): Promise<PublishResult> {
     if (this.failNext) {
       const status = this.failNext;
       this.failNext = null;
-      throw new LedgerError(`topic message failed: ${status}`);
+      if (status === "TIMEOUT") this.messages.push({ network, topicId, message, transactionId });
+      throw new LedgerError(`topic message failed: ${status}`, status !== "TIMEOUT");
     }
-    this.messages.push({ network, topicId, message });
+    this.messages.push({ network, topicId, message, transactionId });
     const n = this.messages.length;
     return {
-      transactionId: `${US}@${Math.floor(this.clock.ms / 1000)}.${String(n).padStart(9, "0")}`,
+      transactionId,
       topicId,
       sequenceNumber: String(n),
       consensusTimestamp: `${Math.floor(this.clock.ms / 1000) + 2}.${String(n).padStart(9, "0")}`,
@@ -77,8 +82,28 @@ export class FakeLedger implements Ledger {
 export class FakeMirror implements Mirror {
   byTimestamp = new Map<string, MirrorTransaction[]>();
   byTxId = new Map<string, MirrorTransaction[]>();
+  topicMessages = new Map<string, { topicId: string; sequenceNumber: string }>();
+  /** Newest consensus timestamp the mirror node has ingested. Null: it cannot say. */
+  latest: string | null = null;
   down = false;
   lookups = 0;
+
+  async latestConsensusTs(_network: Network): Promise<string | null> {
+    this.lookups += 1;
+    if (this.down) throw new MirrorError("mirror node could not be reached");
+    return this.latest;
+  }
+
+  async getTopicMessage(_network: Network, ts: string) {
+    this.lookups += 1;
+    if (this.down) throw new MirrorError("mirror node could not be reached");
+    return this.topicMessages.get(ts) ?? null;
+  }
+
+  /** The mirror node has ingested everything up to the clock's current time. */
+  caughtUpTo(clock: Clock) {
+    this.latest = `${Math.floor(clock.ms / 1000)}.000000000`;
+  }
 
   async getByTimestamp(_network: Network, ts: string): Promise<MirrorTransaction[]> {
     this.lookups += 1;
@@ -139,6 +164,7 @@ export function testConfig(env: Record<string, string> = {}, extra: Partial<Sign
     SIGNER_TESTNET_SUBMIT_KEY: PrivateKey.generateECDSA().toStringRaw(),
     SIGNER_TESTNET_REPORT_TOPIC_ID: REPORT_TOPIC,
     SIGNER_TESTNET_LEDGER_TOPIC_ID: LEDGER_TOPIC,
+    SIGNER_TESTNET_FACILITATORS: FACILITATOR,
     ...env,
   });
   return { ...config, providers: PROVIDERS, ...extra };

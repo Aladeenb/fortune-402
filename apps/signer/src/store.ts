@@ -12,7 +12,16 @@ export interface PublishResult {
   consensusTimestamp: string;
 }
 
-export type TransferState = "prepared" | "submitted" | "confirmed";
+/** A publish whose transaction id was stored before sending and whose outcome is not yet known. */
+export interface PendingPublish {
+  transactionId: string;
+  validUntilMs: number;
+  topicId: string;
+  /** UTC day whose message cap this publish counted against. */
+  day: string;
+}
+
+export type TransferState ="prepared" | "submitted" | "confirmed";
 
 /** A transfer we intend to make under one fixed transaction id. */
 export interface PendingTransfer {
@@ -62,6 +71,8 @@ export interface SignerState {
   days: Record<string, Partial<Record<Network, DayUsage>>>;
   /** Keyed by `${network}:${idempotencyKey}`. */
   publishes: Record<string, PublishResult>;
+  /** Same key. Written before the message is sent, removed once the outcome is known. */
+  pendingPublishes: Record<string, PendingPublish>;
   /** Keyed by `${network}:${paymentConsensusTs}`. One record per payment, ever. */
   refunds: Record<string, RefundRecord>;
   /** Keyed by `${network}:${idempotencyKey}`. */
@@ -80,7 +91,7 @@ export interface StateStore {
 }
 
 export function emptyState(): SignerState {
-  return { version: 1, days: {}, publishes: {}, refunds: {}, inputs: {} };
+  return { version: 1, days: {}, publishes: {}, pendingPublishes: {}, refunds: {}, inputs: {} };
 }
 
 export function utcDay(nowMs: number): string {
@@ -134,6 +145,7 @@ export class JsonFileStore implements StateStore {
     if (!s || s.version !== 1 || !s.days || !s.publishes || !s.refunds || !s.inputs) {
       throw new StateError(`${this.file} is not a signer state file (version 1)`);
     }
+    s.pendingPublishes ??= {};
     return s as SignerState;
   }
 

@@ -4,6 +4,7 @@
 // contains a key value.
 import { readFileSync } from "node:fs";
 import { AccountId, PrivateKey } from "@hiero-ledger/sdk";
+import { FACILITATORS, HBAR, USDC } from "@fortune402/shared";
 import type { Network } from "@fortune402/shared";
 
 /** Per-network refund caps. Amounts are integers in the asset's smallest unit. */
@@ -12,7 +13,7 @@ export interface NetworkLimits {
   maxRefundTinybar: bigint;
   /** Total HBAR refunded per UTC day, in tinybars. */
   dailyRefundTinybar: bigint;
-  /** Largest single refund of any one HTS token, in its smallest unit. 0 refuses token refunds. */
+  /** Largest single USDC refund, in its smallest unit. 0 refuses token refunds. */
   maxRefundTokenRaw: bigint;
   /** Total refunded per UTC day for any one HTS token. */
   dailyRefundTokenRaw: bigint;
@@ -29,6 +30,10 @@ export interface NetworkKeys {
   reportTopicId: string | null;
   ledgerTopicId: string | null;
   limits: NetworkLimits;
+  /** Fee-payer accounts of the x402 facilitators. Only payments they settled are refundable. */
+  facilitators: string[];
+  /** Assets a refund may be paid in: HBAR and the network's USDC. Neither has custom fees. */
+  refundableAssets: string[];
 }
 
 /** One entry of the hand-maintained provider allowlist (SIGNER_PROVIDERS_FILE). */
@@ -140,7 +145,28 @@ export function loadNetwork(env: Env, network: Network): NetworkKeys | null {
     maxRefundTokenRaw,
     dailyRefundTokenRaw: uint(env, `${prefix}DAILY_REFUND_TOKEN_RAW`, maxRefundTokenRaw * 4n),
   };
-  return { network, accountId, accountKey, submitKey, reportTopicId, ledgerTopicId, limits };
+
+  const facilitatorsRaw = env[`${prefix}FACILITATORS`]?.trim();
+  const facilitators = facilitatorsRaw
+    ? facilitatorsRaw.split(",").map((s) => s.trim()).filter(Boolean)
+    : FACILITATORS.filter((f) => f.network === network).map((f) => f.feePayer);
+  if (facilitators.some((id) => !ENTITY_ID.test(id))) {
+    throw new ConfigError(`${prefix}FACILITATORS must be a comma-separated list of account ids`);
+  }
+  if (facilitators.includes(accountId.toString())) {
+    throw new ConfigError(`${prefix}FACILITATORS must not contain our own account`);
+  }
+  return {
+    network,
+    accountId,
+    accountKey,
+    submitKey,
+    reportTopicId,
+    ledgerTopicId,
+    limits,
+    facilitators,
+    refundableAssets: [HBAR, USDC[network]],
+  };
 }
 
 /** Parse the provider allowlist. Errors name the entry and never echo the file. */
