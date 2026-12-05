@@ -36,10 +36,37 @@ The full rules, thresholds and limits are in [docs/ARCHITECTURE.md](docs/ARCHITE
 |---|---|
 | Board and account page | Live at [fortune-402.vercel.app](https://fortune-402.vercel.app), on Hedera mainnet and Hedera testnet data |
 | Indexer (mirror node to Postgres) | Hosted; a scheduled job in the database runs one pass a minute |
-| Books, related-party rules, payer clusters, indicators | Work; 126 tests |
+| Books, related-party rules, payer clusters, indicators | Work; 140 tests, about 340 across the repo, run in CI on every push |
 | Paid review reports over x402 | Work on Hedera testnet through `https://fortune-402.vercel.app`, which forwards to the agent |
-| The agent's own ledger on HCS | Partly done |
+| The agent's own ledger on HCS | Works on Hedera testnet: every entry on [topic 0.0.11741804](https://hashscan.io/testnet/topic/0.0.11741804), reconciled to the account's balance at [/ledger](https://fortune-402.vercel.app/ledger?network=testnet) |
 | Paid reports on Hedera mainnet | Not yet |
+
+## What it does on Hedera
+
+Fortune 402 is a reader of the network first and a user of it second.
+
+- **Reads:** every x402 payment a known facilitator submitted on Hedera mainnet and Hedera testnet, and the creation transaction of every paying and paid account, up to three steps back. All from the public mirror node.
+- **Each paid report:** one x402 HBAR payment through the Blocky402 facilitator, one HCS message with the report's SHA-256 if it is public, and HCS messages for the agent's own books (the receipt, and the hour's network fees). A failed job adds one refund transfer and its ledger entry.
+- **The agent's books:** the agent is an account on the ledger like the sellers it ranks ([0.0.11741726](https://hashscan.io/testnet/account/0.0.11741726) on Hedera testnet). Every entry it books is published to its ledger topic, and the entries are compared with its real balance, so anyone can recompute its profit from the public record.
+- **Buyers:** anyone, person or agent, with a Hedera account can buy a review or a 0.1 HBAR lookup with x402. No sign-up.
+
+## After the hackathon
+
+Who it is for, and what comes next:
+
+- **Agent sellers** who want to prove their revenue is real: a public report with an HCS fingerprint they can link to.
+- **Buyers and marketplaces** deciding which agent to pay: the lookup endpoint answers in one request, for other agents as much as for people.
+- **Facilitators and directories** that want a trust signal next to each listing: the board's rules are public and versioned.
+
+Next steps, in order:
+
+1. Paid reports on Hedera mainnet, priced at three times the measured cost of a worst-case report.
+2. Listing the agent where other agents look for services (the facilitator's `bazaar` extension, then HCS-14 or ERC-8004), so it is found and paid without us.
+3. More facilitators indexed as they appear, and the coverage page kept current.
+4. A price that follows settled revenue, each change published to HCS.
+5. Disputes (the "dispute this" link on every account page) answered in public, each one turned into a test case for the rules.
+
+Feedback loop: every rule change gets a new rule version, and the reports and disputes from the version before show whether the change helped.
 
 ## Run it
 
