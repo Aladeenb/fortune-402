@@ -5,6 +5,7 @@ import type { AccountView, Money } from "@/lib/data";
 import { accountHref, cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, moneyText, plural } from "@/lib/format";
 import {
   CLUSTER_NOTE,
+  HISTORY_DETAIL,
   clusterSentence,
   indicatorLabel,
   linkLabel,
@@ -12,11 +13,14 @@ import {
   linkShort,
   singleSellerSentence,
   twoWayPayerLabel,
+  twoWaySaysNotEnough,
   twoWaySentence,
 } from "@/lib/labels";
+import { graphFromAccount } from "@/lib/graph-input";
 import { orderHref, reportHref } from "@/lib/paid";
 import { Amount, AmountText, Count } from "./Amount";
 import { ChipTip, ChipTipGroup } from "./ChipTip";
+import { EvidenceGraph } from "./EvidenceGraph";
 import { Ext } from "./Ext";
 import { Info, InfoGroup } from "./Info";
 import { Tip } from "./Tips";
@@ -232,7 +236,11 @@ export function AccountDetail({ view }: { view: AccountView }) {
                       tone: twoWay.observedPayerCount > 0 ? "amber" : "plain",
                       label: twoWay.observedPayerCount > 0 ? indicatorLabel("R4") : "Too new",
                       rule: "R4",
-                      detail: twoWaySentence(network, twoWay),
+                      // Said once: the general note joins this one instead of repeating under it.
+                      detail:
+                        books.notEnoughHistory && twoWaySaysNotEnough(twoWay)
+                          ? `${twoWaySentence(network, twoWay)} Also: ${HISTORY_DETAIL.charAt(0).toLowerCase()}${HISTORY_DETAIL.slice(1)}`
+                          : twoWaySentence(network, twoWay),
                       sample: null,
                     }}
                   />
@@ -267,7 +275,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
                   )}
                 </li>
               )}
-              {books.notEnoughHistory && (
+              {books.notEnoughHistory && !twoWaySaysNotEnough(twoWay) && (
                 <li>
                   <ChipTip
                     chip={{
@@ -275,7 +283,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
                       tone: "plain",
                       label: "Too new",
                       rule: null,
-                      detail: "Fewer than three independent payers or five payments in this window. A cluster counts as one payer.",
+                      detail: HISTORY_DETAIL,
                       sample: null,
                     }}
                   />
@@ -349,6 +357,8 @@ export function AccountDetail({ view }: { view: AccountView }) {
           </p>
         </>
       )}
+
+      <EvidenceGraph input={graphFromAccount(view)} network={network} window={view.window} />
 
       <h2 className="section">Counterparties</h2>
       {counterparties.length === 0 ? (

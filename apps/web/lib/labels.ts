@@ -186,6 +186,18 @@ export function twoWayPayerLabel(payer: TwoWayPayer): { tone: Tone; label: strin
   return { tone: "plain", label: "Too new" };
 }
 
+/** The general "not enough history" finding, in words. The board and the account page share it. */
+export const HISTORY_DETAIL =
+  "Fewer than three independent payers or five payments in this window. A cluster of payers created by one account counts as one.";
+
+/**
+ * True when R4 already says "not enough history" for the account. The general note is then
+ * folded into it, so a row and the account page say it once.
+ */
+export function twoWaySaysNotEnough(twoWay: TwoWayFlow | null | undefined): boolean {
+  return !!twoWay && twoWay.observedPayerCount === 0;
+}
+
 /** Chips for indicators R4 and R2 on one board row. */
 function flowChips(row: BoardRow): ChipSpec[] {
   const { network } = row.books;
@@ -193,6 +205,9 @@ function flowChips(row: BoardRow): ChipSpec[] {
   const twoWay = row.flow?.twoWay;
   if (twoWay) {
     const observed = twoWay.observedPayerCount > 0;
+    // The general chip is dropped when this one already reads "not enough history"; its
+    // explanation moves here.
+    const folded = !observed && row.books.notEnoughHistory ? ` Also: ${HISTORY_DETAIL.charAt(0).toLowerCase()}${HISTORY_DETAIL.slice(1)}` : "";
     chips.push({
       key: "ind-R4",
       tone: observed ? "amber" : "plain",
@@ -200,7 +215,7 @@ function flowChips(row: BoardRow): ChipSpec[] {
       rule: "R4",
       detail: observed
         ? `${percentText(largestShare(twoWay.shareBps))} of revenue came back. ${twoWaySentence(network, twoWay)}`
-        : `Not enough history to judge a two-way flow. ${twoWaySentence(network, twoWay)}`,
+        : `Not enough history to judge a two-way flow. ${twoWaySentence(network, twoWay)}${folded}`,
       sample: observed
         ? `Sample: ${plural(twoWay.observedPaymentCount, "payment", "payments")} from ${plural(twoWay.observedPayerCount, "payer", "payers")}. ${INDICATOR_NOTE}`
         : INDICATOR_NOTE,
@@ -243,13 +258,13 @@ export function rowChips(row: BoardRow): ChipSpec[] {
   }
   row.books.indicators.forEach((ind, i) => chips.push(indicatorChip(ind, i)));
   chips.push(...flowChips(row));
-  if (row.books.notEnoughHistory && !chips.some((c) => c.label === "Too new")) {
+  if (row.books.notEnoughHistory && !twoWaySaysNotEnough(row.flow?.twoWay)) {
     chips.push({
       key: "history",
       tone: "plain",
       label: "Too new",
       rule: null,
-      detail: "Fewer than three independent payers or five payments in this window. A cluster of payers created by one account counts as one.",
+      detail: HISTORY_DETAIL,
       sample: `Sample: ${plural(row.books.payerCount, "independent payer", "independent payers")}, ${plural(row.books.paymentCount, "payment", "payments")}.`,
     });
   }
