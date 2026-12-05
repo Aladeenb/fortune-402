@@ -1027,6 +1027,16 @@ h2.section {
   }
 }
 
+/* The narrowest phones (360 px): the four board columns need 336 px and the card has 330.
+   One pixel less on each side of a cell brings it in, so the table does not scroll sideways. */
+@media (max-width: 374px) {
+  table.board th,
+  table.board td {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+}
+
 /* Reduced motion: keep fades, drop movement. */
 @media (prefers-reduced-motion: reduce) {
   .btn:active {
