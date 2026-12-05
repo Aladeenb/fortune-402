@@ -11,4 +11,5 @@ export * from "./snapshot";
 export * from "./canonical";
 export * from "./evidence";
 export * from "./hcs";
+export * from "./ownledger";
 export * from "./note";
