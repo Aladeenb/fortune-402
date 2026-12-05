@@ -19,16 +19,22 @@ import {
   hashscanTopic,
   hashscanUrl,
   int,
+  isNegative,
+  isZeroRaw,
   kindInfo,
   ledgerEntry,
+  ledgerSummary,
+  negated,
   obj,
   objs,
   plainKey,
+  signedRaw,
   sortAssets,
   str,
   totalsByKind,
   type Json,
   type LedgerEntryView,
+  type SummaryView,
 } from "@/lib/paid";
 
 export const dynamic = "force-dynamic";
@@ -47,11 +53,65 @@ const entryLabel = (label: string) => label.charAt(0).toUpperCase() + label.slic
 
 const cpaHref = (network: Network) => (network === "testnet" ? "/cpa" : `/cpa?network=${network}`);
 
+/** The agent's status word, in plain words. `tone` picks the chip colour. */
+const STATUS: Record<string, { label: string; tone: string }> = {
+  ok: { label: "matches", tone: "green" },
+  mismatch: { label: "does not match", tone: "red" },
+  not_run: { label: "not checked yet", tone: "" },
+};
+
 const RECONCILIATION: Record<string, string> = {
   not_run: "Not run. The entries below have not been compared with the account's balance on the mirror node.",
   ok: "The entries add up to the account's balance change on the mirror node.",
   mismatch: "The entries do not add up to the account's balance change on the mirror node.",
 };
+
+const MATCHES = "The entries add up to the account's balance on the mirror node at the cutoff.";
+const NOT_RUN = "The entries have not been compared with the account's balance on the mirror node yet.";
+
+/** What the reconciliation found, in one sentence, from the figures the agent sent with its status. */
+function statusSentence(status: string | null, differs: boolean, hasRows: boolean, unexplained: number): string {
+  if (!status) return "The agent did not report a reconciliation status.";
+  const tone = STATUS[status]?.tone;
+  if (tone === "green") return MATCHES;
+  if (tone === "red") {
+    const later = `${plural(unexplained, "transfer", "transfers")} out of the account ${unexplained === 1 ? "is" : "are"} not explained by any entry`;
+    if (hasRows && !differs && unexplained > 0) {
+      return `The entries add up to the account's balance at the cutoff, but ${later}. The books are not complete until ${unexplained === 1 ? "it is" : "they are"} booked.`;
+    }
+    if (unexplained > 0) return `The entries do not account for everything that moved through the account: ${later}.`;
+    return "The entries do not add up to the account's balance on the mirror node at the cutoff.";
+  }
+  if (status === "not_run") return NOT_RUN;
+  return "The agent reports a status this page has no wording for. It is shown as it came.";
+}
+
+/** "2026-12-05T11:40:18.368Z" to "2026-12-05 11:40 UTC". Anything else is shown as it came. */
+function isoText(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*Z$/.test(value) ? `${value.slice(0, 10)} ${value.slice(11, 16)} UTC` : value;
+}
+
+/** The host of an address, as text. The address itself never becomes a link. */
+function hostOf(value: string): string | null {
+  try {
+    return new URL(value).hostname || null;
+  } catch {
+    return null;
+  }
+}
+
+const RECONCILIATION_KEYS = [
+  "status",
+  "detail",
+  "cutoff",
+  "per_asset",
+  "checked_at",
+  "balance_source",
+  "scanned_through",
+  "pending_fees",
+  "unexplained",
+  "unobserved_entries",
+];
 
 /** One value of a field this page has no wording for: an amount, a time, or the value as text. */
 function plainValue(net: Network, key: string, value: unknown, asset: string | null): string {
@@ -143,9 +203,157 @@ function Signed({ net, raw, sign }: { net: Network; raw: Record<string, string>;
   );
 }
 
-function EntryTime({ net, ts }: { net: Network; ts: string | null }) {
+/** One figure: "2.00 HBAR", or "−0.96 HBAR" when `out` says it is money that left. */
+function Figure({ net, asset, raw, out }: { net: Network; asset: string; raw: string; out?: boolean }) {
+  return <Units text={exactAmount(net, asset, out ? negated(raw) : raw) ?? raw} />;
+}
+
+/** One asset's profit and loss: what was earned from outsiders first, then what was set aside, the costs, and the net. */
+function ProfitAndLoss({ net, s, pendingCount }: { net: Network; s: SummaryView; pendingCount: number | null }) {
+  const { symbol } = assetInfo(net, s.asset);
+  const pending = s.pendingFees !== null && !isZeroRaw(s.pendingFees) ? s.pendingFees : null;
+  const notRevenue = s.capital !== null || s.unsolicited !== null || s.draws !== null;
+  return (
+    <section className="card pnl">
+      <div>
+        <h2>Profit and loss, in {symbol}</h2>
+        <div className="pnl-lead">
+          <span className="eyebrow">Revenue from outside payers</span>
+          <strong className={s.externalRevenue !== null && !isZeroRaw(s.externalRevenue) ? "pnl-big pos" : "pnl-big"}>
+            {s.externalRevenue !== null ? <Figure net={net} asset={s.asset} raw={s.externalRevenue} /> : "not reported"}
+          </strong>
+          <span className="sub">
+            Fees paid by accounts the operators do not control, less any refunds to them. The only revenue the net
+            below counts.
+          </span>
+        </div>
+        <dl className="kv figures">
+          {s.relatedRevenue !== null && (
+            <>
+              <dt>
+                Related-party or self-test revenue
+                <span className="sub">
+                  Paid by the operators&rsquo; own accounts and tests. Set aside, as the board does for every account.
+                </span>
+              </dt>
+              <dd className={isZeroRaw(s.relatedRevenue) ? "dim" : "neg"}>
+                <Figure net={net} asset={s.asset} raw={s.relatedRevenue} />
+              </dd>
+            </>
+          )}
+          {s.refunds !== null && (
+            <>
+              <dt>
+                Refunds sent back
+                <span className="sub">Already taken off the two revenue lines above.</span>
+              </dt>
+              <dd className={isZeroRaw(s.refunds) ? "dim" : undefined}>
+                <Figure net={net} asset={s.asset} raw={s.refunds} />
+              </dd>
+            </>
+          )}
+        </dl>
+        {(s.fees !== null || s.inputs !== null || s.offledgerCosts !== null) && (
+          <>
+            <h3 className="sub-head">Costs</h3>
+            <dl className="kv figures">
+              {s.fees !== null && (
+                <>
+                  <dt>Network fees</dt>
+                  <dd className={isZeroRaw(s.fees) ? "dim" : undefined}>
+                    <Figure net={net} asset={s.asset} raw={s.fees} out />
+                  </dd>
+                </>
+              )}
+              {s.inputs !== null && (
+                <>
+                  <dt>Inputs the agent bought</dt>
+                  <dd className={isZeroRaw(s.inputs) ? "dim" : undefined}>
+                    <Figure net={net} asset={s.asset} raw={s.inputs} out />
+                  </dd>
+                </>
+              )}
+              {s.offledgerCosts !== null && !isZeroRaw(s.offledgerCosts) && (
+                <>
+                  <dt>
+                    Costs billed elsewhere
+                    <span className="sub">Such as inference or hosting. They never moved the account&rsquo;s balance.</span>
+                  </dt>
+                  <dd>
+                    <Figure net={net} asset={s.asset} raw={s.offledgerCosts} out />
+                  </dd>
+                </>
+              )}
+            </dl>
+            {pending && (
+              <p className="note">
+                Not in the costs yet: <Figure net={net} asset={s.asset} raw={pending} /> of network fees
+                {pendingCount !== null ? ` on ${plural(pendingCount, "transaction", "transactions")}` : ""}, paid but
+                not booked. They join the books with the next fees entry and will lower the net by that much.
+              </p>
+            )}
+          </>
+        )}
+        {s.externalNet !== null && (
+          <div className={isNegative(s.externalNet) ? "pnl-net neg" : "pnl-net"}>
+            <span>
+              Net from outside payers
+              <span className="sub">Outside revenue less costs. Related-party revenue is left out.</span>
+            </span>
+            <strong>
+              <Figure net={net} asset={s.asset} raw={s.externalNet} />
+            </strong>
+          </div>
+        )}
+      </div>
+      {notRevenue && (
+        <div className="pnl-side">
+          <h3>Not revenue</h3>
+          <p>Money that moved through the account without being earned or spent. None of it is in the profit and loss.</p>
+          <dl className="kv figures">
+            {s.capital !== null && (
+              <>
+                <dt>
+                  Capital
+                  <span className="sub">Put in by the operators to start the account.</span>
+                </dt>
+                <dd className={isZeroRaw(s.capital) ? "dim" : undefined}>
+                  <Figure net={net} asset={s.asset} raw={s.capital} />
+                </dd>
+              </>
+            )}
+            {s.unsolicited !== null && (
+              <>
+                <dt>
+                  Unsolicited transfers
+                  <span className="sub">Sent to the account, but paying for no order.</span>
+                </dt>
+                <dd className={isZeroRaw(s.unsolicited) ? "dim" : undefined}>
+                  <Figure net={net} asset={s.asset} raw={s.unsolicited} />
+                </dd>
+              </>
+            )}
+            {s.draws !== null && (
+              <>
+                <dt>
+                  Owner draws
+                  <span className="sub">Taken out of the account by its owner.</span>
+                </dt>
+                <dd className={isZeroRaw(s.draws) ? "dim" : undefined}>
+                  <Figure net={net} asset={s.asset} raw={s.draws} out />
+                </dd>
+              </>
+            )}
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function EntryTime({ net, ts, href }: { net: Network; ts: string | null; href?: string | null }) {
   if (!ts) return <>unknown</>;
-  return <Ext href={hashscanTx(net, ts)}>{formatShortTs(ts)}</Ext>;
+  return <Ext href={href ?? hashscanTx(net, ts)}>{formatShortTs(ts)}</Ext>;
 }
 
 export default async function CpaPage({ searchParams }: { searchParams: Search }) {
@@ -170,6 +378,18 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
   const reconciliation = obj(book?.reconciliation);
   const status = str(reconciliation?.status);
   const booked = objs(book?.totals);
+  const summaries = objs(book?.summary).flatMap((row) => ledgerSummary(row) ?? []);
+  const perAsset = objs(reconciliation?.per_asset);
+  const nonZero = (value: unknown) => signedRaw(value) !== null && !isZeroRaw(signedRaw(value));
+  const differs = perAsset.some((row) => nonZero(row.difference_raw));
+  const unexplained = objs(reconciliation?.unexplained);
+  const unobserved = arr(reconciliation?.unobserved_entries).flatMap((n) => int(n) ?? []);
+  const pendingFees = obj(reconciliation?.pending_fees);
+  const pendingAsset = str(pendingFees?.asset);
+  const pendingRaw = signedRaw(pendingFees?.amount_raw);
+  const pendingCount = int(pendingFees?.transactions);
+  const cutoff = str(reconciliation?.cutoff);
+  const balanceHost = hostOf(str(reconciliation?.balance_source) ?? "");
   const unpublished = int(book?.unpublished);
   const topic = entries.find((e) => e.hcs?.topic)?.hcs?.topic ?? null;
   const priceAsset = str(net?.asset);
@@ -255,6 +475,16 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
               </div>
             </Tip>
 
+            {summaries.map((s) => (
+              <ProfitAndLoss key={s.asset} net={network} s={s} pendingCount={s.asset === pendingAsset ? pendingCount : null} />
+            ))}
+            {summaries.length > 0 && (
+              <p className="note below-card">
+                Summed by the agent from the entries further down this page. Testnet funds are free, so no dollar
+                figure is given.
+              </p>
+            )}
+
             <h2 className="section">Entries</h2>
             {entries.length === 0 ? (
               <div className="card">
@@ -282,7 +512,8 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
                       return (
                         <tr key={`${e.n}-${i}`}>
                           <td className="l head when">
-                            <EntryTime net={network} ts={e.ts} />
+                            <EntryTime net={network} ts={e.ts} href={e.hashscan} />
+                            {e.since && <span className="sub-line">from {formatShortTs(e.since)}</span>}
                             <span className="narrow-only" style={{ float: "right" }}>
                               <span className={`chip ${tone}`}>{entryLabel(info.label)}</span>
                             </span>
@@ -294,7 +525,19 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
                             {e.n !== null && <span className="entry-n">#{formatCount(e.n)}</span>}
                           </td>
                           <td className="l mono" data-label="Account">
-                            {e.counterparty ? <Ext href={hashscanAccount(network, e.counterparty)}>{e.counterparty}</Ext> : <span className="dim">none</span>}
+                            <span>
+                              {e.counterparty ? <Ext href={hashscanAccount(network, e.counterparty)}>{e.counterparty}</Ext> : <span className="dim">none</span>}
+                              {e.relatedParty === true && (
+                                <span className="line tag-line">
+                                  <span
+                                    className="chip red"
+                                    title="Related-party or self-test: this account is one of the operators' own. Revenue from it is set aside."
+                                  >
+                                    Related party
+                                  </span>
+                                </span>
+                              )}
+                            </span>
                           </td>
                           <td data-label="Amount">
                             <span>
@@ -328,6 +571,9 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
             <p className="note">
               {plural(entries.length, "entry", "entries")}. The time links to the payment, refund or cutoff the entry
               refers to; HashScan opens the HCS message that published it.
+              {entries.some((e) => e.relatedParty === true)
+                ? " A Related party chip marks an entry whose counterparty is one of the operators' own accounts; its revenue is set aside in the profit and loss above."
+                : ""}
             </p>
 
             <h2 className="section">Details</h2>
@@ -404,17 +650,137 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
               <section className="card">
                 <h2>Reconciliation</h2>
                 <dl className="kv">
-                  <dt>Status, as the agent reports it</dt>
-                  <dd className="mono">{status ?? "not reported"}</dd>
+                  <dt>Do the books match the account?</dt>
+                  <dd>
+                    {status ? (
+                      <span className={`chip ${STATUS[status]?.tone ?? ""}`}>{STATUS[status]?.label ?? status}</span>
+                    ) : (
+                      "not reported"
+                    )}
+                  </dd>
                 </dl>
-                <p>
-                  {status
-                    ? (RECONCILIATION[status] ?? "The agent reports a status this page has no wording for. It is shown above as it came.")
-                    : "The agent did not report a reconciliation status."}
-                </p>
-                {str(reconciliation?.detail) && <p>{str(reconciliation?.detail)}</p>}
-                {reconciliation && <Extras net={network} data={reconciliation} skip={["status", "detail"]} />}
-                {booked.length > 0 && (
+                <p>{statusSentence(status, differs, perAsset.length > 0, unexplained.length)}</p>
+                {str(reconciliation?.detail) && (
+                  <p className="dim">The agent&rsquo;s own note: {str(reconciliation?.detail)!.replace(/`/g, "")}</p>
+                )}
+                {(cutoff || str(reconciliation?.checked_at) || str(reconciliation?.scanned_through) || balanceHost) && (
+                  <dl className="kv">
+                    {cutoff && (
+                      <>
+                        <dt>
+                          Cutoff
+                          <span className="sub">the consensus time the balance was read at</span>
+                        </dt>
+                        <dd className="plain">{formatTs(cutoff)}</dd>
+                      </>
+                    )}
+                    {str(reconciliation?.checked_at) && (
+                      <>
+                        <dt>Checked</dt>
+                        <dd className="plain">{isoText(str(reconciliation?.checked_at)!)}</dd>
+                      </>
+                    )}
+                    {str(reconciliation?.scanned_through) && (
+                      <>
+                        <dt>Account&rsquo;s transfers read through</dt>
+                        <dd className="plain">{formatTs(str(reconciliation?.scanned_through)!)}</dd>
+                      </>
+                    )}
+                    {balanceHost && (
+                      <>
+                        <dt>Balance read from</dt>
+                        <dd className="plain">{balanceHost}</dd>
+                      </>
+                    )}
+                  </dl>
+                )}
+                {perAsset.map((row, i) => {
+                  const asset = str(row.asset);
+                  const fig = (key: string) => {
+                    const raw = signedRaw(row[key]);
+                    return <Units text={asset && raw ? (exactAmount(network, asset, raw) ?? raw) : null} />;
+                  };
+                  const off = nonZero(row.difference_raw);
+                  return (
+                    <Fragment key={`${asset}-${i}`}>
+                      <h3 className="sub-head">{asset ? assetInfo(network, asset).symbol : "Unknown asset"} at the cutoff</h3>
+                      <dl className="kv">
+                        <dt>
+                          Booked
+                          <span className="sub">what the entries say the account should hold</span>
+                        </dt>
+                        <dd>{fig("booked_raw")}</dd>
+                        <dt>
+                          Balance
+                          <span className="sub">what the mirror node says it held</span>
+                        </dt>
+                        <dd>{fig("balance_raw")}</dd>
+                        <dt>Difference</dt>
+                        <dd className={off ? "neg" : undefined}>{fig("difference_raw")}</dd>
+                      </dl>
+                      <Extras net={network} data={row} skip={["asset", "booked_raw", "balance_raw", "difference_raw"]} />
+                    </Fragment>
+                  );
+                })}
+                {pendingAsset && pendingRaw && !isZeroRaw(pendingRaw) && (
+                  <dl className="kv">
+                    <dt>
+                      Network fees paid since, not booked yet
+                      <span className="sub">
+                        {pendingCount !== null ? `${plural(pendingCount, "transaction", "transactions")}; ` : ""}they join
+                        the books with the next fees entry
+                      </span>
+                    </dt>
+                    <dd>
+                      <Units text={exactAmount(network, pendingAsset, pendingRaw) ?? pendingRaw} />
+                    </dd>
+                  </dl>
+                )}
+                {unobserved.length > 0 && (
+                  <p>
+                    {unobserved.length === 1 ? "Entry" : "Entries"} {unobserved.map((n) => formatCount(n)).join(", ")}{" "}
+                    {unobserved.length === 1 ? "is" : "are"} booked, but the transfer behind{" "}
+                    {unobserved.length === 1 ? "it" : "them"} has not been seen on the mirror node.
+                  </p>
+                )}
+                {unexplained.length > 0 && (
+                  <>
+                    <h3 className="sub-head">Debits the books cannot explain yet</h3>
+                    <p>
+                      {plural(unexplained.length, "transfer", "transfers")} out of the account that{" "}
+                      {unexplained.length === 1 ? "matches" : "match"} no entry. {unexplained.length === 1 ? "It is" : "They are"}{" "}
+                      listed here until {unexplained.length === 1 ? "it is" : "they are"} booked or explained.
+                    </p>
+                    <ul className="unexplained">
+                      {unexplained.map((u, i) => {
+                        const asset = str(u.asset);
+                        const raw = signedRaw(u.amount_raw);
+                        const ts = str(u.consensus_ts);
+                        const to = str(u.counterparty);
+                        const link = hashscanUrl(u.hashscan) ?? (ts ? hashscanTx(network, ts) : null);
+                        return (
+                          <li key={`${ts}-${i}`}>
+                            <span className="what">
+                              <strong className="neg">
+                                <Units text={asset && raw ? (exactAmount(network, asset, negated(raw)) ?? raw) : null} />
+                              </strong>
+                              {to && (
+                                <span>
+                                  to <Ext href={hashscanAccount(network, to)}>{to}</Ext>
+                                </span>
+                              )}
+                              <span className="when">{ts ? formatTs(ts) : "time unknown"}</span>
+                              {link && <Ext href={link}>HashScan ↗</Ext>}
+                            </span>
+                            {str(u.reason) && <span className="why">Why it is here: {str(u.reason)}.</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
+                {reconciliation && <Extras net={network} data={reconciliation} skip={RECONCILIATION_KEYS} />}
+                {perAsset.length === 0 && booked.length > 0 && (
                   <>
                     <h3 className="sub-head">Booked, per asset</h3>
                     {booked.map((t, i) => {
@@ -444,7 +810,7 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
               </section>
             </div>
 
-            <h2 className="section">Totals by kind of entry</h2>
+            <h2 className="section">Kinds of entry, and their totals</h2>
             {entries.length === 0 ? (
               <div className="card">
                 <p>No entries yet, so there is nothing to total.</p>
