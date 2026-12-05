@@ -35,9 +35,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
   if (result.status === "disconnected") {
     return (
       <div className="wrap">
-        <Masthead>
-          Hedera {network} · <span className="mono">{accountId}</span>
-        </Masthead>
+        <Masthead title={<span className="mono">{accountId}</span>}>Hedera {network}</Masthead>
         <div className="bar">
           <Link className="btn" href={boardHref(network, window)}>
             ← Board
@@ -52,7 +50,6 @@ export default async function AccountPage({ params, searchParams }: Props) {
             </p>
           </div>
         </main>
-        <Footer />
       </div>
     );
   }
