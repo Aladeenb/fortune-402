@@ -1,0 +1,25 @@
+# Secret scanning for this repo. Runs as a pre-commit hook (scripts/check-secrets.sh)
+# and in CI (.github/workflows/secrets.yml). Keeps every gitleaks default rule and adds
+# the shapes Hedera private keys take.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "hedera-ed25519-der-private-key"
+description = "Hedera ED25519 private key, DER-encoded hex"
+regex = '''(?i)302e020100300506032b657004220420[0-9a-f]{64}'''
+keywords = ["302e020100300506032b657004220420"]
+
+[[rules]]
+id = "hedera-ecdsa-der-private-key"
+description = "Hedera ECDSA (secp256k1) private key, DER-encoded hex"
+regex = '''(?i)3030020100300706052b8104000a04220420[0-9a-f]{64}'''
+keywords = ["3030020100300706052b8104000a04220420"]
+
+[[rules]]
+id = "hedera-raw-hex-private-key"
+description = "A 32-byte hex value assigned to something named like a private or operator key"
+regex = '''(?i)(?:private[_-]?key|operator[_-]?key|signer[_-]?key|submit[_-]?key|secret[_-]?key)["']?\s*[:=]\s*["']?(?:0x)?([0-9a-f]{64})\b'''
+secretGroup = 1
+keywords = ["key"]
