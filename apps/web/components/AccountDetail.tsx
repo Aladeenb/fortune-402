@@ -13,9 +13,11 @@ import {
   twoWayPayerLabel,
   twoWaySentence,
 } from "@/lib/labels";
+import { orderHref, reportHref } from "@/lib/paid";
+
+type HardLink = Link;
 import { Amount, AmountText, Count } from "./Amount";
 import { Ext } from "./Ext";
-import { Snippet } from "./Snippet";
 
 /** Longer payer lists are cut here; the page says so under the table. */
 const COUNTERPARTY_LIMIT = 100;
@@ -30,7 +32,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const clustered: Money = { raw: books.clusteredRaw ?? {}, usd: null };
   const accounts = books.externalAccountCount ?? books.payerCount;
   /** One link per creation step of a chain link; one link for a one-step rule. */
-  const evidenceLinks = (link: Link) =>
+  const evidenceLinks = (link: HardLink) =>
     link.path && link.path.length > 0 ? (
       <>
         Creation transactions:{" "}
@@ -48,7 +50,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const inconclusive = links.filter((l) => l.kind === "inconclusive");
   const shown = counterparties.slice(0, COUNTERPARTY_LIMIT);
   /** "created and funded" only when both rules fired for that payer. */
-  const payerLinkLabel = (payer: string, link: Link): string => {
+  const payerLinkLabel = (payer: string, link: HardLink): string => {
     const rules = new Set(links.filter((l) => l.payer === payer && l.kind === "related").map((l) => l.rule));
     return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "created and funded by seller" : linkLabel(link);
   };
@@ -379,8 +381,8 @@ export function AccountDetail({ view }: { view: AccountView }) {
       <div className="card">
         {reports.length === 0 ? (
           <p>
-            No public report is listed for this account. A report covers all transfers, not only x402
-            settlements; its hash is published on HCS when the account pays for its own report.
+            No public report exists for this account, so it is unreviewed. A report covers all of the account&rsquo;s
+            transfers in the window, not only x402 settlements. A public one has its hash published on HCS.
           </p>
         ) : (
           reports.map((r) => (
@@ -397,15 +399,24 @@ export function AccountDetail({ view }: { view: AccountView }) {
               </dd>
               <dt>Visibility</dt>
               <dd>{r.visibility}</dd>
+              {r.visibility === "public" && (
+                <>
+                  <dt>Report</dt>
+                  <dd>
+                    <NextLink href={reportHref(r.id)}>reviewed: read the report</NextLink>
+                  </dd>
+                </>
+              )}
             </dl>
           ))
         )}
-        <p className="note">
-          Buying a report never changes rank or bucket. Ordering works on Hedera testnet through this site;
-          Hedera mainnet is not live yet. In outline:
-        </p>
-        <div style={{ marginTop: 10 }}>
-          <Snippet subject={books.accountId} window={view.window} />
+        <div className="actions">
+          <NextLink className="btn" href={orderHref(books.accountId, network, view.window)}>
+            Order a review of this account
+          </NextLink>
+          <span className="note" style={{ margin: 0 }}>
+            Anyone can order one. Buying a report never changes rank or bucket. Works on Hedera testnet; mainnet is not live yet.
+          </span>
         </div>
       </div>
 

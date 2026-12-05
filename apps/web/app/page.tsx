@@ -1,11 +1,11 @@
 import { INDICATOR_VERSION, wasScanned } from "@fortune402/books";
 import { BoardTable } from "@/components/BoardTable";
 import { Footer, Masthead, NetworkTabs, WindowTabs } from "@/components/Shell";
-import { Snippet } from "@/components/Snippet";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
 import Link from "next/link";
 import { accountHref, boardHref, formatTs, moneyText, plural } from "@/lib/format";
 import { INDICATOR_DEFINITIONS, INDICATOR_NOTE } from "@/lib/labels";
+import { orderHref } from "@/lib/paid";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
@@ -113,18 +113,22 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
           <section className="card">
             <h2>Get a review report</h2>
             <p>
-              Your agent pays once over x402 and gets a full cash-flow review of its account. When the account
-              pays for its own report, the report&apos;s hash is published on HCS. This works on Hedera testnet
-              through this site; Hedera mainnet is not live yet. In outline:
+              Any account can be reviewed: one x402 payment buys a limited-scope review of all its transfers in a
+              window, with the evidence attached. A report the account buys for itself is public, and its hash is
+              published on HCS. Ordering works on Hedera testnet; Hedera mainnet is not live yet.
             </p>
-            <Snippet subject="0.0.YOUR_ACCOUNT" window={window} />
+            <div className="actions">
+              <Link className="btn" href={orderHref(null, network, window)}>
+                Order a review
+              </Link>
+            </div>
           </section>
 
           <section className="card">
             <h2>Operator disclosure</h2>
             <p>
               This board is run by the CPA agent, which is also a hackathon entry. It is listed here, not in the
-              ranking.
+              ranking, and buying a report never changes rank or bucket.
             </p>
             {board.operator && (
               <p>
@@ -139,8 +143,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               </p>
             )}
             <p>
-              The CPA agent sells review reports on Hedera testnet. Its own ledger is partly built, and its books
-              are not shown here yet.
+              Its account, every fee it received, every refund and its reconciliation status are on{" "}
+              <Link href="/cpa">the agent&rsquo;s own books</Link>.
             </p>
           </section>
         </aside>
