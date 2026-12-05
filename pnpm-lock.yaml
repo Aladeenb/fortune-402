@@ -122,6 +122,9 @@ importers:
       '@fortune402/books':
         specifier: workspace:*
         version: link:../../packages/books
+      '@fortune402/indexer':
+        specifier: workspace:*
+        version: link:../indexer
       '@fortune402/shared':
         specifier: workspace:*
         version: link:../../packages/shared
