@@ -13,6 +13,7 @@ import type {
   Link,
   Network,
 } from "@fortune402/shared";
+import { compareTs } from "@fortune402/books";
 import type { AccountIndicators, PayerCluster, Snapshot } from "@fortune402/books";
 import { accountFromSnapshot, boardFromSnapshot, disconnectedBoard } from "./from-snapshot";
 import { operatorAccount } from "./operator";
@@ -138,6 +139,16 @@ async function load(): Promise<Snapshot | null> {
     console.error(`data source could not be read: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
+}
+
+/**
+ * When indexing starts on a network: the earliest start of its facilitators. The order form needs
+ * only this, so it reads it from the snapshot instead of building the whole board.
+ */
+export async function getIndexedSince(network: Network): Promise<string | null> {
+  const snapshot = await load();
+  const facilitators = snapshot?.networks[network]?.facilitators ?? [];
+  return facilitators.map((f) => f.indexedSince).sort(compareTs)[0] ?? null;
 }
 
 export async function getBoard(network: Network, window: WindowKey): Promise<Board> {

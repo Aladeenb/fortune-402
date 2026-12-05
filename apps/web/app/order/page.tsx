@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HACK_START, compareTs, windowStarts } from "@fortune402/books";
+import { HACK_START, windowStarts } from "@fortune402/books";
 import type { Network } from "@fortune402/shared";
 import { OrderForm, type Offer } from "@/components/OrderForm";
 import { Info } from "@/components/Info";
@@ -7,7 +7,7 @@ import { Masthead } from "@/components/Shell";
 import { Ticks } from "@/components/Ticks";
 import { DemoSteps } from "@/components/Tips";
 import { agentGet } from "@/lib/agent-call";
-import { DEFAULT_WINDOW, getBoard, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
+import { DEFAULT_WINDOW, getIndexedSince, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 import { ORDER_NETWORKS, obj, str } from "@/lib/paid";
 
 export const dynamic = "force-dynamic";
@@ -21,34 +21,31 @@ export const metadata: Metadata = {
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
-/** Where the board's "All" window starts on a network: the earliest time anything is indexed from. */
-async function allStart(network: Network, watermark: string | null): Promise<string | null> {
-  if (!watermark) return null;
-  const board = await getBoard(network, DEFAULT_WINDOW);
-  const first = board.facilitators.map((f) => f.indexedSince).sort(compareTs)[0];
-  return first ? windowStarts(watermark, first).all : null;
-}
-
 export default async function OrderPage({ searchParams }: { searchParams: Search }) {
-  const [params, health] = await Promise.all([searchParams, agentGet("/health")]);
+  // The agent sits behind a tunnel; the coverage dates come from the database. Ask both at once.
+  const [params, health, indexedSince] = await Promise.all([
+    searchParams,
+    agentGet("/health"),
+    Promise.all(ORDER_NETWORKS.map((network) => getIndexedSince(network))),
+  ]);
   const reachable = health.status === 200 && health.body !== null;
   const networks = obj(health.body?.networks) ?? {};
 
-  const offers: Offer[] = await Promise.all(
-    ORDER_NETWORKS.map(async (network) => {
-      const n = obj(networks[network]);
-      const watermark = str(n?.watermark);
-      return {
-        network,
-        served: n !== null,
-        asset: str(n?.asset),
-        priceRaw: str(n?.price_raw),
-        watermark,
-        hackStart: HACK_START,
-        allStart: n ? await allStart(network, watermark) : null,
-      };
-    }),
-  );
+  const offers: Offer[] = ORDER_NETWORKS.map((network, i) => {
+    const n = obj(networks[network]);
+    const watermark = str(n?.watermark);
+    const since = indexedSince[i];
+    return {
+      network,
+      served: n !== null,
+      asset: str(n?.asset),
+      priceRaw: str(n?.price_raw),
+      watermark,
+      hackStart: HACK_START,
+      // The board's "All" window starts where indexing starts.
+      allStart: n && watermark && since ? windowStarts(watermark, since).all : null,
+    };
+  });
 
   const served = offers.filter((o) => o.served);
   const asked = parseNetwork(params.network);
