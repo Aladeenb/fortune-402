@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { HACK_START, compareTs, windowStarts } from "@fortune402/books";
 import type { Network } from "@fortune402/shared";
 import { OrderForm, type Offer } from "@/components/OrderForm";
-import { Footer, Masthead } from "@/components/Shell";
+import { Info } from "@/components/Info";
+import { Masthead } from "@/components/Shell";
+import { Ticks } from "@/components/Ticks";
+import { DemoSteps } from "@/components/Tips";
 import { agentGet } from "@/lib/agent-call";
 import { DEFAULT_WINDOW, getBoard, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
-import { ORDER_NETWORKS, exactAmount, obj, str } from "@/lib/paid";
+import { ORDER_NETWORKS, obj, str } from "@/lib/paid";
 
 export const dynamic = "force-dynamic";
 // The agent sits behind a tunnel and may take a while to answer.
@@ -56,23 +58,12 @@ export default async function OrderPage({ searchParams }: { searchParams: Search
   const rawSubject = typeof params.subject === "string" ? params.subject.trim() : "";
   const subject = isAccountId(rawSubject) ? rawSubject : "";
   const window = parseWindow(params.window) ?? DEFAULT_WINDOW;
-  const first = served[0];
-  const price = first?.asset && first.priceRaw ? exactAmount(first.network, first.asset, first.priceRaw) : null;
 
   return (
     <div className="wrap">
-      <Masthead small>
-        The Certified Public Agent sells one thing: a limited-scope review of a Hedera account, paid once over x402.
+      <Masthead title="Order a review" aside={<DemoSteps step={1} />}>
+        One payment, one report on any Hedera account
       </Masthead>
-
-      <div className="headline">
-        <h1>Order a review</h1>
-        <p>
-          {price ? `${price} per report. ` : ""}Ask for a quote, pay it from a script or an agent, and get a report
-          of what the ledger shows about the account: what it received, from whom, and which of that was set aside
-          as related-party or self-test.
-        </p>
-      </div>
 
       <div className="grid">
         <main>
@@ -91,34 +82,24 @@ export default async function OrderPage({ searchParams }: { searchParams: Search
 
         <aside>
           <section className="card">
-            <h2>What the report holds</h2>
-            <ul className="plain">
-              <li>Totals per category, in HBAR and USDC: service receipts, related-party, inputs, network fees.</li>
-              <li>Every paying account, with its creator and the rule, if any, that links it to the subject.</li>
-              <li>The evidence behind each link: the creation transactions, on HashScan.</li>
-              <li>Coverage and limits, and a SHA-256 of the whole report.</li>
-            </ul>
-            <p className="note">
-              It is a review of what is visible on the ledger. An account is &ldquo;reviewed&rdquo; or
-              &ldquo;unreviewed&rdquo;; there is no pass mark, and buying a report never changes rank or bucket.
-            </p>
+            <h2>In the report</h2>
+            <Ticks items={["Totals in HBAR and USDC", "Every payer and its creator", "Evidence on HashScan", "SHA-256 of the report"]} />
           </section>
 
           <section className="card">
-            <h2>How the sale works</h2>
-            <ul className="plain">
-              <li>The price is fixed when the quote is made and the quote lasts 15 minutes.</li>
-              <li>Payment is one x402 transfer to the agent&rsquo;s account. The facilitator pays the network fee.</li>
-              <li>If the report cannot be built within 10 minutes of payment, the payment is sent back.</li>
+            <h2>How it works</h2>
+            <ol className="numbered">
+              <li>Quote fixes the price</li>
+              <li>One x402 transfer</li>
+              <li>Report within 10 minutes</li>
               <li>
-                Every receipt and refund is an entry in <Link href="/cpa">the agent&rsquo;s own books</Link>.
+                Late? <Info label="Refunds" content="If the report cannot be built within 10 minutes of payment, the payment is sent back. Every receipt and refund is in the agent's books.">Refunded</Info>
               </li>
-            </ul>
+            </ol>
           </section>
         </aside>
       </div>
 
-      <Footer />
     </div>
   );
 }

@@ -2,30 +2,6 @@
    Same tokens and motion rules as globals.css (docs/DESIGN.md); kept in its own file so
    the board's stylesheet is not rewritten. */
 
-/* Section links beside the nameplate. Navigation, so they switch with no animation. */
-.mast-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 20px;
-}
-
-.mast-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  font: 600 11px/1.2 var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.mast-nav a {
-  padding: 6px 0;
-  white-space: nowrap;
-  text-decoration-color: transparent;
-}
-
 /* Page headline under the masthead rule. */
 .headline {
   margin: 4px 0 14px;
@@ -33,8 +9,8 @@
 
 .headline h1 {
   margin: 0;
-  font: 700 30px/1.15 var(--serif);
-  letter-spacing: -0.012em;
+  font: 500 30px/1.15 var(--sans);
+  letter-spacing: -0.03em;
 }
 
 .headline p {
@@ -58,7 +34,7 @@
 .field {
   border: 0;
   padding: 0;
-  margin: 0 0 16px;
+  margin: 0 0 24px;
   min-width: 0;
 }
 
@@ -66,11 +42,11 @@
 .field > label {
   display: block;
   padding: 0;
-  margin: 0 0 6px;
-  font: 600 11px/1.2 var(--mono);
-  letter-spacing: 0.06em;
+  margin: 0 0 8px;
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .card .field .hint,
@@ -101,12 +77,23 @@
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid var(--ink);
-  border-radius: 3px;
+  border-radius: var(--r-pop);
   background: var(--card);
   color: var(--ink);
   /* 16 px keeps a phone from zooming the page when the field takes focus. */
   font: 16px/1.2 var(--mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* The account field: a mono pill. */
+.input.pill {
+  max-width: 480px;
+  padding: 14px 18px;
+  border-radius: var(--r-pill);
+}
+
+.input.pill[aria-invalid="true"] {
+  padding: 13px 17px;
 }
 
 .input::placeholder {
@@ -125,7 +112,7 @@
   flex-wrap: wrap;
   max-width: 100%;
   border: 1px solid var(--ink);
-  border-radius: 4px;
+  border-radius: var(--r-pill);
   overflow: hidden;
 }
 
@@ -149,10 +136,16 @@
 
 .seg span {
   display: block;
-  padding: 8px 12px;
-  font-size: 13px;
-  font-weight: 600;
+  padding: 8px 16px;
+  font: 500 14px/1 var(--sans);
   white-space: nowrap;
+  transition: background-color var(--hover) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .seg input:not(:checked):not(:disabled):hover + span {
+    background: var(--soft);
+  }
 }
 
 .seg input:checked + span {
@@ -161,7 +154,7 @@
 }
 
 .seg input:active:not(:checked):not(:disabled) + span {
-  background: rgba(20, 19, 15, 0.12);
+  background: rgba(17, 17, 17, 0.12);
 }
 
 .seg input:focus-visible + span {
@@ -188,12 +181,12 @@
   align-items: center;
   gap: 10px 16px;
   margin-top: 4px;
-  padding-top: 14px;
+  padding-top: 22px;
   border-top: 1px solid var(--rule);
 }
 
 .price {
-  font: 700 22px/1.1 var(--serif);
+  font: 500 15px/1.3 var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -212,11 +205,16 @@
 
 /* The one main action on a page. */
 .btn.primary {
-  min-height: 40px;
-  padding: 10px 16px;
-  font-size: 13px;
+  padding: 10px 22px;
+  font-size: 15px;
   background: var(--ink);
-  color: var(--paper);
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn.primary:hover {
+    background: #333333;
+  }
 }
 
 .btn[disabled],
@@ -247,7 +245,8 @@
   margin: 16px 0 6px;
   padding-top: 14px;
   border-top: 1px solid var(--rule);
-  font: 700 15px/1.25 var(--serif);
+  font: 500 15px/1.25 var(--sans);
+  letter-spacing: -0.03em;
 }
 
 .card h3.sub-head.first {
@@ -289,9 +288,12 @@
 }
 
 .clock {
-  font: 600 13px/1.2 var(--mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 14px/1.2 var(--mono);
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  color: var(--ink);
   white-space: nowrap;
 }
 
@@ -564,137 +566,734 @@ table.ledger td.wrap-ok {
   cursor: default;
 }
 
-/* Guided tour. The lit element keeps its place; the rest of the page dims around it. */
-.tour-spot {
+/* Text for screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- The Try-it checklist and its spotlight (components/Tips.tsx) ------------------- */
+
+.tip-anchor {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.tip-anchor.block {
+  display: block;
+}
+
+.quest {
   position: fixed;
+  right: 20px;
+  bottom: 20px;
   z-index: 60;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 2px var(--aside),
-    0 0 0 9999px rgba(20, 19, 15, 0.42);
-  pointer-events: none;
-  /* Moving between two parts already on screen: ease-in-out (docs/DESIGN.md). */
-  transition:
-    top var(--arrive) var(--ease-in-out),
-    left var(--arrive) var(--ease-in-out),
-    width var(--arrive) var(--ease-in-out),
-    height var(--arrive) var(--ease-in-out);
+  display: flex;
+  justify-content: flex-end;
+  font: 400 14px/1.4 var(--sans);
 }
 
-.tour-card {
-  position: fixed;
-  z-index: 61;
-  top: 50%;
-  left: 50%;
-  width: min(340px, calc(100vw - 24px));
-  padding: 16px 16px 14px;
-  border: 1px solid var(--ink);
-  border-radius: 8px;
+.quest-panel {
+  width: min(320px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
   background: var(--card);
-  box-shadow: 0 12px 32px rgba(20, 19, 15, 0.22);
-  animation: tour-in var(--arrive) var(--ease-out);
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.14);
+  animation: q-in 200ms var(--ease-out) both;
 }
 
-@keyframes tour-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
+.quest-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
-.tour-count {
-  margin: 0 0 4px;
-  font: 500 11px/1 var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--aside);
+.quest-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 17px/1 var(--sans);
+  letter-spacing: -0.02em;
 }
 
-.tour-title {
-  margin: 0 0 6px;
-  font: 700 19px/1.2 var(--serif);
+.quest-count {
+  font: 500 13px/1 var(--mono);
+  letter-spacing: 0;
 }
 
-.tour-body {
-  margin: 0 0 14px;
-  font-size: 14px;
-  line-height: 1.5;
+.quest-bar {
+  height: 6px;
+  margin: 12px 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  overflow: hidden;
 }
 
-.tour-actions {
+.quest-bar > div {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--clean);
+  transition: width 300ms var(--ease-out);
+}
+
+.quest-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quest-row {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
-.tour-actions .push {
-  flex: 1;
+.quest-row:hover:not([disabled]) {
+  background: var(--soft);
 }
 
-.tour-actions .link-btn {
+.quest-row.current {
+  font-weight: 600;
+}
+
+.quest-row.locked {
+  color: #aaa;
+  cursor: default;
+}
+
+.q-ico {
+  flex: none;
+}
+
+.quest-row .q-ico circle[fill="var(--clean)"] {
+  animation: q-pop 350ms var(--ease-out) both;
+}
+
+.quest-more {
+  margin: 2px 0 6px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: q-in 200ms var(--ease-out) both;
+}
+
+.quest-more p {
+  margin: 0;
   font-size: 13px;
   color: var(--muted);
 }
 
-/* The once-only offer: small, in a corner, and gone for good with one press. */
-.tour-offer {
-  position: fixed;
-  z-index: 50;
-  left: max(16px, env(safe-area-inset-left, 0px));
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+.quest-actions {
   display: flex;
-  align-items: stretch;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: 0 6px 20px rgba(20, 19, 15, 0.16);
-  overflow: hidden;
-  animation: tour-in var(--arrive) var(--ease-out);
+  gap: 8px;
 }
 
-.tour-offer button {
-  border: 0;
-  background: none;
+.q-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: var(--card);
   color: var(--ink);
-  font: 400 13.5px/1 var(--sans);
+  font: 500 13px/1 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.q-btn:hover {
+  background: var(--soft);
+}
+
+.q-btn.dark {
+  background: var(--ink);
+  color: #fff;
+}
+
+.q-btn.dark:hover {
+  background: #333;
+}
+
+.quest-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 6px 6px;
+  text-align: center;
+}
+
+.quest-done h3 {
+  margin: 0;
+  font: 500 20px/1.2 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.quest-done p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.q-pop {
+  animation: q-pop 350ms var(--ease-out) both;
+}
+
+.quest-foot {
+  margin: 8px 8px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.quest-foot a {
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  color: var(--ink);
+  font: 500 12px/1 var(--sans);
+  text-decoration: none;
+}
+
+.quest-foot a:hover {
+  background: var(--rule);
+}
+
+.quest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: #fff;
+  font: 500 14px/1 var(--sans);
+  box-shadow: 0 10px 24px rgba(17, 17, 17, 0.2);
   cursor: pointer;
 }
 
-.tour-offer-go {
-  padding: 11px 6px 11px 16px;
+.quest-pill .quest-count {
+  color: #bbb;
 }
 
-.tour-offer-go strong {
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--aside);
-  text-underline-offset: 3px;
+.quest-ring {
+  transform: rotate(-90deg);
 }
 
-.tour-offer-close {
-  padding: 0 14px 0 8px;
-  font-size: 18px !important;
-  color: var(--muted) !important;
+.quest-ring circle:last-child {
+  transition: stroke-dashoffset 300ms var(--ease-out);
+}
+
+@keyframes q-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes q-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* The spotlight: the page dims around a ring on the step's target, with the tip beside it. */
+.spot-ring {
+  position: fixed;
+  z-index: 70;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 100vmax rgba(17, 17, 17, 0.38);
+  pointer-events: none;
+  animation: spot-in 250ms var(--ease-out) both;
+}
+
+.spot {
+  position: fixed;
+  z-index: 71;
+  width: min(340px, calc(100vw - 24px));
+  padding: 16px 18px;
+  border-radius: var(--r-pop);
+  background: var(--ink);
+  color: #fff;
+  font: 400 14px/1.5 var(--sans);
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.28);
+  animation: q-in 250ms var(--ease-out) both;
+}
+
+.spot::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: var(--arrow, 24px);
+  width: 14px;
+  height: 14px;
+  background: var(--ink);
+  transform: rotate(45deg);
+}
+
+.spot.above::before {
+  top: auto;
+  bottom: -7px;
+}
+
+.spot p {
+  margin: 0;
+}
+
+.spot .spot-count {
+  font: 600 11px/1.4 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--clean);
+}
+
+.spot .spot-title {
+  margin: 2px 0 6px;
+  font: 500 18px/1.3 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.spot .quest-actions {
+  margin-top: 14px;
+}
+
+.spot .q-btn {
+  border-color: #fff;
+}
+
+.spot .q-btn.light {
+  background: #fff;
+}
+
+.spot .q-btn.light:hover {
+  background: var(--soft);
+}
+
+.spot .q-btn.ghost {
+  background: transparent;
+  color: #fff;
+  border-color: #555;
+}
+
+.spot .q-btn.ghost:hover {
+  border-color: #fff;
+}
+
+@keyframes spot-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (max-width: 720px) {
-  /* On a phone the card sits at the bottom, clear of the lit element and of the thumb's reach. */
-  .tour-card {
-    top: auto !important;
-    left: 12px !important;
+  .quest {
     right: 12px;
-    bottom: max(12px, env(safe-area-inset-bottom, 0px));
-    width: auto;
+    bottom: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-spot {
-    transition: none;
-  }
-
-  .tour-card,
-  .tour-offer {
+  .quest-panel,
+  .quest-more,
+  .q-pop,
+  .quest-row .q-ico circle,
+  .spot,
+  .spot-ring {
     animation: none;
   }
+}
+
+/* Step pills beside a page headline: Check, Pay, Verify. Done steps link back. */
+.step-pills {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: flex;
+  gap: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  font: 500 13px/1 var(--sans);
+}
+
+.step-pills li {
+  border-radius: var(--r-pill);
+  color: var(--muted);
+}
+
+.step-pills li > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: var(--r-pill);
+}
+
+.step-pills li.current {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.step-pills li.done a {
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--hover) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step-pills li.done a:hover {
+    background: var(--soft);
+  }
+}
+
+/* The order form: no heading, room between fields. */
+.card.order-form {
+  padding: 28px;
+}
+
+/* Numbered lines in a circle: "How it works". */
+ol.numbered {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  counter-reset: n;
+}
+
+ol.numbered li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  counter-increment: n;
+}
+
+ol.numbered li::before {
+  content: counter(n);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  font: 600 11px/17px var(--mono);
+  text-align: center;
+  flex: none;
+}
+
+.card ol.numbered .info {
+  font: inherit;
+}
+
+/* ---- Pay page ---- */
+
+.pay-grid {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 24px;
+}
+
+@media (max-width: 900px) {
+  .pay-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A live dot: the quote's clock, and the wait for payment. */
+.pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--clean);
+  box-shadow: 0 0 0 2px var(--ink);
+  animation: pulse 1.6s ease-in-out infinite;
+  flex: none;
+}
+
+.pulse.dark {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.rows .row .plain,
+.rows .row > a {
+  font-family: var(--sans);
+}
+
+.rows .row > a.ext,
+.rows .row > .ext {
+  font-family: var(--mono);
+}
+
+.rows .price-row > :first-child {
+  font-weight: 500;
+}
+
+.rows .price-row > :last-child {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.rows .hash {
+  max-width: 60%;
+  text-align: right;
+}
+
+.order-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0 0;
+  color: var(--muted);
+}
+
+.order-id .hash {
+  flex: 1 1 100%;
+  color: var(--muted);
+}
+
+.pay-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pay-card > * {
+  margin: 0;
+}
+
+.pay-card .card-head {
+  margin: 0;
+}
+
+/* Buttons that pick one of a few: the pill group, as buttons. */
+.seg-buttons {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  overflow: hidden;
+}
+
+.seg-buttons button {
+  font: 500 14px/1 var(--sans);
+  padding: 8px 16px;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--hover) ease;
+}
+
+.seg-buttons button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .seg-buttons button:not([aria-pressed="true"]):hover {
+    background: var(--soft);
+  }
+}
+
+.pay-card .note a {
+  color: var(--ink);
+}
+
+.card p.waiting {
+  max-width: none;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--r-pop);
+  background: var(--soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+
+.pay-grid > .card,
+.account-cards .card {
+  margin-bottom: 0;
+}
+
+/* ---- Report page ---- */
+
+.report-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: -6px 0 24px;
+  font-size: 14px;
+}
+
+.report-subject {
+  font-size: 18px;
+}
+
+.report-subject a {
+  text-decoration-color: var(--rule);
+}
+
+.report-cards {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 24px;
+}
+
+.report-cards .card {
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .report-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.verify-card .rows .hash {
+  font-size: 13px;
+}
+
+.verify-card .actions {
+  margin-top: 16px;
+}
+
+.card p.hash-result {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--r-pop);
+  color: var(--ink);
+  font-weight: 500;
+  max-width: none;
+}
+
+.hash-result.ok {
+  background: var(--clean);
+}
+
+.hash-result.bad {
+  background: var(--flagged);
+}
+
+.rows .sub {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- The agent's books ---- */
+
+.books-account {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 14px;
+}
+
+.books-account .quiet {
+  font-size: 14px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+  padding: 24px;
+}
+
+.lab {
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tile-num {
+  font: 600 26px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-num .unit {
+  font-size: 11px;
+}
+
+.tile .chip {
+  font-size: 14px;
+}
+
+.entry-n {
+  margin-left: 8px;
+  font: 400 12px/1 var(--mono);
+  color: var(--muted);
+}
+
+table.ledger td.when {
+  font: 400 13px/1.3 var(--mono);
+  color: var(--muted);
 }

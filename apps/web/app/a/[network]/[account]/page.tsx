@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { AccountDetail } from "@/components/AccountDetail";
 import { CopyButton } from "@/components/CopyButton";
 import { Ext } from "@/components/Ext";
+import { Identicon } from "@/components/Identicon";
 import { Footer, Masthead, WindowTabs } from "@/components/Shell";
 import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 import { accountHref, boardHref, cleanName, formatTs, hashscanAccount } from "@/lib/format";
 import { orderHref, reportHref } from "@/lib/paid";
+import { DemoSteps, QuestMark } from "@/components/Tips";
 import Link from "next/link";
 
 interface Props {
@@ -33,9 +35,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
   if (result.status === "disconnected") {
     return (
       <div className="wrap">
-        <Masthead small>
-          Hedera {network} · <span className="mono">{accountId}</span>
-        </Masthead>
+        <Masthead title={<span className="mono">{accountId}</span>}>Hedera {network}</Masthead>
         <div className="bar">
           <Link className="btn" href={boardHref(network, window)}>
             ← Board
@@ -50,7 +50,6 @@ export default async function AccountPage({ params, searchParams }: Props) {
             </p>
           </div>
         </main>
-        <Footer />
       </div>
     );
   }
@@ -62,15 +61,35 @@ export default async function AccountPage({ params, searchParams }: Props) {
 
   return (
     <div className="wrap">
-      <Masthead small>
-        Hedera {network} ·{" "}
-        <Ext href={hashscanAccount(network, books.accountId)} className="mono">
-          {books.accountId} ↗
-        </Ext>{" "}
-        · <span dir="auto">{cleanName(view.name) ?? "no name claimed"}</span> ·{" "}
-        {publicReport ? <Link href={reportHref(publicReport.id)}>reviewed</Link> : view.reviewed ? "reviewed" : "unreviewed"}{" "}
-        · window {formatTs(books.windowStart)} to {formatTs(books.windowEnd)}
-      </Masthead>
+      <div className="page-head">
+        <div className="page-title">
+          <div className="acct-title">
+            <Identicon id={books.accountId} cell={8} />
+            <h1>{books.accountId}</h1>
+            <Ext href={hashscanAccount(network, books.accountId)} className="quiet">
+              HashScan ↗
+            </Ext>
+            {publicReport ? (
+              <Link className="chip green" href={reportHref(publicReport.id)}>
+                Reviewed
+              </Link>
+            ) : (
+              <span className={view.reviewed ? "chip green" : "chip"}>{view.reviewed ? "Reviewed" : "Unreviewed"}</span>
+            )}
+          </div>
+          <DemoSteps step={0} />
+        </div>
+        <p className="tag small">
+          Hedera {network}
+          {cleanName(view.name) && (
+            <>
+              {" "}
+              · <span dir="auto">{cleanName(view.name)}</span>
+            </>
+          )}{" "}
+          · {formatTs(books.windowStart)} to {formatTs(books.windowEnd)}
+        </p>
+      </div>
 
       <div className="bar">
         <Link className="btn" href={boardHref(network, window)}>
@@ -78,11 +97,12 @@ export default async function AccountPage({ params, searchParams }: Props) {
         </Link>
         <WindowTabs current={window} href={(w) => accountHref(network, accountId, w)} />
         <CopyButton value={books.accountId} done="Account id copied">
-          Copy account id
+          Copy id
         </CopyButton>
-        <Link className="btn" href={orderHref(books.accountId, network, window)}>
+        <Link className="btn primary" href={orderHref(books.accountId, network, window)}>
           Order a review
         </Link>
+        <QuestMark done="find" place="account" extra={{ order: orderHref(books.accountId, network, window) }} />
       </div>
 
       <main>

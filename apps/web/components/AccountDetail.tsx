@@ -5,19 +5,23 @@ import type { AccountView, Money } from "@/lib/data";
 import { accountHref, cleanName, disputeHref, formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, moneyText, plural } from "@/lib/format";
 import {
   CLUSTER_NOTE,
-  INDICATOR_NOTE,
   clusterSentence,
+  indicatorLabel,
   linkLabel,
   linkSentence,
+  linkShort,
   singleSellerSentence,
   twoWayPayerLabel,
   twoWaySentence,
 } from "@/lib/labels";
 import { orderHref, reportHref } from "@/lib/paid";
+import { Amount, AmountText, Count } from "./Amount";
+import { ChipTip, ChipTipGroup } from "./ChipTip";
+import { Ext } from "./Ext";
+import { Info, InfoGroup } from "./Info";
+import { Tip } from "./Tips";
 
 type HardLink = Link;
-import { Amount, AmountText, Count } from "./Amount";
-import { Ext } from "./Ext";
 
 /** Longer payer lists are cut here; the page says so under the table. */
 const COUNTERPARTY_LIMIT = 100;
@@ -35,7 +39,6 @@ export function AccountDetail({ view }: { view: AccountView }) {
   const evidenceLinks = (link: HardLink) =>
     link.path && link.path.length > 0 ? (
       <>
-        Creation transactions:{" "}
         {link.path.map((s, i) => (
           <span key={`${s.account}-${i}`}>
             {i > 0 ? ", " : ""}
@@ -44,7 +47,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
         ))}
       </>
     ) : (
-      <Ext href={hashscanTx(network, link.evidenceTs)}>Creation transaction ↗</Ext>
+      <Ext href={hashscanTx(network, link.evidenceTs)}>Transaction ↗</Ext>
     );
   const hardLinks = links.filter((l) => l.kind === "related");
   const inconclusive = links.filter((l) => l.kind === "inconclusive");
@@ -52,7 +55,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
   /** "created and funded" only when both rules fired for that payer. */
   const payerLinkLabel = (payer: string, link: HardLink): string => {
     const rules = new Set(links.filter((l) => l.payer === payer && l.kind === "related").map((l) => l.rule));
-    return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "created and funded by seller" : linkLabel(link);
+    return link.kind === "related" && rules.has("R1a") && rules.has("R1c") ? "Made and funded" : linkLabel(link);
   };
   const relatedPayments = counterparties
     .filter((c) => c.link?.kind === "related")
@@ -72,150 +75,225 @@ export function AccountDetail({ view }: { view: AccountView }) {
 
   return (
     <>
-      <div className="two">
-        <section className="card">
-          <h2>x402 cash flow</h2>
-          <dl className="kv">
-            <dt>External revenue</dt>
-            <dd className="pos">
-              <Amount parts={moneyParts(network, external)} />
-            </dd>
-            {!isZero(clustered) && (
-              <>
-                <dt>Of which from clustered payers (payers created by one account)</dt>
-                <dd>
-                  <Amount parts={moneyParts(network, clustered)} />
-                </dd>
-              </>
-            )}
-            <dt>Related-party or self-test revenue (set aside)</dt>
-            <dd className={isZero(related) ? "dim" : "neg"}>
-              <Amount parts={moneyParts(network, related)} />
-            </dd>
-            <dt>Paid out over x402</dt>
-            <dd>
-              <Amount parts={moneyParts(network, paidOut)} />
-            </dd>
-            <dt>Network fees paid</dt>
-            <dd className={view.fees ? undefined : "dim"}>
-              {view.fees ? <Amount parts={moneyParts(network, view.fees)} /> : "not indexed"}
-            </dd>
-            <dt>
-              Independent payers
-              {accounts > books.payerCount && (
-                <span className="sub">
-                  {plural(accounts, "payer account", "payer accounts")}; each cluster counts as one
+      <InfoGroup>
+      <ChipTipGroup>
+      <div className="two account-cards">
+        <Tip id="label" block>
+          <section className="card">
+            <div className="card-head">
+              <h2>Cash flow</h2>
+              <Info
+                label="About these figures"
+                content={
+                  <>
+                    {books.externalUsd !== null
+                      ? "Amounts in USD at the network exchange rate at each payment. HBAR and USDC only."
+                      : network === "mainnet"
+                        ? "Amounts are shown in HBAR and USDC units. USD values are not computed yet."
+                        : "Hedera testnet funds are free, so no dollar figure is given."}{" "}
+                    This is cash flow seen on one payment rail. It is not profit.
+                  </>
+                }
+              />
+            </div>
+            <div className="rows">
+              <div className="row">
+                <span>Revenue</span>
+                <span className="pos">
+                  <Amount parts={moneyParts(network, external)} />
                 </span>
-              )}
-            </dt>
-            <dd>
-              <Count value={books.payerCount} />
-            </dd>
-            <dt>Payments from independent payers</dt>
-            <dd>
-              <Count value={books.paymentCount} />
-            </dd>
-            <dt>Payments received, related-party included</dt>
-            <dd>
-              <Count value={books.totalPaymentCount ?? books.paymentCount} />
-            </dd>
-          </dl>
-          <p className="note">
-            {books.externalUsd !== null
-              ? "Amounts in USD at the network exchange rate at each payment. HBAR and USDC only."
-              : network === "mainnet"
-                ? "Amounts are shown in HBAR and USDC units. USD values are not computed yet."
-                : "Hedera testnet amounts are shown in HBAR and USDC units. Testnet funds are free, so no dollar figure is given."}{" "}
-            This is cash flow seen on one payment rail. It is not profit.
-          </p>
-        </section>
-
-        <section className="card">
-          <h2>Why revenue was set aside</h2>
-          {hardLinks.length === 0 && (
-            <p>
-              No link found, so no revenue was set aside in this window. That is not proof that the payers are
-              independent.
-            </p>
-          )}
-          {hardLinks.map((link) => (
-            <p className="reason" key={`${link.rule}-${link.payer}`}>
-              <span className="chip red">{link.rule}</span>
-              <span>
-                {linkSentence(link)} {evidenceLinks(link)}
-              </span>
-            </p>
-          ))}
-          {inconclusive.map((link) => (
-            <p className="reason" key={`inc-${link.rule}-${link.payer}`}>
-              <span className="chip">{link.rule}</span>
-              <span>
-                {linkSentence(link)}{" "}
-                <Ext href={hashscanTx(network, link.evidenceTs)}>Creation transaction ↗</Ext>
-              </span>
-            </p>
-          ))}
-          {books.indicators.map((ind, i) => (
-            <p className="reason" key={`${ind.rule}-${i}`}>
-              <span className="chip amber">{ind.rule}</span>
-              {ind.rule === "R6" ? (
-                <span>
-                  {clusterSentence(ind)} {CLUSTER_NOTE}{" "}
-                  <Ext href={ind.evidenceTs ? hashscanTx(network, ind.evidenceTs) : ind.creator ? hashscanAccount(network, ind.creator) : null}>
-                    {ind.evidenceTs ? "A creation transaction ↗" : "The account ↗"}
-                  </Ext>{" "}
-                  <span className="dim">Sample: {plural(ind.sampleSize, "payment", "payments")}.</span>
-                </span>
-              ) : (
-                <span>
-                  {ind.text} <span className="dim">Sample: {plural(ind.sampleSize, "payment", "payments")}.</span>
-                </span>
-              )}
-            </p>
-          ))}
-          {twoWay && (
-            <p className="reason">
-              <span className={twoWay.observedPayerCount > 0 ? "chip amber" : "chip"}>R4</span>
-              <span>
-                {twoWaySentence(network, twoWay)}{" "}
-                {twoWay.observedPayerCount > 0 && (
-                  <span className="dim">
-                    Sample: {plural(twoWay.observedPaymentCount, "payment", "payments")} from{" "}
-                    {plural(twoWay.observedPayerCount, "payer", "payers")}.
+              </div>
+              {!isZero(clustered) && (
+                <div className="row">
+                  <Info label="Clustered" content="Revenue from payers created by one account. It stays in revenue.">
+                    Clustered
+                  </Info>
+                  <span>
+                    <Amount parts={moneyParts(network, clustered)} />
                   </span>
-                )}
-              </span>
-            </p>
-          )}
-          {singleSeller && (
-            <p className="reason">
-              <span className={singleSeller.payers.length > 0 ? "chip amber" : "chip"}>R2</span>
-              <span>
-                {singleSellerSentence(network, singleSeller)}{" "}
-                {singleSeller.payers.length > 0 && (
-                  <span className="dim">Sample: {plural(singleSeller.paymentCount, "payment", "payments")}.</span>
-                )}
-              </span>
-            </p>
-          )}
-          {books.notEnoughHistory && (
-            <p className="reason">
-              <span className="chip">history</span>
-              <span>
-                Not enough history: fewer than three independent payers or five payments in this window. A cluster
-                counts as one payer.
-              </span>
-            </p>
-          )}
-          <p className="note">
-            {hardLinks.length > 0
-              ? `Evidence: the creation transaction and ${plural(relatedPayments, "payment", "payments")}. A link of this kind is labelled related-party or self-test; most of it is a team testing its own service. `
-              : ""}
-            R2, R4 and R6 are indicators. {INDICATOR_NOTE} R3 and R5 are not computed yet. Rules v
-            {books.ruleVersion}.
-          </p>
-        </section>
+                </div>
+              )}
+              <div className="row">
+                <span>Set aside</span>
+                <span className={isZero(related) ? "dim" : "neg"}>
+                  <Amount parts={moneyParts(network, related)} />
+                </span>
+              </div>
+              <div className="row">
+                <span>Paid out</span>
+                <span>
+                  <Amount parts={moneyParts(network, paidOut)} />
+                </span>
+              </div>
+              <div className="row">
+                <span>Fees</span>
+                <span className={view.fees ? undefined : "dim"}>
+                  {view.fees ? <Amount parts={moneyParts(network, view.fees)} /> : "not indexed"}
+                </span>
+              </div>
+              <div className="row">
+                <Info
+                  label="Payers"
+                  content={`${plural(accounts, "payer account", "payer accounts")}. Each cluster counts as one payer.`}
+                >
+                  Payers
+                </Info>
+                <span className="num">
+                  <Count value={books.payerCount} />
+                </span>
+              </div>
+              <div className="row">
+                <Info
+                  label="Payments"
+                  content={`From independent payers. ${formatCount(books.totalPaymentCount ?? books.paymentCount)} with related parties included.`}
+                >
+                  Payments
+                </Info>
+                <span className="num">
+                  <Count value={books.paymentCount} />
+                </span>
+              </div>
+            </div>
+          </section>
+        </Tip>
+
+        <Tip id="evidence" block seen="evidence">
+          <section className="card">
+            <div className="card-head">
+              <h2>Evidence</h2>
+              <Info
+                label="About the evidence"
+                content={
+                  <>
+                    {hardLinks.length === 0
+                      ? "No link found, so nothing was set aside in this window. That is not proof that the payers are independent."
+                      : `Revenue from a related payer is set aside: ${plural(relatedPayments, "payment", "payments")} here. Most of it is a team testing its own service.`}{" "}
+                    Indicators describe what was seen and move no revenue. Rules v{books.ruleVersion}.
+                  </>
+                }
+              />
+            </div>
+            <ul className="evidence">
+              {hardLinks.map((link) => (
+                <li key={`${link.rule}-${link.payer}`}>
+                  <ChipTip
+                    chip={{ key: link.rule, tone: "red", label: linkLabel(link), rule: link.rule, detail: `${linkSentence(link)} Revenue from that payer is set aside.`, sample: null }}
+                  />
+                  <span className="ev-text">{linkShort(link)}</span>
+                  <span className="ev-links">{evidenceLinks(link)}</span>
+                </li>
+              ))}
+              {inconclusive.map((link) => (
+                <li key={`inc-${link.rule}-${link.payer}`}>
+                  <ChipTip chip={{ key: link.rule, tone: "plain", label: linkLabel(link), rule: link.rule, detail: linkSentence(link), sample: null }} />
+                  <span className="ev-text">{linkShort(link)}</span>
+                  <span className="ev-links">
+                    <Ext href={hashscanTx(network, link.evidenceTs)}>Transaction ↗</Ext>
+                  </span>
+                </li>
+              ))}
+              {books.indicators.map((ind, i) => (
+                <li key={`${ind.rule}-${i}`}>
+                  <ChipTip
+                    chip={{
+                      key: ind.rule,
+                      tone: "amber",
+                      label: indicatorLabel(ind.rule),
+                      rule: ind.rule,
+                      detail: ind.rule === "R6" ? `${clusterSentence(ind)} ${CLUSTER_NOTE}` : ind.text,
+                      sample: null,
+                    }}
+                  />
+                  <span className="ev-text">
+                    {ind.rule === "R6" ? (
+                      <>
+                        <span className="mono">{formatCount(ind.payerCount ?? 0)}</span> payers from{" "}
+                        <span className="mono">{ind.creator ?? "one account"}</span>
+                      </>
+                    ) : (
+                      ind.text
+                    )}
+                  </span>
+                  <span className="ev-sample">{plural(ind.sampleSize, "payment", "payments")}</span>
+                  {ind.rule === "R6" && (ind.evidenceTs || ind.creator) && (
+                    <span className="ev-links">
+                      <Ext href={ind.evidenceTs ? hashscanTx(network, ind.evidenceTs) : hashscanAccount(network, ind.creator!)}>
+                        {ind.evidenceTs ? "Transaction ↗" : "Account ↗"}
+                      </Ext>
+                    </span>
+                  )}
+                </li>
+              ))}
+              {twoWay && (
+                <li>
+                  <ChipTip
+                    chip={{
+                      key: "R4",
+                      tone: twoWay.observedPayerCount > 0 ? "amber" : "plain",
+                      label: twoWay.observedPayerCount > 0 ? indicatorLabel("R4") : "Too new",
+                      rule: "R4",
+                      detail: twoWaySentence(network, twoWay),
+                      sample: null,
+                    }}
+                  />
+                  <span className="ev-text">
+                    {twoWay.observedPayerCount > 0
+                      ? `Money went back to ${plural(twoWay.observedPayerCount, "payer", "payers")}`
+                      : "Not enough history to judge a two-way flow"}
+                  </span>
+                  {twoWay.observedPayerCount > 0 && (
+                    <span className="ev-sample">{plural(twoWay.observedPaymentCount, "payment", "payments")}</span>
+                  )}
+                </li>
+              )}
+              {singleSeller && (
+                <li>
+                  <ChipTip
+                    chip={{
+                      key: "R2",
+                      tone: singleSeller.payers.length > 0 ? "amber" : "plain",
+                      label: indicatorLabel("R2"),
+                      rule: "R2",
+                      detail: singleSellerSentence(network, singleSeller),
+                      sample: null,
+                    }}
+                  />
+                  <span className="ev-text">
+                    {formatCount(singleSeller.payers.length)} of {formatCount(singleSeller.externalPayerCount)} payers pay only this
+                    account
+                  </span>
+                  {singleSeller.payers.length > 0 && (
+                    <span className="ev-sample">{plural(singleSeller.paymentCount, "payment", "payments")}</span>
+                  )}
+                </li>
+              )}
+              {books.notEnoughHistory && (
+                <li>
+                  <ChipTip
+                    chip={{
+                      key: "history",
+                      tone: "plain",
+                      label: "Too new",
+                      rule: null,
+                      detail: "Fewer than three independent payers or five payments in this window. A cluster counts as one payer.",
+                      sample: null,
+                    }}
+                  />
+                  <span className="ev-text">Fewer than 3 payers or 5 payments</span>
+                </li>
+              )}
+              {hardLinks.length + inconclusive.length + books.indicators.length === 0 && !twoWay && !singleSeller && !books.notEnoughHistory && (
+                <li>
+                  <ChipTip chip={{ key: "none", tone: "green", label: "Clean", rule: null, detail: "No account-creation link between this seller and its payers. This is not proof that the payers are independent.", sample: null }} />
+                  <span className="ev-text">No link found between this account and its payers</span>
+                </li>
+              )}
+            </ul>
+          </section>
+        </Tip>
       </div>
+      </ChipTipGroup>
+      </InfoGroup>
 
       {twoWay && (
         <>
@@ -329,7 +407,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
                       <span className={c.link.kind === "related" ? "chip red" : "chip"}>{payerLinkLabel(c.payer, c.link)}</span>
                     </Ext>
                   ) : (
-                    <span className="chip green">no link found</span>
+                    <span className="chip green">Clean</span>
                   )}
                   {c.cluster && (
                     <Ext
@@ -339,14 +417,17 @@ export function AccountDetail({ view }: { view: AccountView }) {
                           : hashscanAccount(network, c.cluster.creator)
                       }
                     >
-                      <span className="chip amber">
-                        cluster of {formatCount(c.cluster.size)} ·{" "}
-                        {c.cluster.steps === 0
-                          ? "created others in it"
-                          : c.cluster.steps === 1
-                            ? `created by ${c.cluster.creator}`
-                            : `traces back to ${c.cluster.creator}`}{" "}
-                        ↗
+                      <span
+                        className="chip amber"
+                        title={
+                          c.cluster.steps === 0
+                            ? "This payer created the others in its cluster."
+                            : c.cluster.steps === 1
+                              ? `Created by ${c.cluster.creator}.`
+                              : `Traces back to ${c.cluster.creator}.`
+                        }
+                      >
+                        Cluster of {formatCount(c.cluster.size)} ↗
                       </span>
                     </Ext>
                   )}
@@ -354,14 +435,14 @@ export function AccountDetail({ view }: { view: AccountView }) {
                     <>
                       {" "}
                       <span className={twoWayByPayer.get(c.payer)!.observed ? "chip amber" : "chip"}>
-                        {twoWayByPayer.get(c.payer)!.observed ? "two-way flow" : "two-way: not enough history"}
+                        {twoWayByPayer.get(c.payer)!.observed ? "2-way flow" : "Too new"}
                       </span>
                     </>
                   )}
                   {singleSellerPayers.has(c.payer) && (
                     <>
                       {" "}
-                      <span className="chip amber">pays only this account</span>
+                      <span className="chip amber">Captive payer</span>
                     </>
                   )}
                 </td>

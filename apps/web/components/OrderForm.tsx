@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import type { Network } from "@fortune402/shared";
 import type { WindowKey } from "@/lib/data";
 import { WINDOW_LABEL, formatTs } from "@/lib/format";
+import { Info } from "./Info";
+import { Tip } from "./Tips";
 import {
   BEGINNING,
   ORDER_ID,
@@ -134,8 +136,7 @@ export function OrderForm({ offers, reachable, initial }: Props) {
   }
 
   return (
-    <form className="card" onSubmit={submit} noValidate>
-      <h2>What to review</h2>
+    <form className="card order-form" onSubmit={submit} noValidate>
 
       <fieldset className="field">
         <legend>Network</legend>
@@ -150,25 +151,21 @@ export function OrderForm({ offers, reachable, initial }: Props) {
                 disabled={!available(n) && network !== n}
                 onChange={() => setNetwork(n)}
               />
-              <span>Hedera {n}</span>
+              <span>
+                {n}
+                {!available(n) && " · soon"}
+              </span>
             </label>
           ))}
         </div>
-        {offers
-          .filter((o) => !o.served && reachable)
-          .map((o) => (
-            <p className="hint" key={o.network}>
-              The agent does not serve Hedera {o.network} yet, so a review cannot be ordered there.
-            </p>
-          ))}
       </fieldset>
 
       <div className="field">
-        <label htmlFor="subject">Account to review</label>
+        <label htmlFor="subject">Account</label>
         <input
           id="subject"
           name="subject"
-          className="input"
+          className="input pill"
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           onBlur={() => setTouched(subject.trim() !== "")}
@@ -179,17 +176,13 @@ export function OrderForm({ offers, reachable, initial }: Props) {
           spellCheck={false}
           maxLength={32}
           aria-invalid={showSubjectError}
-          aria-describedby="subject-help"
+          aria-describedby={showSubjectError ? "subject-help" : undefined}
         />
-        {showSubjectError ? (
+        {showSubjectError && (
           <p className="field-error" id="subject-help" role="alert">
             {trimmed === ""
               ? "Enter the account id to review, such as 0.0.1234."
               : "That is not a Hedera account id. It looks like 0.0.1234: three numbers with dots between them."}
-          </p>
-        ) : (
-          <p className="hint" id="subject-help">
-            Any Hedera account id. The ledger is public, so a review can be ordered of any account.
           </p>
         )}
       </div>
@@ -214,7 +207,14 @@ export function OrderForm({ offers, reachable, initial }: Props) {
       </fieldset>
 
       <fieldset className="field">
-        <legend>Who may read the report</legend>
+        <legend>
+          <Info
+            label="Visibility"
+            content="A report is public only when the account under review pays for it itself, by a direct transfer. Any other payment keeps it private to the buyer, whatever is asked here."
+          >
+            Visibility
+          </Info>
+        </legend>
         <div className="seg">
           <label>
             <input
@@ -237,24 +237,18 @@ export function OrderForm({ offers, reachable, initial }: Props) {
             <span>Public</span>
           </label>
         </div>
-        <p className="hint">
-          A report is public only if the account under review pays for it itself, by a direct transfer. Paid any
-          other way it stays private to the buyer, whatever is asked for here.
-        </p>
       </fieldset>
 
       <div className="order-foot">
         <div className="price">
           {canOrder ? (price ?? "Price on the quote") : "Not on sale here"}
-          <small>
-            {!canOrder
-              ? `The agent does not serve Hedera ${network} yet. Choose a network it serves.`
-              : `${price ? "Fixed when quoted. " : ""}Asking for a quote is free; nothing is charged until you pay it.`}
-          </small>
+          {!canOrder && <small>The agent does not serve Hedera {network} yet. Choose a network it serves.</small>}
         </div>
-        <button type="submit" className="btn primary" disabled={busy || !canOrder}>
-          {busy ? "Asking the agent…" : "Get a quote"}
-        </button>
+        <Tip id="quote">
+          <button type="submit" className="btn primary" disabled={busy || !canOrder}>
+            {busy ? "Asking the agent…" : "Get a quote"}
+          </button>
+        </Tip>
       </div>
 
       {error && (

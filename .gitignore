@@ -26,3 +26,7 @@ coverage/
 
 # written by next dev
 apps/web/AGENTS.md
+
+# Playwright output (recordings, traces)
+apps/web/test-results/
+apps/web/playwright-report/

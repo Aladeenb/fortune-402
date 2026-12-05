@@ -2,16 +2,29 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import Link from "next/link";
-import { useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as KeyboardEvent_,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import type { Network } from "@fortune402/shared";
 import type { AccountView, BoardRow, Money, WindowKey } from "@/lib/data";
-import { accountHref, cleanName, formatCount, hashscanAccount, hashscanTx, isZero, moneyParts, sameMoney } from "@/lib/format";
+import { accountHref, cleanName, formatCount, hashscanAccount, isZero, moneyParts, sameMoney } from "@/lib/format";
 import { rowChips } from "@/lib/labels";
 import { AccountDetail } from "./AccountDetail";
 import { Amount, AmountText, Count } from "./Amount";
 import { ChipTip, ChipTipGroup } from "./ChipTip";
 import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
+import { Identicon } from "./Identicon";
+import { Info, InfoGroup } from "./Info";
+import { Tip } from "./Tips";
 
 /** Rows whose figures roll when they change. A 300-row board froze for seconds with all of them rolling. */
 const ROLLING_ROWS = 40;
@@ -49,9 +62,24 @@ interface Props {
   network: Network;
   window: WindowKey;
   rows: BoardRow[];
+  /** The network and window pills and the live mark, left of the search field. */
+  controls?: ReactNode;
+  /** The column beside the table. */
+  aside?: ReactNode;
 }
 
-export function BoardTable({ network, window: win, rows }: Props) {
+/** Page buttons: the first, the last, and the ones around the current page; gaps as null. */
+function pageList(count: number, current: number): (number | null)[] {
+  const keep = new Set([0, count - 1, current - 1, current, current + 1].filter((p) => p >= 0 && p < count));
+  const out: (number | null)[] = [];
+  [...keep].sort((a, b) => a - b).forEach((p, i, all) => {
+    if (i > 0 && p - all[i - 1]! > 1) out.push(null);
+    out.push(p);
+  });
+  return out;
+}
+
+export function BoardTable({ network, window: win, rows, controls, aside }: Props) {
   const [selected, setSelected] = useState<BoardRow | null>(null);
   const [open, setOpen] = useState(false);
   /** Rows whose chips were all opened. */
@@ -109,25 +137,76 @@ export function BoardTable({ network, window: win, rows }: Props) {
   }
 
   // Rows are ranked by external revenue from unclustered payers, then by clustered revenue.
-  // Equal on both shares a rank: 1, 2, 2, 4.
+  // Rows equal on both share a band, as in university rankings: 4–6.
   const clusteredOf = (row: BoardRow): Money => ({ raw: row.books.clusteredRaw ?? {}, usd: null });
-  const ranks: number[] = [];
-  rows.forEach((row, i) => {
-    const prev = rows[i - 1];
-    const tied =
-      prev !== undefined &&
-      sameMoney(
-        { raw: prev.books.externalRaw, usd: prev.books.externalUsd },
-        { raw: row.books.externalRaw, usd: row.books.externalUsd },
-      ) &&
-      sameMoney(clusteredOf(prev), clusteredOf(row));
-    ranks.push(tied ? (ranks[i - 1] ?? i + 1) : i + 1);
-  });
-  const tiedRanks = new Set(ranks.filter((r, i) => ranks.indexOf(r) !== i));
+  const bands = useMemo(() => {
+    const out: { first: number; last: number }[] = [];
+    rows.forEach((row, i) => {
+      const prev = rows[i - 1];
+      const tied =
+        prev !== undefined &&
+        sameMoney(
+          { raw: prev.books.externalRaw, usd: prev.books.externalUsd },
+          { raw: row.books.externalRaw, usd: row.books.externalUsd },
+        ) &&
+        sameMoney(clusteredOf(prev), clusteredOf(row));
+      out.push(tied ? out[i - 1]! : { first: i + 1, last: i + 1 });
+      out[i]!.last = i + 1;
+    });
+    return out;
+  }, [rows]);
   const rankText = (i: number) => {
-    const rank = ranks[i] ?? i + 1;
-    return `${formatCount(rank)}${tiedRanks.has(rank) ? "=" : ""}`;
+    const band = bands[i];
+    if (!band) return formatCount(i + 1);
+    return band.first === band.last ? formatCount(band.first) : `${formatCount(band.first)}–${formatCount(band.last)}`;
   };
+
+  // Search filters as you type; a full account id that is on the board opens its page.
+  const router = useRouter();
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const q = query.trim();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    globalThis.addEventListener("keydown", onKey);
+    return () => globalThis.removeEventListener("keydown", onKey);
+  }, []);
+  const shown = useMemo(
+    () => rows.map((row, i) => ({ row, i })).filter(({ row }) => !q || row.books.accountId.includes(q) || (row.name ?? "").toLowerCase().includes(q.toLowerCase())),
+    [rows, q],
+  );
+  function onSearchKey(e: KeyboardEvent_<HTMLInputElement>) {
+    if (e.key !== "Enter") return;
+    const hit = rows.find((r) => r.books.accountId === q);
+    if (hit) router.push(accountHref(network, hit.books.accountId, win));
+  }
+
+  // Pages of 10, 25 or 50 rows. A band of tied rows stays on one page when it fits on one;
+  // a longer band runs over several pages, and each row still shows the band's rank.
+  const [size, setSize] = useState<number>(10);
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [q, size, network, win]);
+  const pages = useMemo(() => {
+    const out: { from: number; to: number }[] = [];
+    let from = 0;
+    while (from < shown.length) {
+      let to = Math.min(from + size, shown.length);
+      const band = bands[shown[to - 1]?.i ?? -1];
+      const fits = band !== undefined && band.last - band.first + 1 <= size;
+      while (to < shown.length && !q && fits && bands[shown[to]!.i] === band) to++;
+      out.push({ from, to });
+      from = to;
+    }
+    return out;
+  }, [shown, size, bands, q]);
+  const at = pages[Math.min(page, Math.max(0, pages.length - 1))] ?? { from: 0, to: 0 };
+  const pageRows = shown.slice(at.from, at.to);
 
   const agentLink = (row: BoardRow, className: string, children: ReactNode) => (
     <Link
@@ -145,29 +224,62 @@ export function BoardTable({ network, window: win, rows }: Props) {
 
   return (
     <>
+      <div className="board-bar">
+        {controls}
+        <label className="search">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M11 11 L14.5 14.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          <span className="sr-only">Search agents</span>
+          <input
+            ref={search}
+            type="search"
+            placeholder="Search account id"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onSearchKey}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+      </div>
+
+      <div className="grid">
+      <main>
+      <InfoGroup>
       <ChipTipGroup>
         <div className="table-wrap">
           <table className="board">
             <thead>
               <tr>
-                <th className="l">#</th>
+                <th className="rank-h">Rank</th>
                 <th className="l">Agent</th>
-                <th data-tour="external">External revenue</th>
-                <th className="wide-only" data-tour="related">
-                  Related-party or self-test
+                <th>Revenue</th>
+                <th className="wide-only">
+                  <Info label="Set aside" content="Revenue from related parties or self-tests. It does not count towards rank.">
+                    Set aside
+                  </Info>
                 </th>
                 <th className="wide-only mid-hide">Paid out</th>
-                <th title="Independent payers: a cluster of payers created by one account counts as one">
-                  {/* The long word sets this column's width; it goes where Paid out goes. */}
-                  <span className="wide-only mid-hide">Independent </span>payers
+                <th>
+                  <Info label="Payers" content="Independent payers. A cluster of payers created by one account counts as one.">
+                    Payers
+                  </Info>
                 </th>
-                <th className="l wide-only" data-tour="chips">
-                  Indicators
-                </th>
+                <th className="l wide-only">Indicators</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, i) => {
+              {pageRows.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="l dim">
+                    No agent on this board matches &ldquo;{q}&rdquo;.
+                  </td>
+                </tr>
+              )}
+              {pageRows.map(({ row, i }, n) => {
                 const { books } = row;
                 const name = cleanName(row.name);
                 // Rolling digits cost a custom element each. Past the first screens, plain text.
@@ -175,58 +287,41 @@ export function BoardTable({ network, window: win, rows }: Props) {
                 const Figure = rolls ? Amount : AmountText;
                 const external: Money = { raw: books.externalRaw, usd: books.externalUsd };
                 const related: Money = { raw: books.relatedRaw, usd: books.relatedUsd };
-                const clustered = clusteredOf(row);
-                // The creation transaction behind the largest payer cluster.
-                const clusterEvidence = books.indicators.find((ind) => ind.rule === "R6" && ind.evidenceTs)?.evidenceTs;
-                // The creation transaction behind the first link that set revenue aside.
-                const evidence = row.links.find((l) => l.kind === "related");
+                // The first row's id is what the checklist's first step lights up.
+                const first = (node: ReactNode) => (i === 0 ? <Tip id="agent">{node}</Tip> : node);
                 return (
-                  <tr key={books.accountId}>
-                    <td className="l rank">{rankText(i)}</td>
+                  <tr key={books.accountId} className="rise" style={{ animationDelay: `${n * 40}ms` }}>
+                    <td className="rank">{rankText(i)}</td>
                     <td className="l agent-cell">
-                      {agentLink(
+                      {first(agentLink(
                         row,
                         "agent",
                         <>
-                          {/* An account with no claimed name is known by its id; a bold "unclaimed"
-                              on every row said nothing and hid the one thing that tells rows apart. */}
-                          {name ? (
-                            <>
-                              <strong dir="auto" title={name}>
-                                {name}
-                              </strong>
-                              <span className="id">{books.accountId}</span>
-                            </>
-                          ) : (
-                            <strong className="acct">{books.accountId}</strong>
-                          )}
+                          <Identicon id={books.accountId} />
+                          <span className="agent-name">
+                            {/* An account with no claimed name is known by its id. */}
+                            {name ? (
+                              <>
+                                <strong dir="auto" title={name}>
+                                  {name}
+                                </strong>
+                                <span className="id">{books.accountId}</span>
+                              </>
+                            ) : (
+                              <strong className="acct">{books.accountId}</strong>
+                            )}
+                          </span>
                         </>,
-                      )}
-                      <span className="id">
-                        {/* Reports do not exist yet, so only a bought one is worth a word. */}
-                        {row.reviewed ? "reviewed · " : ""}
-                        <Ext href={hashscanAccount(network, books.accountId)}>HashScan ↗</Ext>
-                      </span>
+                      ))}
                     </td>
                     <td className="pos">
                       <Figure parts={moneyParts(network, external)} />
-                      {!isZero(clustered) && (
-                        <span className="sub-line" title="Part of the external revenue above: paid by payers created by one account.">
-                          {/* Each asset stays whole; two of them may take two lines on a phone. */}
-                          {moneyParts(network, clustered).map((part, n) => (
-                            <span key={part.key}>
-                              <span className="amt">{n > 0 ? `+ ${part.text}` : part.text}</span>{" "}
-                            </span>
-                          ))}
-                          clustered
-                        </span>
-                      )}
-                      {/* The related-party column does not fit a phone; what it says still must. */}
+                      {/* The set-aside column does not fit a phone; what it says still must. */}
                       {!isZero(related) && (
-                        <span className="sub-line aside narrow-only" title="Paid by related parties or self-tests. Not counted above.">
-                          {moneyParts(network, related).map((part, n) => (
+                        <span className="sub-line narrow-only" title="Paid by related parties or self-tests. Not counted above.">
+                          {moneyParts(network, related).map((part, k) => (
                             <span key={part.key}>
-                              <span className="amt">{n > 0 ? `+ ${part.text}` : part.text}</span>{" "}
+                              <span className="amt">{k > 0 ? `+ ${part.text}` : part.text}</span>{" "}
                             </span>
                           ))}
                           set aside
@@ -247,35 +342,34 @@ export function BoardTable({ network, window: win, rows }: Props) {
                         {(() => {
                           // Two chips and a count keep every row one line high; the rest open on request.
                           const chips = rowChips(row);
-                          const all = unfolded.has(books.accountId) || chips.length <= CHIPS_SHOWN + 1;
+                          const folds = chips.length > CHIPS_SHOWN + 1;
+                          const all = !folds || unfolded.has(books.accountId);
+                          const toggle = () =>
+                            setUnfolded((u) => {
+                              const next = new Set(u);
+                              if (next.has(books.accountId)) next.delete(books.accountId);
+                              else next.add(books.accountId);
+                              return next;
+                            });
                           return (
                             <>
                               {(all ? chips : chips.slice(0, CHIPS_SHOWN)).map((chip) => (
                                 <ChipTip key={chip.key} chip={chip} />
                               ))}
-                              {!all && (
+                              {folds && (
                                 <button
                                   type="button"
                                   className="chip more"
-                                  aria-label={`Show ${chips.length - CHIPS_SHOWN} more indicators`}
-                                  onClick={() => setUnfolded((u) => new Set(u).add(books.accountId))}
+                                  aria-expanded={all}
+                                  aria-label={all ? "Show fewer indicators" : `Show ${chips.length - CHIPS_SHOWN} more indicators`}
+                                  onClick={toggle}
                                 >
-                                  +{chips.length - CHIPS_SHOWN} more
+                                  {all ? "Less" : `+${chips.length - CHIPS_SHOWN}`}
                                 </button>
                               )}
                             </>
                           );
                         })()}
-                        {evidence && (
-                          <Ext href={hashscanTx(network, evidence.evidenceTs)} className="quiet">
-                            creation evidence ↗
-                          </Ext>
-                        )}
-                        {clusterEvidence && (
-                          <Ext href={hashscanTx(network, clusterEvidence)} className="quiet">
-                            cluster evidence ↗
-                          </Ext>
-                        )}
                       </span>
                     </td>
                   </tr>
@@ -283,8 +377,51 @@ export function BoardTable({ network, window: win, rows }: Props) {
               })}
             </tbody>
           </table>
+          <nav className="pager" aria-label="Pages">
+            <span className="pager-count">
+              {shown.length === 0 ? "0" : `${formatCount(at.from + 1)}–${formatCount(at.to)}`} of {formatCount(shown.length)}
+            </span>
+            <div className="pager-pages">
+              <button type="button" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                ←
+              </button>
+              {pageList(pages.length, page).map((p, k) =>
+                p === null ? (
+                  <span key={`gap-${k}`} className="pager-gap">
+                    …
+                  </span>
+                ) : (
+                  <button key={p} type="button" aria-current={p === page ? "page" : undefined} onClick={() => setPage(p)}>
+                    {p + 1}
+                  </button>
+                ),
+              )}
+              <button
+                type="button"
+                aria-label="Next page"
+                disabled={page >= pages.length - 1}
+                onClick={() => setPage(page + 1)}
+              >
+                →
+              </button>
+            </div>
+            <label className="pager-size">
+              Rows
+              <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
+                {[10, 25, 50].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </nav>
         </div>
       </ChipTipGroup>
+      </InfoGroup>
+      </main>
+      {aside && <aside>{aside}</aside>}
+      </div>
 
       <Drawer.Root open={open} onOpenChange={setOpen}>
         <Drawer.Portal>

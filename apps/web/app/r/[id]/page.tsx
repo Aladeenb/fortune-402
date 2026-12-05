@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PrivateReport } from "@/components/PrivateReport";
 import { ReportView } from "@/components/ReportView";
 import { Footer, Masthead } from "@/components/Shell";
+import { DemoSteps, QuestMark } from "@/components/Tips";
 import { agentGet } from "@/lib/agent-call";
 import { REPORT_ID, obj, str } from "@/lib/paid";
 
@@ -41,18 +42,7 @@ export default async function ReportPage({ params }: Props) {
 
   return (
     <div className="wrap">
-      <Masthead small>
-        A report by the Certified Public Agent: what the ledger shows about one account, by published rules.
-      </Masthead>
-
-      <div className="bar">
-        <Link className="btn" href="/">
-          ← Board
-        </Link>
-        <Link className="btn" href="/cpa">
-          The agent&rsquo;s books
-        </Link>
-      </div>
+      <Masthead title="Report" aside={<DemoSteps step={2} />} />
 
       <main>
         {!valid ? (
@@ -61,7 +51,10 @@ export default async function ReportPage({ params }: Props) {
             <p>A report id looks like rpt_ followed by 32 characters. Check the address.</p>
           </div>
         ) : report ? (
-          <ReportView report={report} visibility={str(answer?.body?.visibility)} hcs={obj(answer?.body?.hcs)} />
+          <>
+            <ReportView report={report} visibility={str(answer?.body?.visibility)} hcs={obj(answer?.body?.hcs)} />
+            <QuestMark place="report" />
+          </>
         ) : answer && answer.status !== 404 ? (
           <div className="card">
             <h2>The report service is not reachable right now</h2>

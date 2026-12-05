@@ -54,7 +54,7 @@ export function WalletPay({ quote, subject, price }: { quote: Quote; subject: st
     <div className="wallet-pay" data-tour="wallet">
       {!wallet ? (
         <button type="button" className="btn primary" onClick={connect} disabled={step === "connecting"}>
-          {step === "connecting" ? "Waiting for the wallet…" : "Connect a wallet"}
+          {step === "connecting" ? "Waiting for the wallet…" : "Connect wallet"}
         </button>
       ) : (
         <>

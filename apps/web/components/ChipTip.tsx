@@ -2,6 +2,7 @@
 
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { ReactNode } from "react";
+import { useQuest } from "./Tips";
 import type { ChipSpec } from "@/lib/labels";
 
 /**
@@ -17,8 +18,9 @@ export function ChipTipGroup({ children }: { children: ReactNode }) {
 }
 
 export function ChipTip({ chip }: { chip: ChipSpec }) {
+  const quest = useQuest();
   return (
-    <Tooltip.Root>
+    <Tooltip.Root onOpenChange={(open) => open && quest?.complete("label")}>
       <Tooltip.Trigger className={`chip ${chip.tone}${chip.label.length > 20 ? " long" : ""}`}>{chip.label}</Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Positioner side="top" align="start" sideOffset={7} collisionPadding={10}>
