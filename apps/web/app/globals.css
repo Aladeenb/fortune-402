@@ -677,7 +677,12 @@ button.chip[data-popup-open] {
   margin-bottom: 20px;
 }
 
-.card h2,
+.card h2 {
+  margin: 0 0 14px;
+  font: 500 22px/1.2 var(--sans);
+  letter-spacing: -0.03em;
+}
+
 .card h3 {
   margin: 0 0 8px;
   font: 500 17px/1.25 var(--sans);
