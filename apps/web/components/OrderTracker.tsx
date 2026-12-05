@@ -9,7 +9,7 @@ import {
   ORDER_SECRET,
   REFUND_PATH,
   STEP_LABEL,
-  buyCommand,
+  payOrderCommand,
   countdown,
   exactAmount,
   hashscanUrl,
@@ -399,24 +399,16 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
               this. The account id and key are read from the environment, used to sign one transfer, and never
               printed or sent anywhere.
             </p>
-            <Code
-              text={buyCommand({
-                subject,
-                network: net,
-                visibility: asked,
-                windowStart: start && start !== hackStart ? start : null,
-              })}
-              done="Command copied"
-            />
+            <Code text={payOrderCommand(id, secret ?? null)} done="Command copied" />
             <p className="wide">
-              <strong>The script cannot pay the quote on this page.</strong> It asks for its own quote for the same
-              account and window, pays that one, waits, and prints the report link itself. This page will stay at
-              &ldquo;quoted&rdquo; and its quote will simply run out; nothing is charged for it.
+              This pays the quote on this page, and the steps above move as the report is built. The command holds
+              this order&rsquo;s secret, so treat it like a password. The paying account must have signed at least
+              one transaction of its own before; the script checks and says so if it has not.
             </p>
             <p className="wide">
-              The link it prints ends in <span className="mono">/reports/rpt_&hellip;</span> and returns JSON. The
-              same report for people is at <span className="mono">/r/rpt_&hellip;</span> on this site; for a private
-              one, add <span className="mono">#secret=</span> and the order secret the script prints.
+              The script also prints the report link. It ends in <span className="mono">/reports/rpt_&hellip;</span>{" "}
+              and returns JSON; the same report for people is at <span className="mono">/r/rpt_&hellip;</span> on
+              this site.
             </p>
 
             <h3 className="sub-head">From an agent, over x402</h3>

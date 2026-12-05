@@ -337,6 +337,16 @@ export function buyCommand(a: BuyArgs): string {
   return lines.join("\n");
 }
 
+/** The buyer script's command line for paying one existing order. The key and the order secret come from the environment. */
+export function payOrderCommand(orderId: string, secret: string | null): string {
+  return [
+    `ORDER_SECRET=${secret ?? "YOUR_ORDER_SECRET"} \\`,
+    "BUYER_ACCOUNT_ID=0.0.YOUR_ACCOUNT BUYER_PRIVATE_KEY=... \\",
+    "  pnpm --filter @fortune402/agent buy -- \\",
+    `  --agent ${PUBLIC_SITE} --order ${orderId}`,
+  ].join("\n");
+}
+
 export function payUrl(orderId: string): string {
   return `${PUBLIC_SITE}/orders/${orderId}/pay`;
 }
