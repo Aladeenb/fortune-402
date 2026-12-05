@@ -12,6 +12,7 @@ import {
   buyCommand,
   countdown,
   exactAmount,
+  isBeginning,
   network as readNetwork,
   obj,
   orderHref,
@@ -411,6 +412,11 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
               account and window, pays that one, waits, and prints the report link itself. This page will stay at
               &ldquo;quoted&rdquo; and its quote will simply run out; nothing is charged for it.
             </p>
+            <p className="wide">
+              The link it prints ends in <span className="mono">/reports/rpt_&hellip;</span> and returns JSON. The
+              same report for people is at <span className="mono">/r/rpt_&hellip;</span> on this site; for a private
+              one, add <span className="mono">#secret=</span> and the order secret the script prints.
+            </p>
 
             <h3 className="sub-head">From an agent, over x402</h3>
             <p className="wide">
@@ -429,15 +435,16 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
                 "",
                 "# HTTP/2 402",
                 "# payment-required: <base64 JSON>",
-                `# {"x402Version":2,"accepts":[{"scheme":"exact","network":"hedera:${net}",`,
-                `#   "asset":"${asset ?? "0.0.0"}","amount":"${priceRaw ?? ""}","payTo":"${payTo ?? ""}", ...}]}`,
+                `# {"x402Version":2,"resource":{...},"accepts":[{"scheme":"exact",`,
+                `#   "network":"hedera:${net}","asset":"${asset ?? "0.0.0"}","amount":"${priceRaw ?? ""}",`,
+                `#   "payTo":"${payTo ?? ""}","maxTimeoutSeconds":180,"extra":{"feePayer":"..."}}]}`,
               ].join("\n")}
               done="Command copied"
             />
             <p className="wide">
               An x402 client signs that transfer and sends the request again with a{" "}
               <span className="mono">PAYMENT-SIGNATURE</span> header. The answer is <span className="mono">202</span>{" "}
-              with a status address; the report follows in about a minute.
+              with a status address, and the steps above move as the report is built.
             </p>
           </section>
         )}
@@ -460,7 +467,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
             <dt>Network</dt>
             <dd>Hedera {net}</dd>
             <dt>Window from</dt>
-            <dd className="plain">{start ? formatTs(start) : "unknown"}</dd>
+            <dd className="plain">{isBeginning(start) ? "the first transfer" : start ? formatTs(start) : "unknown"}</dd>
             <dt>Window to</dt>
             <dd className="plain">{end ? formatTs(end) : "unknown"}</dd>
             <dt>Rules</dt>

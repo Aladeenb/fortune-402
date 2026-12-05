@@ -10,6 +10,7 @@ import {
   exactAmount,
   hashscanTopic,
   int,
+  isBeginning,
   isCut,
   network as readNetwork,
   obj,
@@ -120,6 +121,7 @@ export function ReportView({ report, visibility, hcs }: Props) {
   const win = obj(report.window);
   const start = str(win?.start);
   const end = str(win?.end);
+  const from = isBeginning(start) ? "its first transfer" : start ? formatTs(start) : "unknown";
   const watermark = str(report.watermark);
   const totals = obj(report.totals) ?? {};
   const counts = obj(report.counts);
@@ -171,7 +173,7 @@ export function ReportView({ report, visibility, hcs }: Props) {
           <Ext href={hashscanAccount(net, subject)} className="mono">
             {subject} ↗
           </Ext>{" "}
-          on Hedera {net}, from {start ? formatTs(start) : "unknown"} to {end ? formatTs(end) : "unknown"}. What the
+          on Hedera {net}, from {from} to {end ? formatTs(end) : "unknown"}. What the
           ledger shows, by the rules named below. It is not an audit.
         </p>
         <div className="chips">
@@ -257,7 +259,7 @@ export function ReportView({ report, visibility, hcs }: Props) {
             <dt>Network</dt>
             <dd>Hedera {net}</dd>
             <dt>Window from</dt>
-            <dd className="plain">{start ? formatTs(start) : "unknown"}</dd>
+            <dd className="plain">{from}</dd>
             <dt>Window to</dt>
             <dd className="plain">{end ? formatTs(end) : "unknown"}</dd>
             <dt>Data watermark</dt>

@@ -119,6 +119,14 @@ export function sevenDaysBefore(ts: string): string | null {
   return `${seconds > SEVEN_DAYS ? seconds - SEVEN_DAYS : 0n}.${seconds > SEVEN_DAYS ? m[2] : "000000000"}`;
 }
 
+/** The very start of the ledger. A window that starts here covers everything before its end. */
+export const BEGINNING = "0.000000000";
+
+/** True for a window start at or before the ledger's first second. */
+export function isBeginning(ts: string | null): boolean {
+  return ts !== null && /^0+(\.0+)?$/.test(ts);
+}
+
 /** "14:32", "0:07". Never negative. */
 export function countdown(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));

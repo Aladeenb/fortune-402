@@ -8,6 +8,7 @@ import type { Network } from "@fortune402/shared";
 import type { WindowKey } from "@/lib/data";
 import { WINDOW_LABEL, formatTs } from "@/lib/format";
 import {
+  BEGINNING,
   ORDER_ID,
   ORDER_NETWORKS,
   ORDER_SECRET,
@@ -47,10 +48,12 @@ interface Props {
 
 type Visibility = "public" | "private";
 
-function windowStart(offer: Offer, window: WindowKey): string | null {
+/** "All" starts where the board's does, or at the start of the ledger when that is not known. */
+function windowStart(offer: Offer | undefined, window: WindowKey): string | null {
+  if (window === "all") return offer?.allStart ?? BEGINNING;
+  if (!offer) return null;
   if (window === "hackathon") return offer.hackStart;
-  if (window === "7d") return offer.watermark ? sevenDaysBefore(offer.watermark) : null;
-  return offer.allStart;
+  return offer.watermark ? sevenDaysBefore(offer.watermark) : null;
 }
 
 export function OrderForm({ offers, reachable, initial }: Props) {
@@ -70,7 +73,7 @@ export function OrderForm({ offers, reachable, initial }: Props) {
   const subjectOk = isAccountId(trimmed);
   const showSubjectError = touched && !subjectOk;
   const price = offer?.asset && offer.priceRaw ? exactAmount(network, offer.asset, offer.priceRaw) : null;
-  const start = offer ? windowStart(offer, window) : null;
+  const start = windowStart(offer, window);
   // With the agent's health unread, nothing is known to be unavailable: let the person try.
   const available = (n: Network) => !reachable || (offers.find((o) => o.network === n)?.served ?? false);
   const canOrder = available(network);
@@ -81,6 +84,11 @@ export function OrderForm({ offers, reachable, initial }: Props) {
     setError(null);
     setFree(null);
     if (!subjectOk || busy || !canOrder) return;
+    if (window !== "hackathon" && !start) {
+      // Never fall back to another window without saying so.
+      setError("The agent's last-read time is not known right now, so a 7-day window cannot be worked out. Reload this page, or choose another window.");
+      return;
+    }
     setBusy(true);
     try {
       // The board's default window is also the agent's default, so it is left out. The
@@ -197,10 +205,10 @@ export function OrderForm({ offers, reachable, initial }: Props) {
           ))}
         </div>
         <p className="hint">
-          {start && offer?.watermark
-            ? `From ${formatTs(start)} to the last data the agent has read, now ${formatTs(offer.watermark)}.`
-            : window === "all"
-              ? "From the first data the agent has indexed to the last it has read."
+          {start === BEGINNING
+            ? "From the account's first transfer to the last data the agent has read."
+            : start && offer?.watermark
+              ? `From ${formatTs(start)} to the last data the agent has read, now ${formatTs(offer.watermark)}.`
               : "The window ends at the last data the agent has read."}
         </p>
       </fieldset>
