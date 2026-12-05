@@ -1,4 +1,7 @@
 import { INDICATOR_VERSION, wasScanned } from "@fortune402/books";
+import { Suspense } from "react";
+import type { Network } from "@fortune402/shared";
+import { BoardLoading } from "@/components/BoardLoading";
 import { BoardTable } from "@/components/BoardTable";
 import { Info } from "@/components/Info";
 import { Live } from "@/components/Live";
@@ -6,7 +9,7 @@ import { NetworkTabs, WindowTabs } from "@/components/Shell";
 import { Ticks } from "@/components/Ticks";
 import { Tip } from "@/components/Tips";
 import { Welcome } from "@/components/Welcome";
-import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
+import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board as BoardData, type WindowKey } from "@/lib/data";
 import Link from "next/link";
 import { accountHref, boardHref, formatTs, moneyText, plural } from "@/lib/format";
 import { orderHref } from "@/lib/paid";
@@ -17,7 +20,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const REFRESH_S = 60;
 
 /** Which facilitators were actually scanned, and how far the data goes, as bullets. */
-function Coverage({ board }: { board: Board }) {
+function Coverage({ board }: { board: BoardData }) {
   if (!board.connected) return <span>No data source is connected.</span>;
   const where = `Hedera ${board.network}`;
   if (board.facilitators.length === 0 || board.watermark === null) {
@@ -50,6 +53,15 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const params = await searchParams;
   const network = parseNetwork(params.network) ?? DEFAULT_NETWORK;
   const window = parseWindow(params.window) ?? DEFAULT_WINDOW;
+  // The skeleton shows while the ledger is read; a new network or window shows it again.
+  return (
+    <Suspense key={`${network}/${window}`} fallback={<BoardLoading />}>
+      <Board network={network} window={window} />
+    </Suspense>
+  );
+}
+
+async function Board({ network, window }: { network: Network; window: WindowKey }) {
   const board = await getBoard(network, window);
 
   const controls = (
