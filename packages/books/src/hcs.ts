@@ -36,12 +36,48 @@ export interface ReportMessageInput {
   supersedes?: string | null;
 }
 
-/** One message on the report topic per public report. */
-export function reportMessage(input: ReportMessageInput): string {
+/** The only shape a report id has (see `reportId`). */
+export const REPORT_ID = /^rpt_[0-9a-f]{32}$/;
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Check that a report URL is on the service's own origin and names this report: https
+ * (http only on a loopback host), no credentials, query or fragment, and a path that ends
+ * in `/<id>`. Throws otherwise. A message on the topic is permanent, so nothing that
+ * points elsewhere may be published.
+ */
+export function assertReportUrl(url: string, id: string, allowedOrigin: string): void {
+  let parsed: URL;
+  let allowed: URL;
+  try {
+    parsed = new URL(url);
+    allowed = new URL(allowedOrigin);
+  } catch {
+    throw new Error("HCS message: url or allowed origin is not a URL");
+  }
+  const local = LOCAL_HOSTS.has(parsed.hostname);
+  need(parsed.protocol === "https:" || (parsed.protocol === "http:" && local), "url must be https");
+  need(parsed.origin === allowed.origin, `url is not on the service's own origin ${allowed.origin}`);
+  need(parsed.username === "" && parsed.password === "", "url carries credentials");
+  need(parsed.search === "" && parsed.hash === "", "url carries a query or fragment");
+  need(parsed.pathname.endsWith(`/${id}`), "url path does not end in the report id");
+  need(url === parsed.href, "url is not in normal form");
+}
+
+/**
+ * One message on the report topic per public report. `allowedOrigin` is the service's own
+ * configured base URL; the report URL must be on it.
+ */
+export function reportMessage(input: ReportMessageInput, allowedOrigin: string): string {
+  need(REPORT_ID.test(input.id), "id is not a report id");
+  need(input.supersedes == null || REPORT_ID.test(input.supersedes), "supersedes is not a report id");
+  need(input.supersedes !== input.id, "a report cannot supersede itself");
   need(ID.test(input.subject), `subject ${input.subject} is not an account id`);
   need(TS.test(input.window.start) && TS.test(input.window.end), "window is not two consensus timestamps");
+  need(/^[0-9A-Za-z._-]{1,16}$/.test(input.ruleVersion), "rule version is malformed");
   need(HEX64.test(input.sha256), "sha256 is not 64 hex characters");
-  need(/^https?:\/\//.test(input.url), "url is not http(s)");
+  assertReportUrl(input.url, input.id, allowedOrigin);
   return bounded("report", {
     t: "f402.report",
     v: HCS_MESSAGE_VERSION,

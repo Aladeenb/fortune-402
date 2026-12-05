@@ -245,8 +245,42 @@ describe("HCS messages", () => {
     url: "https://example.org/reports/rpt_0123456789abcdef0123456789abcdef",
   };
 
+  const ORIGIN = "https://example.org";
+  const OLD = `rpt_${"b".repeat(32)}`;
+
+  it("refuses a malformed id or supersedes", () => {
+    for (const id of ["rpt_short", "rpt_0123456789ABCDEF0123456789ABCDEF", `${input.id}"`, "../etc", ""]) {
+      expect(() => reportMessage({ ...input, id, url: `${ORIGIN}/reports/${id}` }, ORIGIN)).toThrow(/report id/);
+    }
+    expect(() => reportMessage({ ...input, supersedes: "rpt_old" }, ORIGIN)).toThrow(/supersedes/);
+    expect(() => reportMessage({ ...input, supersedes: input.id }, ORIGIN)).toThrow(/itself/);
+  });
+
+  it("refuses a url that is not https on the service's own origin and ending in the id", () => {
+    const bad = (url: string) => expect(() => reportMessage({ ...input, url }, ORIGIN)).toThrow(/url/);
+    bad(`https://evil.example/reports/${input.id}`);
+    bad(`https://example.org.evil.example/reports/${input.id}`);
+    bad(`https://example.org@evil.example/reports/${input.id}`);
+    bad(`https://user:pw@example.org/reports/${input.id}`);
+    bad(`http://example.org/reports/${input.id}`);
+    bad(`https://example.org:8443/reports/${input.id}`);
+    bad(`https://example.org/reports/${OLD}`);
+    bad(`https://example.org/reports/${input.id}?x=1`);
+    bad(`https://example.org/reports/${input.id}#frag`);
+    bad(`https://example.org/reports/${input.id}/`);
+    bad("javascript:alert(1)");
+    bad("not a url");
+  });
+
+  it("allows http only on a loopback host, and still only on the configured origin", () => {
+    const local = "http://127.0.0.1:8787";
+    expect(() => reportMessage({ ...input, url: `${local}/reports/${input.id}` }, local)).not.toThrow();
+    expect(() => reportMessage({ ...input, url: `http://localhost:8787/reports/${input.id}` }, local)).toThrow(/origin/);
+    expect(() => reportMessage({ ...input, url: `http://10.0.0.5/reports/${input.id}` }, "http://10.0.0.5")).toThrow(/https/);
+  });
+
   it("builds the report message with the fields of section 10", () => {
-    expect(JSON.parse(reportMessage(input))).toEqual({
+    expect(JSON.parse(reportMessage(input, ORIGIN))).toEqual({
       t: "f402.report",
       v: 1,
       id: input.id,
@@ -258,19 +292,19 @@ describe("HCS messages", () => {
       url: input.url,
       supersedes: null,
     });
-    expect(JSON.parse(reportMessage({ ...input, supersedes: "rpt_old" })).supersedes).toBe("rpt_old");
+    expect(JSON.parse(reportMessage({ ...input, supersedes: OLD }, ORIGIN)).supersedes).toBe(OLD);
   });
 
-  it("throws when a message would pass 1024 bytes, counting UTF-8 bytes", () => {
-    expect(() => reportMessage({ ...input, url: `https://example.org/${"x".repeat(1000)}` })).toThrow(/1024-byte limit/);
-    expect(() => reportMessage({ ...input, url: `https://example.org/${"é".repeat(450)}` })).toThrow(/1024-byte limit/);
-    expect(new TextEncoder().encode(reportMessage(input)).length).toBeLessThanOrEqual(HCS_MAX_BYTES);
+  it("throws when a message would pass 1024 bytes", () => {
+    const long = `https://example.org/${"x".repeat(1000)}/reports/${input.id}`;
+    expect(() => reportMessage({ ...input, url: long }, ORIGIN)).toThrow(/1024-byte limit/);
+    expect(new TextEncoder().encode(reportMessage(input, ORIGIN)).length).toBeLessThanOrEqual(HCS_MAX_BYTES);
   });
 
-  it("refuses a malformed hash, subject or url", () => {
-    expect(() => reportMessage({ ...input, sha256: "abc" })).toThrow(/sha256/);
-    expect(() => reportMessage({ ...input, subject: "seller" })).toThrow(/subject/);
-    expect(() => reportMessage({ ...input, url: "javascript:alert(1)" })).toThrow(/url/);
+  it("refuses a malformed hash, subject or rule version", () => {
+    expect(() => reportMessage({ ...input, sha256: "abc" }, ORIGIN)).toThrow(/sha256/);
+    expect(() => reportMessage({ ...input, subject: "seller" }, ORIGIN)).toThrow(/subject/);
+    expect(() => reportMessage({ ...input, ruleVersion: '2","x":"y' }, ORIGIN)).toThrow(/rule version/);
   });
 
   const entry: LedgerEntry = {
@@ -305,6 +339,8 @@ describe("HCS messages", () => {
     expect(() => ledgerMessage({ ...entry, amountRaw: "-5" })).toThrow(/amount/);
     expect(() => ledgerMessage({ ...entry, amountRaw: "1.5" })).toThrow(/amount/);
     expect(() => ledgerMessage({ ...entry, orderId: "o".repeat(1100) })).toThrow(/1024-byte limit/);
+    // 450 two-byte characters: under 1024 characters, over 1024 bytes
+    expect(() => ledgerMessage({ ...entry, orderId: "é".repeat(450) })).toThrow(/1024-byte limit/);
   });
 });
 
