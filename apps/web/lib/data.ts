@@ -15,6 +15,7 @@ import type {
 } from "@fortune402/shared";
 import type { AccountIndicators, PayerCluster, Snapshot } from "@fortune402/books";
 import { accountFromSnapshot, boardFromSnapshot, disconnectedBoard } from "./from-snapshot";
+import { operatorAccount } from "./operator";
 import { readDatabase } from "./source-db";
 import { readSnapshotFile } from "./source-file";
 import { readSnapshotUrl } from "./source-url";
@@ -52,6 +53,11 @@ export interface Board {
   connected: boolean;
   /** Ranked by external revenue from unclustered payers, then by clustered revenue. */
   rows: BoardRow[];
+  /**
+   * The row of the account that runs this board, taken out of `rows`: the operator is not
+   * ranked. Null when it received nothing in the window or has no account on the network.
+   */
+  operator: BoardRow | null;
   /** The coverage registry for this network, each entry with its scan boundary. */
   facilitators: Facilitator[];
   /** Null when not connected or when no facilitator is registered for the network. */
@@ -137,7 +143,7 @@ export async function getBoard(network: Network, window: WindowKey): Promise<Boa
   const snapshot = await load();
   if (!snapshot) return disconnectedBoard(network, window);
   try {
-    return boardFromSnapshot(snapshot, network, window);
+    return boardFromSnapshot(snapshot, network, window, operatorAccount(network));
   } catch (err) {
     console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
     return disconnectedBoard(network, window);

@@ -19,6 +19,7 @@ export function disconnectedBoard(network: Network, window: WindowKey): Board {
     window,
     connected: false,
     rows: [],
+    operator: null,
     facilitators: [],
     watermark: null,
     ruleVersion: null,
@@ -69,23 +70,34 @@ function indicatorsOf(snapshot: Snapshot, network: Network, win: SnapshotWindow)
   return found;
 }
 
-export function boardFromSnapshot(snapshot: Snapshot, network: Network, window: WindowKey): Board {
+/**
+ * `operator` is the account that runs the board. Its row is taken out of the ranking and
+ * returned on its own; its books and its account page are untouched.
+ */
+export function boardFromSnapshot(
+  snapshot: Snapshot,
+  network: Network,
+  window: WindowKey,
+  operator: AccountId | null = null,
+): Board {
   const net = snapshot.networks[network];
   const win = net.windows?.[window];
   const flow = win ? indicatorsOf(snapshot, network, win) : {};
+  const ranked = win
+    ? rankRows(win.rows).map((books) => ({
+        books,
+        name: null,
+        reviewed: false,
+        links: win.accounts[books.accountId]?.links ?? [],
+        flow: flow[books.accountId] ?? null,
+      }))
+    : [];
   return {
     network,
     window,
     connected: true,
-    rows: win
-      ? rankRows(win.rows).map((books) => ({
-          books,
-          name: null,
-          reviewed: false,
-          links: win.accounts[books.accountId]?.links ?? [],
-          flow: flow[books.accountId] ?? null,
-        }))
-      : [],
+    rows: ranked.filter((row) => row.books.accountId !== operator),
+    operator: ranked.find((row) => row.books.accountId === operator) ?? null,
     facilitators: net.facilitators,
     watermark: net.watermark,
     ruleVersion: snapshot.ruleVersion,

@@ -3,7 +3,8 @@ import { BoardTable } from "@/components/BoardTable";
 import { Footer, Masthead, NetworkTabs, WindowTabs } from "@/components/Shell";
 import { Snippet } from "@/components/Snippet";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
-import { boardHref, formatTs, plural } from "@/lib/format";
+import Link from "next/link";
+import { accountHref, boardHref, formatTs, moneyText, plural } from "@/lib/format";
 import { INDICATOR_DEFINITIONS, INDICATOR_NOTE } from "@/lib/labels";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -68,6 +69,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               <h2>Nothing in this window yet</h2>
               {board.watermark === null ? (
                 <p>No facilitator has been scanned on Hedera {network}, so no settlements are known.</p>
+              ) : board.operator ? (
+                <p>
+                  The only account paid over x402 on Hedera {network} in this window is the one that runs this board,
+                  and it is not ranked. See the operator disclosure.
+                </p>
               ) : (
                 <p>
                   No x402 settlements were seen on Hedera {network} between the start of this window and{" "}
@@ -117,9 +123,21 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
           <section className="card">
             <h2>Operator disclosure</h2>
             <p>
-              This board is run by the CPA agent, which is also a hackathon entry. It will be listed here, not in
-              the ranking.
+              This board is run by the CPA agent, which is also a hackathon entry. It is listed here, not in the
+              ranking.
             </p>
+            {board.operator && (
+              <p>
+                On Hedera {network} its account is{" "}
+                <Link className="mono" href={accountHref(network, board.operator.books.accountId, window)}>
+                  {board.operator.books.accountId}
+                </Link>
+                . In this window it received{" "}
+                {moneyText(network, { raw: board.operator.books.externalRaw, usd: board.operator.books.externalUsd })}{" "}
+                from {plural(board.operator.books.payerCount, "independent payer", "independent payers")}, under the
+                same rules as every other account.
+              </p>
+            )}
             <p>
               The CPA agent sells review reports on Hedera testnet. Its own ledger is partly built, and its books
               are not shown here yet.
