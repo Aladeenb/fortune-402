@@ -72,33 +72,58 @@ const DEFAULT_QUOTE_LIMIT: QuoteLimit = {
   trustProxy: process.env.TRUST_PROXY === "1",
 };
 
+/**
+ * One key per caller. An IPv4-mapped address is read as IPv4, and an IPv6 address is cut to
+ * its /64, because one caller usually holds a whole /64 and could otherwise rotate through it.
+ */
+export function clientKey(address: string): string {
+  let a = address.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/%.*$/, "");
+  if (a.startsWith("::ffff:") && a.includes(".")) a = a.slice("::ffff:".length);
+  if (!a.includes(":")) return a;
+  const [head = "", tail = ""] = a.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const full = a.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return full.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
 function clientOf(c: Context, trustProxy: boolean): string {
   if (trustProxy) {
     // The last entry is the one our own proxy added; earlier ones are whatever the caller sent.
     const last = c.req.header("x-forwarded-for")?.split(",").pop()?.trim();
-    if (last) return last;
+    if (last) return clientKey(last);
   }
   const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming;
-  return incoming?.socket?.remoteAddress ?? "unknown";
+  return clientKey(incoming?.socket?.remoteAddress ?? "unknown");
 }
+
+/** Hard cap on callers tracked at once. Past it, a caller we are not already tracking is refused. */
+const MAX_TRACKED_CLIENTS = 10_000;
+const SWEEP_EVERY_MS = 60_000;
 
 export function createApp(cpa: Cpa, quoteLimit: QuoteLimit = DEFAULT_QUOTE_LIMIT) {
   const app = new Hono();
   const quotes = new Map<string, number[]>();
   const now = quoteLimit.now ?? Date.now;
 
+  let lastSweep = now();
+
   function takeQuoteSlot(client: string): boolean {
     const since = now() - quoteLimit.windowMs;
-    const recent = (quotes.get(client) ?? []).filter((t) => t > since);
+    // Swept at most once a minute, so a flood of new callers cannot make every request walk the map.
+    if (now() - lastSweep >= SWEEP_EVERY_MS) {
+      lastSweep = now();
+      for (const [key, times] of quotes) if (times.every((t) => t <= since)) quotes.delete(key);
+    }
+    const known = quotes.get(client);
+    if (!known && quotes.size >= MAX_TRACKED_CLIENTS) return false;
+    const recent = (known ?? []).filter((t) => t > since);
     if (recent.length >= quoteLimit.max) {
       quotes.set(client, recent);
       return false;
     }
     recent.push(now());
     quotes.set(client, recent);
-    if (quotes.size > 10_000) {
-      for (const [key, times] of quotes) if (times.every((t) => t <= since)) quotes.delete(key);
-    }
     return true;
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createApp } from "../src/app";
+import { clientKey, createApp } from "../src/app";
 import type { Cpa } from "../src/cpa";
 
 // One caller must not be able to fill the global unpaid-order cap with quotes it never pays.
@@ -55,5 +55,17 @@ describe("per-client quote limit", () => {
     expect((await order(app, "198.51.100.7")).status).toBe(429);
     t += 60_001;
     expect((await order(app, "198.51.100.7")).status).toBe(200);
+  });
+
+  it("treats one IPv6 /64 as one caller", async () => {
+    const { app } = appWith({ max: 1, windowMs: 60_000, trustProxy: true });
+    expect((await order(app, "2001:db8:1:2::1")).status).toBe(200);
+    expect((await order(app, "2001:db8:1:2:aaaa:bbbb:cccc:dddd")).status).toBe(429);
+    expect((await order(app, "2001:db8:1:3::1")).status).toBe(200);
+  });
+
+  it("reads an IPv4-mapped address as IPv4", () => {
+    expect(clientKey("::ffff:198.51.100.7")).toBe("198.51.100.7");
+    expect(clientKey("2001:0db8:0001:0002:0000:0000:0000:0001")).toBe(clientKey("2001:db8:1:2::1"));
   });
 });
