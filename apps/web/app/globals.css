@@ -1425,6 +1425,17 @@ h2.section {
   cursor: help;
 }
 
+/* The circled "i" is drawn at 16 px; its hit area reaches 28 px so a finger can find it. */
+.info {
+  position: relative;
+}
+
+.info::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
 .ico {
   display: inline-block;
   width: 16px;
