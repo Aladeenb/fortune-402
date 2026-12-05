@@ -13,7 +13,7 @@ import { ConfigError, loadNetwork } from "./config";
 import type { NetworkKeys } from "./config";
 import { hashscanUrl, LedgerError, SdkLedger } from "./hedera";
 
-/** Topic creation costs about $0.01; this leaves plenty of room at any plausible HBAR price. */
+/** Creating a topic cost 0.45 HBAR on testnet on Dec 5, 2026; this leaves room for a lower HBAR price. */
 const TOPIC_CREATE_MAX_FEE_TINYBAR = 500_000_000n; // 5 HBAR
 
 type Env = Record<string, string | undefined>;
