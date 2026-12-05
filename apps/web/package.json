@@ -11,6 +11,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fortune402/books": "workspace:*",
+    "@fortune402/indexer": "workspace:*",
     "@fortune402/shared": "workspace:*",
     "@number-flow/react": "^0.6.2",
     "next": "^16.0.0",
