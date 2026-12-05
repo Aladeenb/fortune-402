@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HACK_START } from "@fortune402/books";
 import { OrderTracker } from "@/components/OrderTracker";
 import { Masthead } from "@/components/Shell";
-import { DemoSteps } from "@/components/Tips";
+import { DemoSteps, QuestMark } from "@/components/Tips";
 import { ORDER_ID } from "@/lib/paid";
 
 // The order itself is read in the browser, because only the browser holds its secret.
@@ -21,6 +21,7 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ id
 
   return (
     <div className="wrap">
+      <QuestMark done="quote" place="pay" />
       <Masthead title="Pay" aside={<DemoSteps step={1} />}>
         One x402 transfer pays for the report
       </Masthead>

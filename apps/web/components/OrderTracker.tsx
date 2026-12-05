@@ -32,7 +32,7 @@ import { Ext } from "./Ext";
 import { Info } from "./Info";
 import { Units } from "./Units";
 import { WalletPay } from "./WalletPay";
-import { Tip, rememberPaidReport } from "./Tips";
+import { Tip, useQuest } from "./Tips";
 import { WALLETCONNECT_PROJECT_ID } from "@/lib/wallet-config";
 
 const POLL_QUOTED_MS = 4000;
@@ -145,11 +145,12 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
     return () => clearInterval(tick);
   }, [state, expired]);
 
-  // An order this browser followed to delivery ends the demo on its report page.
+  // Once the payment is in, the checklist's "Pay over x402" is done.
+  const completeStep = useQuest()?.complete;
   useEffect(() => {
-    const reportId = str(obj(order?.report)?.report_id);
-    if (str(order?.state) === "DELIVERED" && reportId) rememberPaidReport(reportId);
-  }, [order]);
+    const s = str(order?.state);
+    if (s && s !== "QUOTED" && s !== "EXPIRED") completeStep?.("pay");
+  }, [order, completeStep]);
 
   // A word when the order moves on, so a person looking elsewhere on the page notices.
   useEffect(() => {
@@ -341,14 +342,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
         {working ? " This page checks every few seconds; there is no need to reload it." : ""}
       </p>
 
-      {/* The progress tip waits until there is progress to watch. */}
-      {working ? (
-        <Tip id="progress" block>
-          {progress}
-        </Tip>
-      ) : (
-        progress
-      )}
+      {progress}
 
       {problem === "unreachable" && <p className="note">The agent did not answer the last check. This page is still trying.</p>}
 
@@ -365,11 +359,9 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
       {shown === "DELIVERED" && reportId && (
         <div className="result arrive">
           <div className="actions">
-            <Tip id="report">
-              <Link className="btn primary" href={reportHref(reportId, reportVisibility === "public" ? null : secret)}>
-                Read the report →
-              </Link>
-            </Tip>
+            <Link className="btn primary" href={reportHref(reportId, reportVisibility === "public" ? null : secret)}>
+              Read the report →
+            </Link>
             <span className="note" style={{ margin: 0 }}>
               {reportVisibility === "public"
                 ? "Public: anyone with the link can read it, and its hash is on HCS."
@@ -474,9 +466,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
 
       {tab === "wallet" && canWallet && (
         <>
-          <Tip id="wallet" block>
-            <WalletPay quote={{ orderId: id, network: net, asset: asset!, priceRaw: priceRaw!, payTo: payTo! }} subject={subject} price={price!} />
-          </Tip>
+          <WalletPay quote={{ orderId: id, network: net, asset: asset!, priceRaw: priceRaw!, payTo: payTo! }} subject={subject} price={price!} />
           <p className="note">
             HashPack and other Hedera wallets ·{" "}
             <a href="https://portal.hedera.com/faucet" target="_blank" rel="noopener noreferrer">
@@ -542,7 +532,9 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
   return waiting ? (
     <div className="two pay-grid">
       {quoteCard}
-      {payCard}
+      <Tip id="wallet" block>
+        {payCard}
+      </Tip>
     </div>
   ) : (
     <div className="two pay-grid">

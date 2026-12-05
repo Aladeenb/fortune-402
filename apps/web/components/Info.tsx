@@ -2,6 +2,7 @@
 
 import { Tooltip } from "@base-ui/react/tooltip";
 import type { ReactNode } from "react";
+import { useQuest } from "./Tips";
 
 interface Props {
   /** What the bubble is about, for screen readers when the trigger is the "i" alone. */
@@ -15,8 +16,9 @@ interface Props {
 
 /** A small circled "i" that opens a black bubble on hover and on focus. */
 export function Info({ label, content, children, small }: Props) {
+  const quest = useQuest();
   return (
-    <Tooltip.Root>
+    <Tooltip.Root onOpenChange={(open) => open && quest?.complete("label")}>
       <Tooltip.Trigger className="info" aria-label={children ? undefined : label}>
         {children}
         <span className={small ? "ico sm" : "ico"} aria-hidden="true">

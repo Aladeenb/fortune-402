@@ -7,7 +7,6 @@ import { Info } from "@/components/Info";
 import { Live } from "@/components/Live";
 import { NetworkTabs, WindowTabs } from "@/components/Shell";
 import { Ticks } from "@/components/Ticks";
-import { Tip } from "@/components/Tips";
 import { Welcome } from "@/components/Welcome";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board as BoardData, type WindowKey } from "@/lib/data";
 import Link from "next/link";
@@ -66,9 +65,7 @@ async function Board({ network, window }: { network: Network; window: WindowKey 
 
   const controls = (
     <div className="board-controls">
-      <Tip id="network">
-        <NetworkTabs current={network} href={(n) => boardHref(n, window)} />
-      </Tip>
+      <NetworkTabs current={network} href={(n) => boardHref(n, window)} />
       <WindowTabs current={window} href={(w) => boardHref(network, w)} />
       <span className="live-wrap">
         <Live seconds={REFRESH_S} />

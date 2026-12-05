@@ -30,11 +30,10 @@ async function glide(page: Page, to: number) {
 }
 
 test("recording", async ({ page }) => {
-  // A clean take: no notice and no tips.
+  // A clean take: no welcome, and the Try-it checklist folded to its pill.
   await page.addInitScript(() => {
-    localStorage.setItem("f402:intro", "1");
-    localStorage.setItem("f402:tips", "off");
-    localStorage.setItem("f402:demo-done", "1");
+    localStorage.setItem("f402:welcome", "1");
+    if (!localStorage.getItem("f402:quest")) localStorage.setItem("f402:quest", JSON.stringify({ done: [], open: false, places: {} }));
   });
 
   // 1. Find: the board, mainnet first, then testnet.
@@ -48,7 +47,7 @@ test("recording", async ({ page }) => {
   const subject = process.env.SUBJECT;
   if (subject) await page.goto(`/a/testnet/${subject}`);
   else await page.locator("table.board tbody tr").first().locator("a.agent").click();
-  await expect(page.getByRole("heading", { name: "x402 cash flow" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cash flow" })).toBeVisible();
   await hold(page, 6000);
   await glide(page, 500);
   await hold(page, 8000);
@@ -63,15 +62,14 @@ test("recording", async ({ page }) => {
     await hold(page, 8000);
   }
 
-  // 4. Verify: the report, its integrity block, and its fingerprint on HashScan.
+  // 4. Verify: the report, the hash checked in the browser, and its fingerprint on HashScan.
   const report = process.env.REPORT_URL;
   if (report) {
     await page.goto(report);
     await hold(page, 6000);
-    const integrity = page.getByRole("heading", { name: "Integrity" });
-    await integrity.scrollIntoViewIfNeeded();
+    await page.locator("main").getByRole("button", { name: "Check the hash" }).click();
     await hold(page, 8000);
-    const hcs = page.locator('a[href*="hashscan.io"][href*="/transaction/"]').last();
+    const hcs = page.locator('.verify-card a[href*="hashscan.io"]').first();
     const href = (await hcs.count()) ? await hcs.getAttribute("href") : null;
     if (href) {
       await page.goto(href);

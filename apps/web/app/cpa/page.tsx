@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import type { Network } from "@fortune402/shared";
 import { Ext } from "@/components/Ext";
 import { Footer, Masthead, NetworkTabs } from "@/components/Shell";
+import { QuestMark, Tip } from "@/components/Tips";
 import { Units } from "@/components/Units";
 import { agentGet } from "@/lib/agent-call";
 import { parseNetwork } from "@/lib/data";
@@ -208,6 +209,7 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
         Every fee the agent received and every refund it sent, each one a message on HCS
       </Masthead>
 
+      <QuestMark done="books" />
       <main>
         {unreachable ? (
           <div className="card empty">
@@ -227,32 +229,34 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
           </div>
         ) : (
           <>
-            <div className="tiles">
-              <div className="tile">
-                <span className="lab">Received</span>
-                <span className="tile-num">
-                  {receivedRaw ? <Signed net={network} raw={receivedRaw} sign={0} /> : "0"}
-                </span>
-              </div>
-              <div className="tile">
-                <span className="lab">Payers</span>
-                <span className="tile-num">{formatCount(payerCount)}</span>
-              </div>
-              <div className="tile">
-                <span className="lab">Refunded</span>
-                <span className="tile-num">
-                  {refundedRaw ? <Signed net={network} raw={refundedRaw} sign={0} /> : "0"}
-                </span>
-              </div>
-              <div className="tile">
-                <span className="lab">Reconciled</span>
-                <span>
-                  <span className={`chip ${reconciledChip.tone}`} title={status ? RECONCILIATION[status] : undefined}>
-                    {reconciledChip.label}
+            <Tip id="books" block>
+              <div className="tiles">
+                <div className="tile">
+                  <span className="lab">Received</span>
+                  <span className="tile-num">
+                    {receivedRaw ? <Signed net={network} raw={receivedRaw} sign={0} /> : "0"}
                   </span>
-                </span>
+                </div>
+                <div className="tile">
+                  <span className="lab">Payers</span>
+                  <span className="tile-num">{formatCount(payerCount)}</span>
+                </div>
+                <div className="tile">
+                  <span className="lab">Refunded</span>
+                  <span className="tile-num">
+                    {refundedRaw ? <Signed net={network} raw={refundedRaw} sign={0} /> : "0"}
+                  </span>
+                </div>
+                <div className="tile">
+                  <span className="lab">Reconciled</span>
+                  <span>
+                    <span className={`chip ${reconciledChip.tone}`} title={status ? RECONCILIATION[status] : undefined}>
+                      {reconciledChip.label}
+                    </span>
+                  </span>
+                </div>
               </div>
-            </div>
+            </Tip>
 
             <h2 className="section">Entries</h2>
             {entries.length === 0 ? (

@@ -78,7 +78,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
       <InfoGroup>
       <ChipTipGroup>
       <div className="two account-cards">
-        <Tip id="cashflow" block>
+        <Tip id="label" block>
           <section className="card">
             <div className="card-head">
               <h2>Cash flow</h2>
@@ -157,7 +157,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
           </section>
         </Tip>
 
-        <Tip id="evidence" block>
+        <Tip id="evidence" block seen="evidence">
           <section className="card">
             <div className="card-head">
               <h2>Evidence</h2>

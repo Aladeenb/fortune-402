@@ -576,7 +576,7 @@ table.ledger td.wrap-ok {
   white-space: nowrap;
 }
 
-/* --- First-visit tips (components/Tips.tsx), after the CipherPhi demo ----------------- */
+/* --- The Try-it checklist and its spotlight (components/Tips.tsx) ------------------- */
 
 .tip-anchor {
   display: inline-block;
@@ -587,38 +587,282 @@ table.ledger td.wrap-ok {
   display: block;
 }
 
-/* The ring around the thing to use next. It pulses slowly, so the eye finds it. */
-.tip-ring {
+.quest {
   position: fixed;
-  z-index: 70;
-  border: 2px solid var(--aside);
-  border-radius: 8px;
-  pointer-events: none;
-  animation: tip-ring 1.6s ease-in-out infinite;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  font: 400 14px/1.4 var(--sans);
 }
 
-@keyframes tip-ring {
-  50% {
-    opacity: 0.35;
+.quest-panel {
+  width: min(320px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.14);
+  animation: q-in 200ms var(--ease-out) both;
+}
+
+.quest-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.quest-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 17px/1 var(--sans);
+  letter-spacing: -0.02em;
+}
+
+.quest-count {
+  font: 500 13px/1 var(--mono);
+  letter-spacing: 0;
+}
+
+.quest-bar {
+  height: 6px;
+  margin: 12px 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.quest-bar > div {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--clean);
+  transition: width 300ms var(--ease-out);
+}
+
+.quest-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quest-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.quest-row:hover:not([disabled]) {
+  background: var(--soft);
+}
+
+.quest-row.current {
+  font-weight: 600;
+}
+
+.quest-row.locked {
+  color: #aaa;
+  cursor: default;
+}
+
+.q-ico {
+  flex: none;
+}
+
+.quest-row .q-ico circle[fill="var(--clean)"] {
+  animation: q-pop 350ms var(--ease-out) both;
+}
+
+.quest-more {
+  margin: 2px 0 6px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: q-in 200ms var(--ease-out) both;
+}
+
+.quest-more p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.quest-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.q-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink);
+  font: 500 13px/1 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.q-btn:hover {
+  background: var(--soft);
+}
+
+.q-btn.dark {
+  background: var(--ink);
+  color: #fff;
+}
+
+.q-btn.dark:hover {
+  background: #333;
+}
+
+.quest-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 6px 6px;
+  text-align: center;
+}
+
+.quest-done h3 {
+  margin: 0;
+  font: 500 20px/1.2 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.quest-done p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.q-pop {
+  animation: q-pop 350ms var(--ease-out) both;
+}
+
+.quest-foot {
+  margin: 8px 8px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.quest-foot a {
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  color: var(--ink);
+  font: 500 12px/1 var(--sans);
+  text-decoration: none;
+}
+
+.quest-foot a:hover {
+  background: var(--rule);
+}
+
+.quest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px 7px 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: #fff;
+  font: 500 14px/1 var(--sans);
+  box-shadow: 0 10px 24px rgba(17, 17, 17, 0.2);
+  cursor: pointer;
+}
+
+.quest-pill .quest-count {
+  color: #bbb;
+}
+
+.quest-ring {
+  transform: rotate(-90deg);
+}
+
+.quest-ring circle:last-child {
+  transition: stroke-dashoffset 300ms var(--ease-out);
+}
+
+@keyframes q-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
   }
 }
 
-.tip {
-  position: fixed;
-  z-index: 71;
-  width: min(360px, calc(100vw - 24px));
-  padding: 16px 18px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: var(--paper);
-  font: 400 14.5px/1.5 var(--sans);
-  text-align: left;
-  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.28);
-  animation: tip-in var(--arrive) var(--ease-out) both;
+@keyframes q-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
-/* The arrow points at the target: up from a bubble below it, down from one above. */
-.tip::before {
+/* The spotlight: the page dims around a ring on the step's target, with the tip beside it. */
+.spot-ring {
+  position: fixed;
+  z-index: 70;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 100vmax rgba(17, 17, 17, 0.38);
+  pointer-events: none;
+  animation: spot-in 250ms var(--ease-out) both;
+}
+
+.spot {
+  position: fixed;
+  z-index: 71;
+  width: min(340px, calc(100vw - 24px));
+  padding: 16px 18px;
+  border-radius: var(--r-pop);
+  background: var(--ink);
+  color: #fff;
+  font: 400 14px/1.5 var(--sans);
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.28);
+  animation: q-in 250ms var(--ease-out) both;
+}
+
+.spot::before {
   content: "";
   position: absolute;
   top: -7px;
@@ -629,116 +873,74 @@ table.ledger td.wrap-ok {
   transform: rotate(45deg);
 }
 
-.tip.above::before {
+.spot.above::before {
   top: auto;
   bottom: -7px;
 }
 
-@keyframes tip-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-.tip p {
+.spot p {
   margin: 0;
 }
 
-.tip .tip-count {
-  font: 500 11px/1.4 var(--mono);
-  letter-spacing: 0.08em;
+.spot .spot-count {
+  font: 600 11px/1.4 var(--sans);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--clean);
 }
 
-.tip .tip-title {
+.spot .spot-title {
   margin: 2px 0 6px;
   font: 500 18px/1.3 var(--sans);
   letter-spacing: -0.03em;
 }
 
-.tip-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+.spot .quest-actions {
   margin-top: 14px;
 }
 
-.tip .tip-ok {
-  min-height: 40px;
-  padding: 0 18px;
-  border: 0;
-  background: var(--paper);
-  color: var(--ink);
+.spot .q-btn {
+  border-color: #fff;
 }
 
-.tip .link-btn {
-  color: var(--paper);
-  text-decoration-color: rgba(250, 248, 243, 0.4);
-  font-size: 13.5px;
+.spot .q-btn.light {
+  background: #fff;
 }
 
-/* --- The notice before the tips, and the closing message --------------------------- */
-
-dialog.notice {
-  width: min(520px, calc(100vw - 32px));
-  padding: 28px 28px 24px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: 0 24px 64px rgba(17, 17, 17, 0.3);
+.spot .q-btn.light:hover {
+  background: var(--soft);
 }
 
-dialog.notice[open] {
-  animation: tip-in var(--arrive) var(--ease-out) both;
+.spot .q-btn.ghost {
+  background: transparent;
+  color: #fff;
+  border-color: #555;
 }
 
-dialog.notice::backdrop {
-  background: rgba(17, 17, 17, 0.45);
+.spot .q-btn.ghost:hover {
+  border-color: #fff;
 }
 
-.notice-kicker {
-  margin: 0 0 6px;
-  font: 500 11px/1.4 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--aside);
+@keyframes spot-in {
+  from {
+    opacity: 0;
+  }
 }
-
-dialog.notice h2 {
-  margin: 0 0 12px;
-  font: 500 26px/1.2 var(--sans);
-  letter-spacing: -0.03em;
-}
-
-dialog.notice p,
-dialog.notice li {
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-dialog.notice ul {
-  padding-left: 18px;
-}
-
-.dialog-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-top: 20px;
-}
-
-/* --- The four steps: Find, Check, Pay, Verify ---------------------------------------- */
 
 @media (max-width: 720px) {
-    }
+  .quest {
+    right: 12px;
+    bottom: 12px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .tip-ring,
-  .tip,
-  dialog.notice[open] {
+  .quest-panel,
+  .quest-more,
+  .q-pop,
+  .quest-row .q-ico circle,
+  .spot,
+  .spot-ring {
     animation: none;
   }
 }

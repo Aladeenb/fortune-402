@@ -5,6 +5,7 @@ import { verifyReport } from "@fortune402/books";
 import type { Report } from "@fortune402/shared";
 import type { Json } from "@/lib/paid";
 import { CopyButton } from "./CopyButton";
+import { useQuest } from "./Tips";
 
 /**
  * Check the hash: this browser hashes the report it shows (canonical JSON, SHA-256) and
@@ -12,10 +13,12 @@ import { CopyButton } from "./CopyButton";
  */
 export function HashActions({ report, sha256, id, isPublic }: { report: Json; sha256: string | null; id: string; isPublic: boolean }) {
   const [result, setResult] = useState<boolean | null>(null);
+  const quest = useQuest();
 
   function check() {
     try {
       setResult(verifyReport(report as unknown as Report));
+      quest?.complete("hash");
     } catch {
       setResult(false);
     }

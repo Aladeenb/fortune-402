@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PrivateReport } from "@/components/PrivateReport";
 import { ReportView } from "@/components/ReportView";
 import { Footer, Masthead } from "@/components/Shell";
-import { DemoEnd, DemoSteps } from "@/components/Tips";
+import { DemoSteps, QuestMark } from "@/components/Tips";
 import { agentGet } from "@/lib/agent-call";
 import { REPORT_ID, obj, str } from "@/lib/paid";
 
@@ -53,7 +53,7 @@ export default async function ReportPage({ params }: Props) {
         ) : report ? (
           <>
             <ReportView report={report} visibility={str(answer?.body?.visibility)} hcs={obj(answer?.body?.hcs)} />
-            <DemoEnd reportId={id} />
+            <QuestMark place="report" />
           </>
         ) : answer && answer.status !== 404 ? (
           <div className="card">

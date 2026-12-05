@@ -8,7 +8,7 @@ import { Footer, Masthead, WindowTabs } from "@/components/Shell";
 import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 import { accountHref, boardHref, cleanName, formatTs, hashscanAccount } from "@/lib/format";
 import { orderHref, reportHref } from "@/lib/paid";
-import { DemoSteps, Tip } from "@/components/Tips";
+import { DemoSteps, QuestMark } from "@/components/Tips";
 import Link from "next/link";
 
 interface Props {
@@ -102,11 +102,10 @@ export default async function AccountPage({ params, searchParams }: Props) {
         <CopyButton value={books.accountId} done="Account id copied">
           Copy id
         </CopyButton>
-        <Tip id="order">
-          <Link className="btn primary" href={orderHref(books.accountId, network, window)}>
-            Order a review
-          </Link>
-        </Tip>
+        <Link className="btn primary" href={orderHref(books.accountId, network, window)}>
+          Order a review
+        </Link>
+        <QuestMark done="find" place="account" extra={{ order: orderHref(books.accountId, network, window) }} />
       </div>
 
       <main>

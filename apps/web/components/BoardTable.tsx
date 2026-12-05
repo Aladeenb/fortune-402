@@ -284,13 +284,13 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
                 const Figure = rolls ? Amount : AmountText;
                 const external: Money = { raw: books.externalRaw, usd: books.externalUsd };
                 const related: Money = { raw: books.relatedRaw, usd: books.relatedUsd };
-                // The first row carries the board's tips: what its figure means, and how to open an agent.
-                const first = (id: "agent" | "revenue", node: ReactNode) => (i === 0 ? <Tip id={id}>{node}</Tip> : node);
+                // The first row's id is what the checklist's first step lights up.
+                const first = (node: ReactNode) => (i === 0 ? <Tip id="agent">{node}</Tip> : node);
                 return (
                   <tr key={books.accountId} className="rise" style={{ animationDelay: `${n * 40}ms` }}>
                     <td className="rank">{rankText(i)}</td>
                     <td className="l agent-cell">
-                      {first("agent", agentLink(
+                      {first(agentLink(
                         row,
                         "agent",
                         <>
@@ -312,7 +312,7 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
                       ))}
                     </td>
                     <td className="pos">
-                      {first("revenue", <Figure parts={moneyParts(network, external)} />)}
+                      <Figure parts={moneyParts(network, external)} />
                       {/* The set-aside column does not fit a phone; what it says still must. */}
                       {!isZero(related) && (
                         <span className="sub-line narrow-only" title="Paid by related parties or self-tests. Not counted above.">
