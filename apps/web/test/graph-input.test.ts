@@ -119,10 +119,10 @@ describe("graphFromAccount", () => {
 
     expect(input.center).toBe(SELLER);
     const by = new Map(input.payers.map((p) => [p.id, p]));
-    expect(by.get(P(1))!.link).toEqual({ rules: ["R1a", "R1c"], label: "created and funded by seller" });
-    expect(by.get(P(2))!.link).toEqual({ rules: ["R1b"], label: "shared creator" });
+    expect(by.get(P(1))!.link).toEqual({ rules: ["R1a", "R1c"], label: "Created and funded by seller" });
+    expect(by.get(P(2))!.link).toEqual({ rules: ["R1b"], label: "Shared creator" });
     expect(by.get(P(3))).toMatchObject({ link: null, inconclusive: true });
-    expect(by.get(P(4))!.link?.label).toBe("payer created the seller");
+    expect(by.get(P(4))!.link?.label).toBe("Payer made seller");
     expect(by.get(P(5))!.cluster).toBe(P(5));
     expect(by.get(P(6))!.cluster).toBe(P(5));
     expect(by.get(P(7))!.flow).toEqual({ observed: "direct", returned: true, via: [] });
@@ -170,7 +170,7 @@ describe("graphFromAccount", () => {
     const l = link(P(1), "R1f", { path, sharedAncestor: CREATOR });
     const input = graphFromAccount(view({ links: [l], counterparties: [counterparty(1, { creator: mid, link: l })] }));
     expect(input.steps).toEqual(path.map((s) => ({ account: s.account, creator: s.creator, tone: "hard", how: "created" })));
-    expect(input.payers[0]!.link).toEqual({ rules: ["R1f"], label: "shared ancestor" });
+    expect(input.payers[0]!.link).toEqual({ rules: ["R1f"], label: "Shared ancestor" });
   });
 
   it("gives an empty graph for an account nobody paid", () => {
@@ -211,9 +211,9 @@ describe("graphFromReport", () => {
     })!;
     expect(input.center).toBe(SELLER);
     const by = new Map(input.payers.map((p) => [p.id, p]));
-    expect(by.get(P(1))!.link).toEqual({ rules: ["R1b"], label: "shared creator" });
+    expect(by.get(P(1))!.link).toEqual({ rules: ["R1b"], label: "Shared creator" });
     // Marked related with no link listed: still red, under the general label.
-    expect(by.get(P(4))!.link).toEqual({ rules: [], label: "related-party or self-test" });
+    expect(by.get(P(4))!.link).toEqual({ rules: [], label: "Related party or self-test" });
     expect(by.get(P(5))!.link).toBeNull();
     expect(by.get(P(2))!.cluster).toBe(P(9));
     expect(input.steps).toEqual([

@@ -25,21 +25,23 @@ import {
   type Json,
 } from "@/lib/paid";
 import { AmountText } from "./Amount";
-import { CopyButton } from "./CopyButton";
+import { HashActions } from "./CheckHash";
 import { EvidenceGraph } from "./EvidenceGraph";
 import { Ext } from "./Ext";
+import { Info, InfoGroup } from "./Info";
 import { Units } from "./Units";
+import { Tip } from "./Tips";
 
 /** Longer payer lists are cut here; the page says so under the table and the JSON has them all. */
 const COUNTERPARTY_LIMIT = 200;
 
-const CATEGORIES: { key: string; label: string; tone?: "pos" | "neg"; needsRecords?: boolean }[] = [
-  { key: "service_receipts", label: "Service receipts (external revenue)", tone: "pos" },
-  { key: "related_party", label: "Related-party or self-test revenue (set aside)", tone: "neg" },
-  { key: "inputs", label: "Inputs (paid out over x402)" },
-  { key: "network_fees", label: "Network fees the account paid", needsRecords: true },
-  { key: "unclassified_in", label: "Unclassified money in", needsRecords: true },
-  { key: "unclassified_out", label: "Unclassified money out", needsRecords: true },
+const CATEGORIES: { key: string; label: string; tone?: "pos" | "neg"; needsRecords?: boolean; optional?: boolean }[] = [
+  { key: "service_receipts", label: "Revenue", tone: "pos" },
+  { key: "related_party", label: "Set aside", tone: "neg" },
+  { key: "inputs", label: "Paid out" },
+  { key: "network_fees", label: "Fees", needsRecords: true },
+  { key: "unclassified_in", label: "Other money in", needsRecords: true, optional: true },
+  { key: "unclassified_out", label: "Other money out", needsRecords: true, optional: true },
 ];
 
 const INDICATOR_TEXT: Record<string, string> = {
@@ -169,118 +171,131 @@ export function ReportView({ report, visibility, hcs }: Props) {
 
   return (
     <>
-      <div className="headline">
-        <h1>Limited-scope review</h1>
-        <p>
-          Of account{" "}
-          <Ext href={hashscanAccount(net, subject)} className="mono">
-            {subject} ↗
-          </Ext>{" "}
-          on Hedera {net}, from {from} to {end ? formatTs(end) : "unknown"}. What the
-          ledger shows, by the rules named below. It is not an audit.
-        </p>
-        <div className="chips">
-          {isPublic && <span className="chip">reviewed</span>}
-          <span className="chip">{isPublic ? "public report" : "private report"}</span>
-          <span className="chip">rules v{str(report.rule_version) ?? "?"}</span>
-          {coverage?.partial === true && <span className="chip amber">partial coverage</span>}
-        </div>
+      <div className="report-line">
+        <span className="mono report-subject">
+          <Ext href={hashscanAccount(net, subject)}>{subject}</Ext>
+        </span>
+        <span className={isPublic ? "chip green" : "chip"}>{isPublic ? "Reviewed" : "Private report"}</span>
+        <span className="dim">
+          {from} to {end ? formatTs(end) : "unknown"} · {isPublic ? "Public" : "Private"} · rules v{str(report.rule_version) ?? "?"}
+        </span>
+        {coverage?.partial === true && <span className="chip amber">Partial coverage</span>}
       </div>
 
-      <div className="two">
+      <InfoGroup>
+      <div className="two report-cards">
         <section className="card">
-          <h2>Totals in the window</h2>
-          <dl className="kv figures">
+          <div className="card-head">
+            <h2>Totals</h2>
+            <Info
+              label="About these totals"
+              content={
+                <>
+                  {net === "testnet"
+                    ? "Hedera testnet amounts are in HBAR and USDC units. Testnet funds are free, so no dollar figure is given."
+                    : "Amounts are in HBAR and USDC units."}{" "}
+                  Revenue, set aside and paid out are x402 settlements. This is cash flow seen on the ledger. It is not
+                  profit.
+                </>
+              }
+            />
+          </div>
+          <div className="rows">
             {CATEGORIES.map((c) => {
               const raw = rawTotals(totals[c.key]);
               const missing = c.needsRecords && !haveRecords;
+              if (c.optional && (missing || isZeroTotals(raw))) return null;
               return (
-                <Fragment key={c.key}>
-                  <dt>{c.label}</dt>
-                  <dd className={missing ? "dim" : isZeroTotals(raw) ? (c.tone === "neg" ? "dim" : undefined) : c.tone}>
+                <div className="row" key={c.key}>
+                  <span>{c.label}</span>
+                  <span className={missing ? "dim plain" : isZeroTotals(raw) ? (c.tone === "neg" ? "dim" : undefined) : c.tone}>
                     {missing ? "not read" : <Figure net={net} raw={raw} />}
-                  </dd>
-                </Fragment>
+                  </span>
+                </div>
               );
             })}
             {otherTotals.map((key) => (
-              <Fragment key={key}>
-                <dt>{key.replace(/_/g, " ")}</dt>
-                <dd>
+              <div className="row" key={key}>
+                <span>{key.replace(/_/g, " ")}</span>
+                <span>
                   <Figure net={net} raw={rawTotals(totals[key])} />
-                </dd>
-              </Fragment>
+                </span>
+              </div>
             ))}
-          </dl>
-          {counts && (
-            <dl className="kv" style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--rule)" }}>
-              <dt>
-                Independent payers
-                {(int(counts.external_accounts) ?? 0) > (int(counts.independent_payers) ?? 0) && (
-                  <span className="sub">
-                    {plural(int(counts.external_accounts) ?? 0, "payer account", "payer accounts")}; each cluster
-                    counts as one
-                  </span>
-                )}
-              </dt>
-              <dd>{formatCount(int(counts.independent_payers) ?? 0)}</dd>
-              <dt>Payments from independent payers</dt>
-              <dd>{formatCount(int(counts.external_payments) ?? 0)}</dd>
-              <dt>All paying accounts, related-party included</dt>
-              <dd>{formatCount(int(counts.total_payers) ?? 0)}</dd>
-              <dt>All payments received</dt>
-              <dd>{formatCount(int(counts.total_payments) ?? 0)}</dd>
-            </dl>
-          )}
-          <p className="note">
-            {net === "testnet"
-              ? "Hedera testnet amounts are in HBAR and USDC units. Testnet funds are free, so no dollar figure is given."
-              : "Amounts are in HBAR and USDC units."}{" "}
-            Service receipts, related-party and inputs are x402 settlements. This is cash flow seen on the ledger. It
-            is not profit.
-          </p>
+            {counts && (
+              <>
+                <div className="row">
+                  <Info
+                    label="Payers"
+                    content={`${plural(int(counts.external_accounts) ?? 0, "payer account", "payer accounts")}. Each cluster counts as one payer. ${formatCount(int(counts.total_payers) ?? 0)} with related parties included.`}
+                  >
+                    Payers
+                  </Info>
+                  <span>{formatCount(int(counts.independent_payers) ?? 0)}</span>
+                </div>
+                <div className="row">
+                  <Info
+                    label="Payments"
+                    content={`From independent payers. ${formatCount(int(counts.total_payments) ?? 0)} received in all.`}
+                  >
+                    Payments
+                  </Info>
+                  <span>{formatCount(int(counts.external_payments) ?? 0)}</span>
+                </div>
+              </>
+            )}
+          </div>
         </section>
 
-        <section className="card">
-          <h2>About this report</h2>
-          <dl className="kv">
-            <dt>Account under review</dt>
-            <dd>
-              <Ext href={hashscanAccount(net, subject)}>{subject} ↗</Ext>
-            </dd>
-            <dt>Bought by</dt>
-            <dd>
-              {purchaser ? (
-                <>
-                  <Ext href={hashscanAccount(net, purchaser)}>{purchaser} ↗</Ext>
-                  {purchaser === subject && <span className="sub">the account under review itself</span>}
-                </>
+        <Tip id="integrity" block>
+          <section className="card verify-card">
+            <div className="card-head">
+              <h2>Verify</h2>
+              <Info
+                label="How verification works"
+                content={
+                  isPublic
+                    ? "The report's SHA-256 is published on HCS. Anyone can hash the report and compare. A report is never edited: a correction is a new report that names the one it replaces."
+                    : "A private report is not published on HCS. Its buyer can still hash it and compare with the SHA-256 below."
+                }
+              />
+            </div>
+            <div className="rows">
+              <div className="row">
+                <span>SHA-256</span>
+                <span className="hash">{sha256 ?? "missing"}</span>
+              </div>
+              {hcsTopic ? (
+                <div className="row">
+                  <span>HCS message</span>
+                  <Ext href={hcsTs ? hashscanTx(net, hcsTs) : (hashscanUrl(hcs?.hashscan_topic) ?? hashscanTopic(net, hcsTopic))}>
+                    {hcsTopic}
+                    {hcsSeq ? ` #${hcsSeq}` : ""} ↗
+                  </Ext>
+                </div>
               ) : (
-                "not recorded"
+                <div className="row">
+                  <span>HCS message</span>
+                  <span className="dim plain">{isPublic ? "not published yet" : "private: not published"}</span>
+                </div>
               )}
-            </dd>
-            <dt>Network</dt>
-            <dd>Hedera {net}</dd>
-            <dt>Window from</dt>
-            <dd className="plain">{from}</dd>
-            <dt>Window to</dt>
-            <dd className="plain">{end ? formatTs(end) : "unknown"}</dd>
-            <dt>Data watermark</dt>
-            <dd className="plain">{watermark ? formatTs(watermark) : "unknown"}</dd>
-            <dt>Rules version</dt>
-            <dd>v{str(report.rule_version) ?? "?"}</dd>
-            <dt>Intermediary list version</dt>
-            <dd>v{str(report.intermediary_list_version) ?? "?"}</dd>
-            <dt>Visibility</dt>
-            <dd>{isPublic ? "public" : "private"}</dd>
-          </dl>
-          <p className="note">
-            {isPublic
-              ? "Public because the account under review paid for it itself, by a direct transfer. The account is listed as reviewed."
-              : "Private: bought by someone other than the account under review, or not by a direct transfer. It can be read only with the order secret, and the account stays unreviewed on the board."}
-          </p>
-        </section>
+              {hcsTs && (
+                <div className="row">
+                  <span>Published</span>
+                  <span>{formatTs(hcsTs)}</span>
+                </div>
+              )}
+            </div>
+            {matches === false && (
+              <p className="hash-result bad">
+                Recomputed from the data shown: it does not match. Do not rely on this copy.
+              </p>
+            )}
+            <HashActions report={report} sha256={sha256} id={id} isPublic={isPublic} />
+          </section>
+        </Tip>
       </div>
+      </InfoGroup>
 
       <h2 className="section">Why revenue was set aside</h2>
       <div className="card reasons">
@@ -517,73 +532,62 @@ export function ReportView({ report, visibility, hcs }: Props) {
         </section>
       </div>
 
-      <h2 className="section">Integrity</h2>
-      <div className="card">
-        <dl className="kv tall">
-          <dt>Report id</dt>
-          <dd className="plain">
-            <span className="hash">{id}</span>
-          </dd>
-          <dt>
-            SHA-256
-            <span className="sub">over the canonical JSON of the report, without this field</span>
-          </dt>
-          <dd className="plain">
-            <span className="hash">{sha256 ?? "missing"}</span>
-            {matches === true && <span className="sub">recomputed on this page from the data shown: it matches</span>}
-            {matches === false && (
-              <strong className="sub-strong">
-                Recomputed on this page from the data shown: it does not match. Do not rely on this copy.
-              </strong>
-            )}
-          </dd>
-          {hcsTopic && (
-            <>
-              <dt>Published on HCS</dt>
-              <dd>
-                <Ext href={hashscanUrl(hcs?.hashscan_topic) ?? hashscanTopic(net, hcsTopic)}>topic {hcsTopic} ↗</Ext>
-                {hcsSeq && <span className="sub">message #{hcsSeq}</span>}
-              </dd>
-            </>
-          )}
-          {hcsTs && (
-            <>
-              <dt>HCS message</dt>
-              <dd>
-                <Ext href={hashscanTx(net, hcsTs)}>{formatTs(hcsTs)} ↗</Ext>
-              </dd>
-            </>
-          )}
-        </dl>
-        {!hcsTopic && (
+      <h2 className="section">About this report</h2>
+      <div className="two">
+        <section className="card">
+          <h2>Details</h2>
+          <dl className="kv">
+            <dt>Account under review</dt>
+            <dd>
+              <Ext href={hashscanAccount(net, subject)}>{subject} ↗</Ext>
+            </dd>
+            <dt>Bought by</dt>
+            <dd>
+              {purchaser ? (
+                <>
+                  <Ext href={hashscanAccount(net, purchaser)}>{purchaser} ↗</Ext>
+                  {purchaser === subject && <span className="sub">the account under review itself</span>}
+                </>
+              ) : (
+                "not recorded"
+              )}
+            </dd>
+            <dt>Network</dt>
+            <dd>Hedera {net}</dd>
+            <dt>Window from</dt>
+            <dd className="plain">{from}</dd>
+            <dt>Window to</dt>
+            <dd className="plain">{end ? formatTs(end) : "unknown"}</dd>
+            <dt>Data watermark</dt>
+            <dd className="plain">{watermark ? formatTs(watermark) : "unknown"}</dd>
+            <dt>Rules version</dt>
+            <dd>v{str(report.rule_version) ?? "?"}</dd>
+            <dt>Intermediary list version</dt>
+            <dd>v{str(report.intermediary_list_version) ?? "?"}</dd>
+            <dt>Visibility</dt>
+            <dd>{isPublic ? "public" : "private"}</dd>
+          </dl>
           <p className="note">
             {isPublic
-              ? "The hash of this report is not on HCS yet."
-              : "A private report is not published on HCS. Only its buyer has the hash."}
+              ? "Public because the account under review paid for it itself, by a direct transfer. The account is listed as reviewed."
+              : "Private: bought by someone other than the account under review, or not by a direct transfer. It can be read only with the order secret, and the account stays unreviewed on the board."}
           </p>
-        )}
-        <div className="actions">
-          {sha256 && (
-            <CopyButton value={sha256} done="Hash copied">
-              Copy hash
-            </CopyButton>
-          )}
-          {isPublic && (
-            <a className="btn" href={`/reports/${id}`} target="_blank" rel="noreferrer">
-              Raw JSON
-            </a>
-          )}
-          <Link className="btn" href={orderHref(subject, net)}>
-            Order a newer review
-          </Link>
-        </div>
-        <p className="note">
-          {isPublic
-            ? "The stored report, byte for byte, is at this address:"
-            : "The stored report is at this address. It answers only with the order secret in an x-order-secret header:"}
-        </p>
-        <span className="hash">{jsonUrl}</span>
-        <p className="note">A report is never edited. A correction is a new report that names the one it replaces.</p>
+        </section>
+        <section className="card">
+          <h2>The stored report</h2>
+          <p>
+            {isPublic
+              ? "The stored report, byte for byte, is at this address:"
+              : "The stored report is at this address. It answers only with the order secret in an x-order-secret header:"}
+          </p>
+          <span className="hash">{jsonUrl}</span>
+          <p className="note">Report id {id}. A report is never edited. A correction is a new report that names the one it replaces.</p>
+          <div className="actions">
+            <Link className="btn" href={orderHref(subject, net)}>
+              Order a newer review
+            </Link>
+          </div>
+        </section>
       </div>
     </>
   );

@@ -15,7 +15,7 @@ function hardLabel(links: readonly Link[]): GraphPayer["link"] {
   const related = links.filter((l) => l.kind === "related");
   if (related.length === 0) return null;
   const rules = [...new Set(related.map((l) => l.rule as string))].sort();
-  const label = rules.includes("R1a") && rules.includes("R1c") ? "created and funded by seller" : linkLabel(related[0]!);
+  const label = rules.includes("R1a") && rules.includes("R1c") ? "Created and funded by seller" : linkLabel(related[0]!);
   return { rules, label };
 }
 
@@ -197,7 +197,7 @@ export function graphFromReport(report: Json): GraphInput | null {
   const payers: GraphPayer[] = rows.map(({ id, c }) => {
     const own = links.filter((l) => l.payer === id);
     for (const l of own) steps.push(...linkSteps(center, l, creatorOf.get(id) ?? null));
-    const link = hardLabel(own) ?? (c.related === true ? { rules: [], label: "related-party or self-test" } : null);
+    const link = hardLabel(own) ?? (c.related === true ? { rules: [], label: "Related party or self-test" } : null);
     return {
       id,
       amountRaw: rawTotals(c.amount_raw),

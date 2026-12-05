@@ -1,5 +1,5 @@
 // Neutral wording for rules. Source of meaning: docs/ARCHITECTURE.md section 6.
-// A hard link reads "related-party or self-test"; no link reads "no link found".
+// A chip is one to three words (brand kit v1); its full sentence is in the tooltip.
 
 import { INDICATOR_THRESHOLDS } from "@fortune402/books";
 import type { SingleSellerPayers, TwoWayFlow, TwoWayPayer } from "@fortune402/books";
@@ -20,21 +20,21 @@ export interface ChipSpec {
 }
 
 const HARD_LABEL: Record<HardRule, string> = {
-  R0: "payer created the seller",
-  R1a: "payer created by seller",
-  R1b: "shared creator",
-  R1c: "payer funded by seller",
-  R1d: "payer created through seller",
-  R1e: "seller created through payer",
-  R1f: "shared ancestor",
+  R0: "Payer made seller",
+  R1a: "Seller made payer",
+  R1b: "Shared creator",
+  R1c: "Seller funded payer",
+  R1d: "Seller's chain",
+  R1e: "Payer's chain",
+  R1f: "Shared ancestor",
 };
 
 const INDICATOR_LABEL: Record<IndicatorRule, string> = {
-  R2: "single-seller payer",
-  R3: "timer-like",
-  R4: "two-way flow",
-  R5: "one main payer",
-  R6: "payers created by one account",
+  R2: "Captive payers",
+  R3: "Timer-like",
+  R4: "2-way flow",
+  R5: "One main payer",
+  R6: "Payer cluster",
 };
 
 /** "A was created by B, and B by C": the creation steps behind a chain link. */
@@ -43,7 +43,7 @@ function pathText(link: Link): string {
 }
 
 export function linkLabel(link: Link): string {
-  if (link.kind === "inconclusive") return "inconclusive link";
+  if (link.kind === "inconclusive") return "Unclear link";
   return HARD_LABEL[link.rule];
 }
 
@@ -69,6 +69,32 @@ export function linkSentence(link: Link): string {
   }
 }
 
+/** The short line beside a link's chip on the account page; the full sentence is its tooltip. */
+export function linkShort(link: Link): string {
+  if (link.kind === "inconclusive") return `Same creator as ${link.payer}`;
+  switch (link.rule) {
+    case "R0":
+      return `${link.payer} created this account`;
+    case "R1a":
+      return `This account created ${link.payer}`;
+    case "R1b":
+      return `Same creator as ${link.payer}`;
+    case "R1c":
+      return `This account funded ${link.payer}`;
+    case "R1d":
+      return `${link.payer} traces back to this account`;
+    case "R1e":
+      return `This account traces back to ${link.payer}`;
+    case "R1f":
+      return `Both trace back to ${link.sharedAncestor ?? "one account"}`;
+  }
+}
+
+/** Chip text for an indicator rule. */
+export function indicatorLabel(rule: IndicatorRule): string {
+  return INDICATOR_LABEL[rule];
+}
+
 /** What an R6 cluster means for the figures, in one place so the board and the account page agree. */
 export const CLUSTER_NOTE =
   "They are counted as one independent payer. Their payments stay in external revenue: a seller cannot refuse a payment, and someone else may have created those accounts.";
@@ -83,7 +109,7 @@ function indicatorChip(ind: Indicator, i: number): ChipSpec {
     return {
       key: `ind-${ind.rule}-${i}`,
       tone: "amber",
-      label: ind.text,
+      label: INDICATOR_LABEL.R6,
       rule: ind.rule,
       detail: `${clusterSentence(ind)} ${CLUSTER_NOTE}`,
       sample: `Sample: ${plural(ind.sampleSize, "payment", "payments")}. Descriptive only; it moves no revenue between buckets.`,
@@ -155,9 +181,9 @@ export function singleSellerSentence(network: Network, single: SingleSellerPayer
 
 /** The chip beside one payer in a two-way list. */
 export function twoWayPayerLabel(payer: TwoWayPayer): { tone: Tone; label: string } {
-  if (payer.observed === "direct") return { tone: "amber", label: "two-way flow" };
-  if (payer.observed === "circular") return { tone: "amber", label: "returns through one account" };
-  return { tone: "plain", label: "not enough history" };
+  if (payer.observed === "direct") return { tone: "amber", label: "2-way flow" };
+  if (payer.observed === "circular") return { tone: "amber", label: "Comes back" };
+  return { tone: "plain", label: "Too new" };
 }
 
 /** The general "not enough history" finding, in words. The board and the account page share it. */
@@ -185,11 +211,11 @@ function flowChips(row: BoardRow): ChipSpec[] {
     chips.push({
       key: "ind-R4",
       tone: observed ? "amber" : "plain",
-      label: observed
-        ? `two-way flow · ${percentText(largestShare(twoWay.shareBps))} of revenue`
-        : "two-way flow · not enough history",
+      label: observed ? INDICATOR_LABEL.R4 : "Too new",
       rule: "R4",
-      detail: `${twoWaySentence(network, twoWay)}${folded}`,
+      detail: observed
+        ? `${percentText(largestShare(twoWay.shareBps))} of revenue came back. ${twoWaySentence(network, twoWay)}`
+        : `Not enough history to judge a two-way flow. ${twoWaySentence(network, twoWay)}${folded}`,
       sample: observed
         ? `Sample: ${plural(twoWay.observedPaymentCount, "payment", "payments")} from ${plural(twoWay.observedPayerCount, "payer", "payers")}. ${INDICATOR_NOTE}`
         : INDICATOR_NOTE,
@@ -200,9 +226,9 @@ function flowChips(row: BoardRow): ChipSpec[] {
     chips.push({
       key: "ind-R2",
       tone: "amber",
-      label: `single-seller payers · ${formatCount(single.payers.length)} of ${formatCount(single.externalPayerCount)}`,
+      label: INDICATOR_LABEL.R2,
       rule: "R2",
-      detail: singleSellerSentence(network, single),
+      detail: `${formatCount(single.payers.length)} of ${formatCount(single.externalPayerCount)} payers pay only this seller. ${singleSellerSentence(network, single)}`,
       sample: `Sample: ${plural(single.paymentCount, "payment", "payments")}. ${INDICATOR_NOTE}`,
     });
   }
@@ -236,7 +262,7 @@ export function rowChips(row: BoardRow): ChipSpec[] {
     chips.push({
       key: "history",
       tone: "plain",
-      label: "not enough history",
+      label: "Too new",
       rule: null,
       detail: HISTORY_DETAIL,
       sample: `Sample: ${plural(row.books.payerCount, "independent payer", "independent payers")}, ${plural(row.books.paymentCount, "payment", "payments")}.`,
@@ -246,7 +272,7 @@ export function rowChips(row: BoardRow): ChipSpec[] {
     chips.push({
       key: "none",
       tone: "green",
-      label: "no link found",
+      label: "Clean",
       rule: null,
       detail: "No account-creation link between this seller and its payers. This is not proof that the payers are independent.",
       sample: null,

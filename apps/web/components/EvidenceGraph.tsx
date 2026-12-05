@@ -84,7 +84,7 @@ export function EvidenceGraph({ input, network, window = "hackathon", linkCenter
     legend.push({
       key: "hard",
       glyph: <Glyph kind="hard" />,
-      text: "A hard link: one account created the other, or one account created both. The arrow points at the account that was created. Revenue from a red payer is set aside as related-party or self-test.",
+      text: "A hard link: one account created the other, or one account created both. The arrow points at the account that was created. Revenue from a blue payer is set aside as related-party or self-test.",
     });
   }
   if (has((l) => l.nodes.some((n) => n.kind === "ancestor" && !n.intermediary))) {
@@ -246,7 +246,7 @@ function Drawing({ layout, input, network, window, linkCenter, label }: DrawingP
       case "payment":
         return `${capital(who(e.from))} paid ${center} ${money(from?.amountRaw ?? null)} in ${plural(from?.paymentCount ?? 0, "payment", "payments")}.`;
       case "link": {
-        const linkText = byId.get(e.to)?.payer?.link?.label ?? "related-party or self-test";
+        const linkText = byId.get(e.to)?.payer?.link?.label ?? "Related party or self-test";
         return `${e.to} and ${who(center)}: ${linkText}. Revenue from this payer is set aside.`;
       }
       case "return":

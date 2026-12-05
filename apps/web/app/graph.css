@@ -61,21 +61,21 @@
 }
 
 .eg-tone-hard .eg-stroke {
-  stroke: var(--red);
+  stroke: var(--related);
   stroke-width: 1.9px;
 }
 
 .eg-tone-hard .eg-head {
-  fill: var(--red);
+  fill: var(--related);
 }
 
 .eg-tone-cluster .eg-stroke {
-  stroke: var(--amber);
+  stroke: var(--flagged);
   stroke-width: 1.1px;
 }
 
 .eg-tone-cluster .eg-head {
-  fill: var(--amber);
+  fill: var(--flagged);
 }
 
 .eg-tone-muted .eg-stroke {
@@ -90,13 +90,13 @@
 
 /* Money that went back: an indicator, so thinner than a hard link and dashed. */
 .eg-tone-flow .eg-stroke {
-  stroke: var(--amber);
+  stroke: var(--flagged);
   stroke-width: 1.4px;
   stroke-dasharray: 5 3;
 }
 
 .eg-tone-flow .eg-head {
-  fill: var(--amber);
+  fill: var(--flagged);
 }
 
 .eg-return.eg-tone-muted .eg-stroke,
@@ -126,12 +126,12 @@
 }
 
 .eg-fill-hard {
-  fill: var(--red);
+  fill: var(--related);
 }
 
 .eg-fill-cluster,
 .eg-fill-flow {
-  fill: var(--amber);
+  fill: var(--flagged);
 }
 
 .eg-fill-muted {
@@ -140,7 +140,7 @@
 
 .eg-single {
   fill: none;
-  stroke: var(--amber);
+  stroke: var(--flagged);
   stroke-width: 1px;
 }
 
@@ -150,12 +150,12 @@
 }
 
 .eg-stroke-hard {
-  stroke: var(--red);
+  stroke: var(--related);
 }
 
 .eg-stroke-cluster,
 .eg-stroke-flow {
-  stroke: var(--amber);
+  stroke: var(--flagged);
 }
 
 .eg-stroke-muted,
@@ -164,7 +164,7 @@
 }
 
 .eg-via {
-  fill: var(--amber);
+  fill: var(--flagged);
 }
 
 .eg-more {
@@ -185,7 +185,7 @@
 }
 
 .eg-hull {
-  fill: var(--amber);
+  fill: var(--flagged);
   fill-opacity: 0.09;
   stroke: none;
 }
@@ -239,13 +239,11 @@
   font-weight: 600;
 }
 
-.eg-text-hard {
-  fill: var(--red);
-}
-
+/* Neon is for lines and shapes only; words stay ink. */
+.eg-text-hard,
 .eg-text-cluster,
 .eg-text-flow {
-  fill: var(--amber);
+  fill: var(--ink);
 }
 
 .eg-text-muted {

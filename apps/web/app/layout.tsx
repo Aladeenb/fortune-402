@@ -1,15 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { IBM_Plex_Mono, Inter_Tight } from "next/font/google";
 import { Toaster } from "sonner";
+import { Latest } from "@/components/Latest";
+import { Navbar } from "@/components/Navbar";
+import { TipsProvider } from "@/components/Tips";
 import "./globals.css";
 
 // Fetched at build time and served from this site: visitors' browsers never ask Google.
-// Newsreader for the masthead and headings, IBM Plex Sans for text, IBM Plex Mono for
-// account ids and every column of figures (its digits are tabular and easy to tell apart).
-const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap", axes: ["opsz"] });
-const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans", display: "swap" });
-const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
+// Inter Tight for everything that reads; IBM Plex Mono for the name, account ids, figures
+// and units (its digits are tabular and easy to tell apart). Brand kit v1, docs/DESIGN.md.
+const sans = Inter_Tight({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-sans", display: "swap" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Fortune 402",
@@ -22,25 +24,33 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Paint under the notch; the stylesheet pads content back with env(safe-area-inset-*).
   viewportFit: "cover",
-  // One colour scheme: the board is paper-coloured in light and dark settings alike.
+  // One colour scheme: the board is white in light and dark settings alike.
   colorScheme: "light",
-  themeColor: "#faf8f3",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        {children}
+        <TipsProvider>
+          {/* In the layout, so the bar stays mounted between pages and its pill can slide. */}
+          <div className="shell-top">
+            <Navbar />
+            <Latest />
+          </div>
+          {children}
+        </TipsProvider>
         {/* Toasts enter and leave from the same edge (bottom). */}
         <Toaster
           position="bottom-center"
           duration={2200}
           toastOptions={{
             style: {
-              background: "#14130f",
-              color: "#faf8f3",
-              border: "1px solid #14130f",
+              background: "#111111",
+              color: "#ffffff",
+              border: "1px solid #111111",
+              borderRadius: 999,
               fontFamily: "var(--sans)",
             },
           }}

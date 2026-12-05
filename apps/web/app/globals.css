@@ -2,19 +2,28 @@
    Reasons for the interaction details are in the comments beside them. */
 
 :root {
-  --paper: #faf8f3;
+  /* Brand kit v1 (docs/DESIGN.md). Text is ink on white; the three neon colours are fills
+     only, always behind ink text: as text on white they fail contrast. */
+  --paper: #ffffff;
   --card: #ffffff;
-  --ink: #14130f;
-  --muted: #6b6658;
-  --rule: #ddd8cc;
-  --soft: #f3f0e8;
-  /* One colour per meaning (docs/DESIGN.md). Blue and vermilion stay apart for colour-blind
-     readers, which green and red do not. Each passes WCAG AA on the card and on the paper. */
-  --ext: #1f4e8c;
-  --aside: #c2410c;
-  --amber: #92600a;
+  --ink: #111111;
+  --muted: #676767;
+  --rule: #dddddd;
+  --soft: #f3f3f3;
+  --clean: #39ff14;
+  --related: #00a3ff;
+  --flagged: #ff2d55;
+  /* Figures are ink; their meaning is the dot before them, not the colour of the digits. */
+  --ext: var(--ink);
+  --aside: var(--ink);
+  --amber: var(--ink);
 
-  --serif: var(--font-serif), Georgia, "Times New Roman", serif;
+  --r-card: 16px;
+  --r-pop: 12px;
+  --r-pill: 999px;
+
+  /* No serif anywhere: headings are Inter Tight too. */
+  --serif: var(--font-sans), -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -93,44 +102,182 @@ p {
 .wrap {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 28px max(32px, env(safe-area-inset-right, 0px)) 40px max(32px, env(safe-area-inset-left, 0px));
+  padding: 0 max(32px, env(safe-area-inset-right, 0px)) 40px max(32px, env(safe-area-inset-left, 0px));
 }
 
 
-/* Masthead */
-.masthead {
-  border-bottom: 3px double var(--ink);
-  padding-bottom: 14px;
-  margin-bottom: 16px;
+/* Navbar: the logo stands on the left, over the start of the bar; the bar has no left
+   edge and is round on the right only. */
+.shell-top {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px));
 }
 
-.mast {
-  display: inline-block;
-  font: 700 44px/1 var(--serif);
-  /* Open tracking is the newspaper nameplate. Other headings are set tighter. */
+.navbar {
+  display: flex;
+  align-items: center;
+}
+
+.nav-logo {
+  display: block;
+  flex: none;
+  position: relative;
+  z-index: 1;
+}
+
+.nav-logo img {
+  display: block;
+  width: 127px;
+  height: 134px;
+}
+
+.nav-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: -64px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 82px;
+  border: 1px solid var(--rule);
+  border-left: 0;
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+  background: var(--card);
+}
+
+.nav-name {
+  font: 500 20px/1 var(--mono);
   letter-spacing: 0.02em;
+  text-transform: uppercase;
   text-decoration: none;
+}
+
+.nav-links {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.nav-links a {
+  position: relative;
+  z-index: 1;
+  padding: 12px 16px;
+  border-radius: var(--r-pill);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--tip) ease, color var(--arrive) ease;
+}
+
+.nav-links a[aria-current="page"] {
+  color: #ffffff;
+}
+
+.nav-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  transition: transform var(--arrive) var(--ease-out), width var(--arrive) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-links a:not([aria-current="page"]):hover {
+    background: var(--soft);
+  }
+}
+
+/* Latest: one event at a time in a grey pill. */
+.latest {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  font-size: 14px;
+}
+
+.latest-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--clean);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.latest-track {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.latest-item {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  animation: latest-in 300ms var(--ease-out) both;
+}
+
+@keyframes latest-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The page under the navbar: headline, step pills, one line saying what the page is. */
+.page-head {
+  margin: 28px 0 20px;
+}
+
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.page-title h1 {
   margin: 0;
-}
-
-.mast.small {
-  font-size: 30px;
-}
-
-.mast span {
-  color: var(--aside);
+  font: 400 44px/1.05 var(--sans);
+  letter-spacing: -0.045em;
 }
 
 .tag {
   color: var(--muted);
-  margin: 6px 0 0;
-  font-size: 15px;
+  margin: 12px 0 0;
+  font-size: 18px;
   overflow-wrap: anywhere;
 }
 
 .tag .mono {
   font-family: var(--mono);
-  font-size: 13.5px;
+  font-size: 16px;
   color: var(--ink);
 }
 
@@ -148,13 +295,13 @@ p {
   display: flex;
   flex: none;
   border: 1px solid var(--ink);
-  border-radius: 4px;
+  border-radius: var(--r-pill);
   overflow: hidden;
 }
 
 .tabs a {
-  padding: 6px 12px;
-  font-weight: 600;
+  padding: 8px 16px;
+  font: 500 14px/1 var(--sans);
   text-decoration: none;
   white-space: nowrap;
   transition: none;
@@ -162,7 +309,7 @@ p {
 
 /* Feedback the moment the finger or button goes down; the switch itself follows on release. */
 .tabs a:active {
-  background: rgba(20, 19, 15, 0.12);
+  background: var(--soft);
 }
 
 .tabs a[aria-current="page"] {
@@ -209,6 +356,12 @@ p {
   overscroll-behavior-x: contain;
   background: var(--card);
   border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+}
+
+/* Tooltips and tips are drawn above the page (portals), so the frame may clip its corners. */
+.table-wrap {
+  overflow-y: hidden;
 }
 
 .table-wrap table {
@@ -223,18 +376,27 @@ table {
 }
 
 th {
-  font: 600 11px/1.2 var(--mono);
-  letter-spacing: 0.06em;
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink);
+  background: var(--card);
   text-align: right;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ink);
+  padding: 14px 12px 12px;
+  border-bottom: 2px solid var(--ink);
   vertical-align: bottom;
 }
 
+.table-wrap th:first-child {
+  border-top-left-radius: calc(var(--r-card) - 1px);
+}
+
+.table-wrap th:last-child {
+  border-top-right-radius: calc(var(--r-card) - 1px);
+}
+
 td {
-  padding: 11px 12px;
+  padding: 14px 12px;
   border-bottom: 1px solid var(--rule);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -318,8 +480,9 @@ number-flow-react::part(suffix) {
 }
 
 .rank {
-  font: 700 20px/1.1 var(--serif);
-  width: 1%;
+  font: 500 22px/1.1 var(--mono);
+  width: 64px;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -332,12 +495,24 @@ table.board td {
 }
 
 .pos {
-  color: var(--ext);
   font-weight: 600;
 }
 
-.neg {
-  color: var(--aside);
+/* The dot says what a figure is: clean revenue, or money set aside. Fill only. */
+.pos .line:first-of-type::before,
+.neg .line:first-of-type::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  margin-right: 0.4em;
+  vertical-align: 0.05em;
+  background: var(--clean);
+}
+
+.neg .line:first-of-type::before {
+  background: var(--related);
 }
 
 .dim {
@@ -398,29 +573,26 @@ table.board td {
 .chip {
   display: inline-block;
   flex: none;
-  font: 500 11.5px/1 var(--sans);
-  padding: 4px 7px;
-  border-radius: 4px;
+  font: 500 12px/1 var(--sans);
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
   border: 0;
-  /* A quiet tint per meaning instead of an outline: the colour still says which, with less noise. */
-  background: #f0ede5;
+  /* A fill per meaning, always behind ink text (docs/DESIGN.md). */
+  background: var(--soft);
   color: var(--ink);
   white-space: nowrap;
 }
 
 .chip.red {
-  background: #fdf0ea;
-  color: var(--aside);
+  background: var(--related);
 }
 
 .chip.amber {
-  background: #faf1df;
-  color: var(--amber);
+  background: var(--flagged);
 }
 
 .chip.green {
-  background: #eaf0f8;
-  color: var(--ext);
+  background: var(--clean);
 }
 
 /* A chip that is a sentence ("24 payers created by one account") wraps inside the column
@@ -454,12 +626,12 @@ button.chip[data-popup-open] {
    neighbour is marked data-instant and appears with no animation at all. */
 .tip {
   width: max-content;
-  max-width: min(280px, calc(100vw - 20px));
-  padding: 8px 10px;
+  max-width: min(300px, calc(100vw - 20px));
+  padding: 12px 14px;
   background: var(--ink);
-  color: var(--paper);
-  border-radius: 4px;
-  font: 12.5px/1.4 var(--sans);
+  color: #ffffff;
+  border-radius: var(--r-pop);
+  font: 13px/1.45 var(--sans);
   text-align: left;
   overflow-wrap: anywhere;
   transform-origin: var(--transform-origin);
@@ -500,15 +672,21 @@ button.chip[data-popup-open] {
 .card {
   background: var(--card);
   border: 1px solid var(--rule);
-  padding: 16px 16px 14px;
-  margin-bottom: 16px;
+  border-radius: var(--r-card);
+  padding: 22px 24px 20px;
+  margin-bottom: 20px;
 }
 
-.card h2,
+.card h2 {
+  margin: 0 0 14px;
+  font: 500 22px/1.2 var(--sans);
+  letter-spacing: -0.03em;
+}
+
 .card h3 {
   margin: 0 0 8px;
-  font: 700 17px/1.25 var(--serif);
-  letter-spacing: -0.005em;
+  font: 500 17px/1.25 var(--sans);
+  letter-spacing: -0.03em;
 }
 
 .card p {
@@ -628,8 +806,8 @@ button.chip[data-popup-open] {
 }
 
 h2.section {
-  font: 700 22px/1.2 var(--serif);
-  letter-spacing: -0.01em;
+  font: 500 22px/1.2 var(--sans);
+  letter-spacing: -0.03em;
   margin: 22px 0 10px;
 }
 
@@ -664,11 +842,10 @@ h2.section {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 30px;
-  font: 600 12px/1 var(--mono);
-  letter-spacing: 0.04em;
-  padding: 7px 10px;
-  border-radius: 3px;
+  min-height: 34px;
+  font: 500 14px/1 var(--sans);
+  padding: 9px 18px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--ink);
   background: var(--card);
   color: var(--ink);
@@ -695,9 +872,9 @@ h2.section {
 .btn.quiet {
   border-color: var(--rule);
   background: transparent;
-  min-height: 26px;
-  padding: 4px 7px;
-  font-size: 11px;
+  min-height: 28px;
+  padding: 6px 12px;
+  font-size: 13px;
 }
 
 .actions {
@@ -723,16 +900,15 @@ h2.section {
   }
 
   .tabs a:not([aria-current="page"]):hover {
-    background: rgba(20, 19, 15, 0.06);
+    background: var(--soft);
   }
 
   button.chip:hover {
-    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--ink);
   }
 
   .btn:hover {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--soft);
   }
 
   .btn.on-dark:hover {
@@ -764,11 +940,9 @@ h2.section {
 
 /* Footer */
 .footer {
-  margin-top: 20px;
+  margin-top: 24px;
   color: var(--muted);
-  font-size: 12.5px;
-  border-top: 1px solid var(--rule);
-  padding-top: 12px;
+  font-size: 13px;
 }
 
 .footer p {
@@ -859,8 +1033,8 @@ h2.section {
 
 .drawer-title {
   margin: 0;
-  font: 700 20px/1.2 var(--serif);
-  letter-spacing: -0.01em;
+  font: 500 20px/1.2 var(--sans);
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 
@@ -933,19 +1107,38 @@ h2.section {
 
 @media (max-width: 720px) {
   .wrap {
-    padding: 40px max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px));
+    padding: 0 max(14px, env(safe-area-inset-right, 0px)) 32px max(14px, env(safe-area-inset-left, 0px));
   }
 
-  .mast {
-    font-size: 34px;
+  .shell-top {
+    padding: 14px max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
   }
 
-  .mast.small {
-    font-size: 26px;
+  /* Under 56 px of room the head-only logo; the name and links share the bar. */
+  .nav-logo img {
+    width: 64px;
+    height: 68px;
+  }
+
+  .nav-bar {
+    margin-left: -30px;
+    padding: 6px 6px 6px 36px;
+  }
+
+  .nav-name {
+    font-size: 15px;
+  }
+
+  .nav-links a {
+    padding: 10px 10px;
+  }
+
+  .page-title h1 {
+    font-size: 32px;
   }
 
   .tag {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .tabs a {
@@ -1073,6 +1266,14 @@ h2.section {
 
 /* Reduced motion: keep fades, drop movement. */
 @media (prefers-reduced-motion: reduce) {
+  .nav-pill {
+    transition: none;
+  }
+
+  .latest-item {
+    animation-name: f402-fade-in;
+  }
+
   .btn:active {
     transform: none;
     opacity: 0.7;
@@ -1105,5 +1306,672 @@ h2.section {
     .arrive {
       transform: none;
     }
+  }
+}
+
+/* ---- Board (brand kit v1) ---- */
+
+.board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 20px;
+}
+
+.board-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.board-bar .board-controls {
+  flex: 1 1 auto;
+}
+
+.live-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  color: var(--muted);
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.live svg {
+  transform: rotate(-90deg);
+}
+
+.live-ring {
+  stroke-dasharray: 44;
+  animation: live-fill linear infinite;
+}
+
+@keyframes live-fill {
+  from {
+    stroke-dashoffset: 44;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Search: on the right of the controls; "/" focuses it. */
+.search {
+  margin-left: auto;
+  flex: 0 1 320px;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 36px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--muted);
+  transition: border-color var(--hover) ease;
+}
+
+.search:focus-within {
+  border-color: var(--ink);
+}
+
+.search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 400 14px/1 var(--mono);
+  color: var(--ink);
+}
+
+.search kbd {
+  font: 500 11px/1 var(--mono);
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+/* The "i": a circled lowercase letter that opens a black bubble. */
+.info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: help;
+}
+
+.ico {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font: 600 10px/13px var(--mono);
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: center;
+  flex: none;
+}
+
+.ico.sm {
+  width: 14px;
+  height: 14px;
+  border-width: 1.2px;
+  font-size: 9px;
+  line-height: 11.5px;
+}
+
+.tip-head {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.tip-line {
+  display: block;
+}
+
+.tip-foot {
+  display: block;
+  margin-top: 6px;
+  color: #bbbbbb;
+}
+
+/* Agent: the generated icon left of the id. */
+.identicon {
+  display: grid;
+  flex: none;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.identicon .on {
+  background: var(--ink);
+}
+
+table.board .agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 20em;
+}
+
+table.board .agent-name {
+  min-width: 0;
+}
+
+table.board .agent .acct {
+  white-space: nowrap;
+}
+
+table.board td,
+table.board th {
+  vertical-align: middle;
+}
+
+th.rank-h {
+  text-align: center;
+  width: 64px;
+}
+
+.payers .info {
+  justify-content: flex-end;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  table.board tbody tr:hover td {
+    background: var(--soft);
+  }
+}
+
+table.board tbody tr {
+  transition: background-color var(--hover) ease;
+}
+
+.rise {
+  animation: rise 300ms ease-out both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Pager under the table. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.pager-count {
+  font: 400 13px/1 var(--mono);
+  color: var(--muted);
+}
+
+.pager-pages {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.pager-pages button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 13px/1 var(--mono);
+  cursor: pointer;
+  transition: background-color var(--hover) ease;
+}
+
+.pager-pages button[aria-label] {
+  border: 1px solid var(--ink);
+  font-family: var(--sans);
+}
+
+.pager-pages button:disabled {
+  border-color: var(--rule);
+  color: #bbbbbb;
+  cursor: default;
+}
+
+.pager-pages button[aria-current="page"] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pager-pages button:not([aria-current]):not(:disabled):hover,
+  .pager-size select:hover {
+    background: var(--soft);
+  }
+}
+
+.pager-gap {
+  padding: 0 6px;
+  color: var(--muted);
+}
+
+.pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.pager-size select {
+  height: 32px;
+  font: 500 13px/1 var(--mono);
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  background: var(--card);
+  cursor: pointer;
+  transition: background-color var(--hover) ease;
+}
+
+/* Lists with a green tick before each line. */
+.ticks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ticks li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.ticks svg {
+  flex: none;
+}
+
+.review-card h2 {
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+
+.review-card .actions {
+  margin-top: 18px;
+}
+
+/* Two grey lines under the review card: who runs the board, and Hedera's disclaimer. */
+.fine-print {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.fine-print p {
+  margin: 0 0 8px;
+}
+
+/* First visit: the board in four lines. */
+dialog.welcome {
+  width: min(480px, calc(100vw - 32px));
+  margin-top: 140px;
+  border: 0;
+  border-radius: 24px;
+  padding: 28px 28px 24px;
+  box-shadow: 0 20px 50px rgba(17, 17, 17, 0.25);
+  color: var(--ink);
+}
+
+dialog.welcome[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: pop 220ms ease-out both;
+}
+
+dialog.welcome::backdrop {
+  background: rgba(17, 17, 17, 0.4);
+  animation: f402-fade-in 200ms ease-out both;
+}
+
+dialog.welcome img {
+  align-self: center;
+}
+
+dialog.welcome h2 {
+  margin: 0;
+  text-align: center;
+  font: 500 28px/1.1 var(--sans);
+  letter-spacing: -0.04em;
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.welcome-actions a {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.welcome-note {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (max-width: 720px) {
+  .search {
+    margin-left: 0;
+    flex: 1 1 100%;
+  }
+
+  /* A phone keeps rank, id, revenue and payers in view: no icon, a narrower rank. */
+  table.board .identicon {
+    display: none;
+  }
+
+  .rank {
+    width: 36px;
+    font-size: 18px;
+  }
+
+  th.rank-h {
+    width: 36px;
+  }
+
+  /* The "i" in a column head costs a phone its last column; the account page explains. */
+  table.board thead .ico {
+    display: none;
+  }
+
+  .pager {
+    justify-content: center;
+  }
+
+  dialog.welcome {
+    margin-top: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .live-ring {
+    animation: none;
+  }
+
+  .live-ring {
+    stroke-dashoffset: 0;
+  }
+
+  dialog.welcome[open] {
+    animation-name: f402-fade-in;
+  }
+}
+
+/* Loading: skeleton bars with a shimmer, and the cookie reading the ledger. */
+.sk {
+  display: block;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: var(--soft) linear-gradient(90deg, var(--soft) 0, #e4e4e4 50%, var(--soft) 100%) no-repeat;
+  background-size: 200px 100%;
+  animation: shimmer 1.3s ease-in-out infinite;
+}
+
+.sk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: calc(100% + 200px) 0;
+  }
+}
+
+.loading-board {
+  position: relative;
+}
+
+.reading {
+  position: absolute;
+  left: 50%;
+  top: 90px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 28px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  font: 500 14px/1 var(--sans);
+}
+
+.bob {
+  animation: bob 1.6s ease-in-out infinite;
+}
+
+.scan {
+  animation: scan 1.1s ease-in-out infinite;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}
+
+@keyframes scan {
+  0%,
+  100% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk,
+  .bob,
+  .scan {
+    animation: none;
+  }
+}
+
+/* ---- Account page ---- */
+
+.acct-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.acct-title h1 {
+  margin: 0;
+  font: 500 32px/1 var(--mono);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.acct-title .identicon {
+  padding: 6px;
+  border-radius: 10px;
+}
+
+.acct-title .quiet {
+  font-size: 14px;
+}
+
+.tag.small {
+  font-size: 14px;
+  margin-top: 10px;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.card .card-head h2 {
+  margin: 0;
+  font: 500 22px/1.2 var(--sans);
+  letter-spacing: -0.03em;
+}
+
+.card-head > .info {
+  color: var(--muted);
+}
+
+/* Label left, figure right, a rule under each. */
+.rows .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+}
+
+.rows .row:last-child {
+  border-bottom: 0;
+}
+
+.rows .row > :last-child {
+  text-align: right;
+  font: 400 15px/1.3 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows .row > .pos {
+  font-weight: 600;
+}
+
+.rows .row > .dim:not(:has(.line)) {
+  font-family: var(--sans);
+}
+
+/* One line per piece of evidence: chip, what it says, sample, transaction. */
+ul.evidence {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+ul.evidence li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 10px;
+  margin: 0 -10px;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--rule);
+  transition: background-color var(--hover) ease;
+}
+
+ul.evidence li:last-child {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  ul.evidence li:hover {
+    background: var(--soft);
+  }
+}
+
+.ev-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ev-sample,
+.ev-links {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ev-links a {
+  color: var(--muted);
+}
+
+.account-cards {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  margin-top: 24px;
+}
+
+@media (max-width: 900px) {
+  .account-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .acct-title h1 {
+    font-size: 24px;
   }
 }
