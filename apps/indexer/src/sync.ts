@@ -78,8 +78,12 @@ export async function syncOnce(db: Db, options: SyncOptions): Promise<SyncResult
   result.ran = true;
 
   try {
+    // Every network is scanned before any provenance is resolved, so a backlog of accounts
+    // on one network cannot hold up fresh payments on another.
+    const clients = new Map<Network, MirrorClient>();
     for (const network of options.networks) {
       const client = options.clientFor ? options.clientFor(network) : new MirrorClient(network);
+      clients.set(network, client);
       const out = { records: 0, payments: 0, provenance: 0, ancestry: 0, watermark: null as ConsensusTs | null, errors: [] as string[] };
       result.networks[network] = out;
 
@@ -98,24 +102,29 @@ export async function syncOnce(db: Db, options: SyncOptions): Promise<SyncResult
           out.errors.push(`${f.name}: ${(err as Error).message}`.slice(0, 200));
         }
       }
-
-      try {
-        while (left() > 0) {
-          const p = await resolveMissingProvenance(db, client, network, PROVENANCE_BATCH);
-          out.provenance += p.resolved;
-          if (p.resolved < PROVENANCE_BATCH) break;
-        }
-        while (left() > 0) {
-          const a = await resolveMissingAncestry(db, client, network, PROVENANCE_BATCH);
-          out.ancestry += a.resolved;
-          if (a.resolved === 0) break;
-        }
-      } catch (err) {
-        out.errors.push(`provenance: ${(err as Error).message}`.slice(0, 200));
-      }
-      if (left() <= 0) result.outOfTime = true;
       out.watermark = await watermark(db, network);
     }
+
+    // Provenance in turns, one small batch per network, until nothing is left or time is up.
+    const busy = new Set(options.networks);
+    while (busy.size > 0 && left() > 0) {
+      for (const network of [...busy]) {
+        if (left() <= 0) break;
+        const out = result.networks[network]!;
+        try {
+          const p = await resolveMissingProvenance(db, clients.get(network)!, network, PROVENANCE_BATCH);
+          out.provenance += p.resolved;
+          if (p.resolved > 0) continue;
+          const a = await resolveMissingAncestry(db, clients.get(network)!, network, PROVENANCE_BATCH);
+          out.ancestry += a.resolved;
+          if (a.resolved === 0) busy.delete(network);
+        } catch (err) {
+          out.errors.push(`provenance: ${(err as Error).message}`.slice(0, 200));
+          busy.delete(network);
+        }
+      }
+    }
+    if (busy.size > 0) result.outOfTime = true;
   } finally {
     await releaseLease(db, options.holder);
     result.tookMs = now() - started;

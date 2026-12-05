@@ -80,4 +80,18 @@ describe("syncOnce", () => {
     };
     expect(Number(lease.rows[0]!.until_ms)).toBe(0);
   });
+
+  it("scans every network before resolving any provenance", async () => {
+    const { client, calls } = mirror();
+    await syncOnce(handle.db, {
+      networks: ["testnet", "mainnet"],
+      indexedSince: SINCE,
+      budgetMs: 60_000,
+      holder: "test",
+      clientFor: () => client,
+    });
+    const firstAccountLookup = calls.findIndex((c) => c.startsWith("/api/v1/accounts/"));
+    const lastListing = calls.map((c) => c.startsWith("/api/v1/transactions?account.id=")).lastIndexOf(true);
+    expect(firstAccountLookup).toBeGreaterThan(lastListing);
+  });
 });
