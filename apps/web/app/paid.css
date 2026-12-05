@@ -36,8 +36,8 @@
 
 .headline h1 {
   margin: 0;
-  font: 700 30px/1.15 var(--serif);
-  letter-spacing: -0.012em;
+  font: 500 30px/1.15 var(--sans);
+  letter-spacing: -0.03em;
 }
 
 .headline p {
@@ -164,7 +164,7 @@
 }
 
 .seg input:active:not(:checked):not(:disabled) + span {
-  background: rgba(20, 19, 15, 0.12);
+  background: rgba(17, 17, 17, 0.12);
 }
 
 .seg input:focus-visible + span {
@@ -196,7 +196,8 @@
 }
 
 .price {
-  font: 700 22px/1.1 var(--serif);
+  font: 500 22px/1.1 var(--sans);
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -215,11 +216,16 @@
 
 /* The one main action on a page. */
 .btn.primary {
-  min-height: 40px;
-  padding: 10px 16px;
-  font-size: 13px;
+  padding: 10px 22px;
+  font-size: 15px;
   background: var(--ink);
-  color: var(--paper);
+  color: #ffffff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn.primary:hover {
+    background: #333333;
+  }
 }
 
 .btn[disabled],
@@ -250,7 +256,8 @@
   margin: 16px 0 6px;
   padding-top: 14px;
   border-top: 1px solid var(--rule);
-  font: 700 15px/1.25 var(--serif);
+  font: 500 15px/1.25 var(--sans);
+  letter-spacing: -0.03em;
 }
 
 .card h3.sub-head.first {
@@ -614,7 +621,7 @@ table.ledger td.wrap-ok {
   color: var(--paper);
   font: 400 14.5px/1.5 var(--sans);
   text-align: left;
-  box-shadow: 0 12px 32px rgba(20, 19, 15, 0.28);
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.28);
   animation: tip-in var(--arrive) var(--ease-out) both;
 }
 
@@ -650,12 +657,13 @@ table.ledger td.wrap-ok {
   font: 500 11px/1.4 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #f59fb1;
+  color: var(--clean);
 }
 
 .tip .tip-title {
   margin: 2px 0 6px;
-  font: 700 18px/1.3 var(--serif);
+  font: 500 18px/1.3 var(--sans);
+  letter-spacing: -0.03em;
 }
 
 .tip-actions {
@@ -688,7 +696,7 @@ dialog.notice {
   border-radius: 14px;
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 24px 64px rgba(20, 19, 15, 0.3);
+  box-shadow: 0 24px 64px rgba(17, 17, 17, 0.3);
 }
 
 dialog.notice[open] {
@@ -696,7 +704,7 @@ dialog.notice[open] {
 }
 
 dialog.notice::backdrop {
-  background: rgba(20, 19, 15, 0.45);
+  background: rgba(17, 17, 17, 0.45);
 }
 
 .notice-kicker {
@@ -709,7 +717,8 @@ dialog.notice::backdrop {
 
 dialog.notice h2 {
   margin: 0 0 12px;
-  font: 700 26px/1.2 var(--serif);
+  font: 500 26px/1.2 var(--sans);
+  letter-spacing: -0.03em;
 }
 
 dialog.notice p,
