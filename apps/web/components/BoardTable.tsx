@@ -16,6 +16,7 @@ import {
 import type { Network } from "@fortune402/shared";
 import type { AccountView, BoardRow, Money, WindowKey } from "@/lib/data";
 import { CopyId } from "./CopyId";
+import { orderHref } from "@/lib/paid";
 import { accountHref, cleanName, formatCount, hashscanAccount, isZero, moneyParts, sameMoney } from "@/lib/format";
 import { rowChips } from "@/lib/labels";
 import { AccountDetail } from "./AccountDetail";
@@ -25,7 +26,7 @@ import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
 import { Identicon } from "./Identicon";
 import { Info, InfoGroup } from "./Info";
-import { Tip } from "./Tips";
+import { Tip, useQuest } from "./Tips";
 
 /** Rows whose figures roll when they change. A 300-row board froze for seconds with all of them rolling. */
 const ROLLING_ROWS = 40;
@@ -122,6 +123,8 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
     return globalThis.matchMedia(NARROW).matches;
   }
 
+  const quest = useQuest();
+
   function onAgentPress(event: PointerEvent<HTMLAnchorElement>, row: BoardRow) {
     if (event.button !== 0 || !isNarrow()) return;
     const id = row.books.accountId;
@@ -135,6 +138,11 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
     event.preventDefault();
     setSelected(row);
     setOpen(true);
+    // On a phone the id opens this sheet, not the account page. Opening it is the checklist's
+    // first step, and the next step's "Go there" leads to the full page.
+    const id = row.books.accountId;
+    quest?.remember({ account: accountHref(network, id, win), order: orderHref(id, network, win) });
+    quest?.complete("find");
   }
 
   // Rows are ranked by external revenue from unclustered payers, then by clustered revenue.
