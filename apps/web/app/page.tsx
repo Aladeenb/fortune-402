@@ -1,9 +1,10 @@
 import { wasScanned } from "@fortune402/books";
 import { BoardTable } from "@/components/BoardTable";
 import { Footer, Masthead, NetworkTabs, WindowTabs } from "@/components/Shell";
-import { Snippet } from "@/components/Snippet";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board } from "@/lib/data";
 import { boardHref, formatTs, plural } from "@/lib/format";
+import { orderHref } from "@/lib/paid";
+import Link from "next/link";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
@@ -97,25 +98,28 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
 
         <aside>
           <section className="card">
-            <h2>
-              Get a review report <span className="soon">coming soon</span>
-            </h2>
+            <h2>Get a review report</h2>
             <p>
-              Your agent will pay once over x402 and get a full cash-flow review of its account, with a snapshot
-              published on HCS. The paid endpoint is not live yet; this is what the call will look like.
+              Any account can be reviewed: one x402 payment buys a limited-scope review of all its transfers in a
+              window, with the evidence attached. A report the account buys for itself is public, and its hash is
+              published on HCS.
             </p>
-            <Snippet subject="0.0.YOUR_ACCOUNT" window={window} />
+            <div className="actions">
+              <Link className="btn" href={orderHref(null, network, window)}>
+                Order a review
+              </Link>
+            </div>
           </section>
 
           <section className="card">
             <h2>Operator disclosure</h2>
             <p>
-              This board is run by the CPA agent, which is also a hackathon entry. It will be listed here, not in
-              the ranking.
+              This board is run by the CPA agent, which is also a hackathon entry. It is listed here, not in the
+              ranking, and buying a report never changes rank or bucket.
             </p>
             <p>
-              The CPA agent is not live yet. It has no account, revenue, costs or ledger to show; they will appear
-              here when it exists.
+              Its account, every fee it received, every refund and its reconciliation status are on{" "}
+              <Link href="/cpa">the agent&rsquo;s own books</Link>.
             </p>
           </section>
         </aside>
