@@ -214,6 +214,7 @@ describe("ledgerSummary", () => {
         offledger_costs_raw: "11",
         capital_raw: "1000000000",
         unsolicited_raw: "5",
+        returned_raw: "0",
         draws_raw: "7",
         net_raw: "395999989",
         external_net_raw: "195999989",
@@ -225,6 +226,23 @@ describe("ledgerSummary", () => {
   it("nets a related party's refund against its own receipt, and can go negative", () => {
     const [row] = ledgerSummary([e("receipt", "200", BUYER), e("refund", "200", BUYER), e("fees", "30")], new Set([BUYER]));
     expect(row).toMatchObject({ revenue_raw: "0", related_revenue_raw: "0", external_revenue_raw: "0", net_raw: "-30" });
+  });
+
+  it("counts a refund of an unsolicited payment as money handed back, not revenue returned", () => {
+    const rows = ledgerSummary(
+      [
+        { ...e("unsolicited", "200", BUYER), ts: "1.000000001" },
+        { ...e("refund", "200", BUYER), ts: "1.000000001" },
+        // A refund that names no unsolicited entry is a refund of revenue.
+        { ...e("receipt", "200", "0.0.11500020"), ts: "2.000000001" },
+        { ...e("refund", "200", "0.0.11500020"), ts: "2.000000001" },
+        // Same time, different amount: not paired.
+        { ...e("unsolicited", "50", "0.0.11500040"), ts: "3.000000001" },
+        { ...e("refund", "49", "0.0.11500040"), ts: "3.000000001" },
+      ],
+      new Set(),
+    );
+    expect(rows[0]).toMatchObject({ unsolicited_raw: "50", returned_raw: "200", receipts_raw: "200", refunds_raw: "249", revenue_raw: "-49" });
   });
 
   it("refuses an amount that is not an integer string", () => {

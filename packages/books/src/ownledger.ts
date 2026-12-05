@@ -145,7 +145,13 @@ export interface LedgerSummary {
   /** Costs that never touched the account (`offledger_input`, `subsidy`). */
   offledger_costs_raw: string;
   capital_raw: string;
+  /** Unsolicited transfers kept: received minus handed back (`returned_raw`). */
   unsolicited_raw: string;
+  /**
+   * Unsolicited transfers handed back: refund entries whose `ts` names an unsolicited entry
+   * of the same amount from the same account. Not in `refunds_raw`: no revenue was returned.
+   */
+  returned_raw: string;
   draws_raw: string;
   /** Revenue minus costs minus off-ledger costs. Capital, unsolicited transfers and draws are not in it. */
   net_raw: string;
@@ -158,10 +164,19 @@ export interface LedgerSummary {
  * is counted, shown apart, and left out of `external_revenue_raw`.
  */
 export function ledgerSummary(
-  entries: ReadonlyArray<{ kind: LedgerKind; asset: AssetId; amountRaw: string; counterparty: AccountId | null }>,
+  entries: ReadonlyArray<{ kind: LedgerKind; asset: AssetId; amountRaw: string; counterparty: AccountId | null; ts?: ConsensusTs }>,
   related: ReadonlySet<AccountId>,
 ): LedgerSummary[] {
-  type Sums = Record<LedgerKind, bigint> & { related: bigint };
+  type Sums = Record<LedgerKind, bigint> & { related: bigint; returned: bigint };
+  // A refund entry's `ts` is the time of the payment it returns. When that payment was
+  // booked as unsolicited (no order for it in this database), the refund hands money back
+  // and returns no revenue.
+  const key = (e: { ts?: ConsensusTs; asset: AssetId; amountRaw: string; counterparty: AccountId | null }) =>
+    `${e.ts}|${e.asset}|${e.amountRaw}|${e.counterparty}`;
+  const unsolicited = new Map<string, number>();
+  for (const e of entries) {
+    if (e.kind === "unsolicited" && e.ts) unsolicited.set(key(e), (unsolicited.get(key(e)) ?? 0) + 1);
+  }
   const zero = (): Sums => ({
     receipt: 0n,
     refund: 0n,
@@ -173,6 +188,7 @@ export function ledgerSummary(
     offledger_input: 0n,
     subsidy: 0n,
     related: 0n,
+    returned: 0n,
   });
   const byAsset = new Map<AssetId, Sums>();
   for (const e of entries) {
@@ -181,6 +197,11 @@ export function ledgerSummary(
     if (!s) byAsset.set(e.asset, (s = zero()));
     if (s[e.kind] === undefined) throw new Error(`unknown ledger kind ${String(e.kind)}`);
     const amount = BigInt(e.amountRaw);
+    if (e.kind === "refund" && e.ts && (unsolicited.get(key(e)) ?? 0) > 0) {
+      unsolicited.set(key(e), unsolicited.get(key(e))! - 1);
+      s.returned += amount;
+      continue;
+    }
     s[e.kind] += amount;
     if (e.counterparty !== null && related.has(e.counterparty)) {
       if (e.kind === "receipt") s.related += amount;
@@ -205,7 +226,8 @@ export function ledgerSummary(
         costs_raw: costs.toString(),
         offledger_costs_raw: offledger.toString(),
         capital_raw: s.capital.toString(),
-        unsolicited_raw: s.unsolicited.toString(),
+        unsolicited_raw: (s.unsolicited - s.returned).toString(),
+        returned_raw: s.returned.toString(),
         draws_raw: s.draw.toString(),
         net_raw: (revenue - costs - offledger).toString(),
         external_net_raw: (revenue - s.related - costs - offledger).toString(),
