@@ -50,10 +50,7 @@ const cpaHref = (network: Network) => (network === "testnet" ? "/cpa" : `/cpa?ne
 const RECONCILIATION: Record<string, string> = {
   not_run: "Not run. The entries below have not been compared with the account's balance on the mirror node.",
   ok: "The entries add up to the account's balance change on the mirror node.",
-  balanced: "The entries add up to the account's balance change on the mirror node.",
-  matched: "The entries add up to the account's balance change on the mirror node.",
   mismatch: "The entries do not add up to the account's balance change on the mirror node.",
-  difference: "The entries do not add up to the account's balance change on the mirror node.",
 };
 
 /** One value of a field this page has no wording for: an amount, a time, or the value as text. */
@@ -180,9 +177,9 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
   const refundedRaw = totals.find((t) => t.kind === "refund")?.raw ?? null;
   const payerCount = new Set(entries.filter((e) => e.kind === "receipt" && e.counterparty).map((e) => e.counterparty)).size;
   const reconciledChip =
-    status === "ok" || status === "balanced" || status === "matched"
+    status === "ok"
       ? { label: "Reconciled", tone: "green" }
-      : status === "mismatch" || status === "difference"
+      : status === "mismatch"
         ? { label: "Difference", tone: "amber" }
         : status === "not_run"
           ? { label: "Not run", tone: "plain" }
