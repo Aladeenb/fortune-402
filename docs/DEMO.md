@@ -16,8 +16,9 @@ sale as related-party.
   (private: no fingerprint) and, at 1:30, open a public report made earlier instead.
 - Check `https://fortune-402.vercel.app/agent/health` says `"ok": true` and `"signer": "ok"`.
 - Browser at 1320 px wide. No terminal is needed; keep one ready only for the fallback below.
-- Open the board once in the recording browser and close the tour offer, so it does not cover
-  the first shot. Or start on `/?network=testnet&tour=1` and use two tour steps as the opening.
+- In the recording browser, open the board once and press "Skip the tips" on the notice, so no
+  tip covers a shot. The step bar under the masthead (Find, Check, Pay, Verify) stays and
+  follows the take. To show the tips instead, open `/?tips=1`: they start over.
 
 ## Script
 
@@ -33,6 +34,21 @@ sale as related-party.
 | 1:30 | Click the report's HCS fingerprint, show the message on HashScan | "If the account owner paid for it, the report is public, and its SHA-256 goes to a Hedera Consensus Service topic. Anyone can check that the report hasn't changed." |
 | 1:40 | The agent's books (`/cpa`), the new receipt at the top | "The agent is an account like the ones it ranks. Every entry in its books is published to HCS and checked against its real balance, so its own profit is as checkable as anyone's." |
 | 1:55 | Back to the board | "Fortune 402: observed x402 revenue on Hedera, with the evidence attached." |
+
+## Backup take
+
+Record the paid order first (the live take), then let a script replay the whole flow at the
+same pace, from that order and its report. It orders and pays nothing:
+
+```
+RECORD=1 BASE_URL=https://fortune-402.vercel.app \
+ORDER_URL='https://fortune-402.vercel.app/order/ord_...#secret=...' \
+REPORT_URL=https://fortune-402.vercel.app/r/rpt_... \
+  pnpm --filter web exec playwright test e2e/record.spec.ts
+```
+
+The video is written under `apps/web/test-results/`. Set `SUBJECT=0.0.x` to open a given
+account at the check step.
 
 ## If something goes wrong
 
