@@ -1,0 +1,123 @@
+import { Hono } from "hono";
+import type { Context } from "hono";
+import { encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
+import type { PaymentRequired, SettleResponse } from "@x402/core/types";
+import { canonicalJson } from "@fortune402/books";
+import { Crash, HttpError } from "./cpa";
+import type { Cpa } from "./cpa";
+import type { Requirements } from "./payment";
+
+// HTTP surface of the agent (docs/ARCHITECTURE.md section 7). Everything it returns is
+// JSON; nothing here renders user or model text as markup.
+
+/**
+ * The order secret travels in a header only: `x-order-secret` or `Authorization: Bearer`.
+ * Never in the query string, where it would end up in logs, history and referrers.
+ */
+function secretOf(c: Context): string | undefined {
+  const header = c.req.header("x-order-secret");
+  if (header) return header;
+  const auth = c.req.header("authorization");
+  if (auth?.startsWith("Bearer ")) return auth.slice("Bearer ".length);
+  return undefined;
+}
+
+/** For anything that is the purchaser's alone: never stored by a cache, never sent on as a referrer. */
+function privateResponse(c: Context): void {
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "no-referrer");
+}
+
+function paymentHeader(c: Context): string | undefined {
+  return c.req.header("payment-signature") ?? c.req.header("x-payment") ?? undefined;
+}
+
+/** The x402 v2 answer to a request that still has to be paid: status 402, the quote in a header and in the body. */
+function paymentRequired(
+  c: Context,
+  r: { requirements: Requirements; resource: string; error?: string },
+  description: string,
+) {
+  const body: PaymentRequired = {
+    x402Version: 2,
+    ...(r.error ? { error: r.error } : {}),
+    resource: { url: r.resource, description, mimeType: "application/json" },
+    accepts: [r.requirements],
+  };
+  c.header("PAYMENT-REQUIRED", encodePaymentRequiredHeader(body));
+  c.header("Cache-Control", "no-store");
+  return c.json(body, 402);
+}
+
+function settledHeader(c: Context, settled: { transaction: string; network: string } | null): void {
+  if (!settled) return;
+  // `payer` is left out on purpose: the purchaser is read from the mirror node, never from a header.
+  const res = { success: true, transaction: settled.transaction, network: settled.network } as SettleResponse;
+  c.header("PAYMENT-RESPONSE", encodePaymentResponseHeader(res));
+  c.header("Access-Control-Expose-Headers", "PAYMENT-RESPONSE");
+}
+
+export function createApp(cpa: Cpa) {
+  const app = new Hono();
+
+  app.onError((err, c) => {
+    if (/^\/(orders|reports)(\/|$)/.test(c.req.path)) privateResponse(c);
+    if (err instanceof HttpError) {
+      return c.json({ error: err.message, code: err.code, ...err.extra }, err.status as 400);
+    }
+    if (!(err instanceof Crash)) console.error("agent: request failed:", err);
+    return c.json({ error: "internal error", code: "internal" }, 500);
+  });
+
+  app.get("/health", async (c) => c.json(await cpa.health()));
+
+  app.post("/orders", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      throw new HttpError(400, "bad_json", "the body must be JSON");
+    }
+    const res = await cpa.createOrder(body);
+    privateResponse(c);
+    return c.json(res.body, res.status as 200);
+  });
+
+  app.post("/orders/:id/pay", async (c) => {
+    const res = await cpa.pay(c.req.param("id"), paymentHeader(c));
+    if (res.kind === "payment_required") return paymentRequired(c, res, "Fortune 402 limited-scope review report");
+    settledHeader(c, res.settled);
+    privateResponse(c);
+    return c.json(res.body, 202);
+  });
+
+  app.get("/orders/:id", async (c) => {
+    privateResponse(c);
+    return c.json(await cpa.getOrder(c.req.param("id"), secretOf(c)));
+  });
+
+  app.get("/reports/:id", async (c) => {
+    const { row, report } = await cpa.getReport(c.req.param("id"), secretOf(c));
+    if (row.visibility !== "public") privateResponse(c);
+    if (c.req.query("envelope") !== undefined) {
+      return c.json({ report, visibility: row.visibility, hcs: cpa.hcsOf(row) });
+    }
+    // The stored canonical form, byte for byte: hash everything but `sha256` to check it.
+    return c.body(canonicalJson(report), 200, { "content-type": "application/json; charset=utf-8" });
+  });
+
+  app.get("/lookup/:account", async (c) => {
+    const res = await cpa.lookup(c.req.query("network") ?? "testnet", c.req.param("account"), paymentHeader(c));
+    if (res.kind === "payment_required") return paymentRequired(c, res, "Fortune 402 account lookup");
+    settledHeader(c, res.settled);
+    return c.json(res.body);
+  });
+
+  app.get("/ledger", async (c) => {
+    const network = c.req.query("network") ?? "testnet";
+    cpa.networkConfig(network);
+    return c.json(await cpa.ledger(network as "testnet" | "mainnet"));
+  });
+
+  return app;
+}
