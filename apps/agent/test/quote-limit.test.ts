@@ -3,7 +3,7 @@ import { clientKey, createApp } from "../src/app";
 import type { Cpa } from "../src/cpa";
 
 // One caller must not be able to fill the global unpaid-order cap with quotes it never pays.
-function appWith(limit: { max: number; windowMs: number; trustProxy: boolean; now?: () => number }) {
+function appWith(limit: { max: number; windowMs: number; trustProxy: boolean; proxySecret?: string; now?: () => number }) {
   let created = 0;
   const cpa = {
     createOrder: async () => ({ status: 200, body: { order_id: `ord_${++created}` } }),
@@ -67,5 +67,28 @@ describe("per-client quote limit", () => {
   it("reads an IPv4-mapped address as IPv4", () => {
     expect(clientKey("::ffff:198.51.100.7")).toBe("198.51.100.7");
     expect(clientKey("2001:0db8:0001:0002:0000:0000:0000:0001")).toBe(clientKey("2001:db8:1:2::1"));
+  });
+
+  it("believes the caller our website names only with the shared secret", async () => {
+    const secret = "s".repeat(40);
+    const { app } = appWith({ max: 1, windowMs: 60_000, trustProxy: true, proxySecret: secret });
+    const via = (client: string, given: string) =>
+      app.request("/orders", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.9",
+          "x-f402-client": client,
+          "x-f402-proxy-secret": given,
+        },
+        body: "{}",
+      });
+    // With the secret, two callers behind the same proxy address are counted apart.
+    expect((await via("198.51.100.7", secret)).status).toBe(200);
+    expect((await via("198.51.100.8", secret)).status).toBe(200);
+    expect((await via("198.51.100.7", secret)).status).toBe(429);
+    // Without it the header is ignored and the proxy address is the caller.
+    expect((await via("198.51.100.50", "wrong")).status).toBe(200);
+    expect((await via("198.51.100.51", "wrong")).status).toBe(429);
   });
 });
