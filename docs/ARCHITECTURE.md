@@ -262,7 +262,8 @@ Endpoints on `apps/agent`:
 | `GET /orders/{id}` | No, needs the order secret | Order state, and the report URL once it is delivered. |
 | `GET /reports/{id}` | No | The stored report. A private report also needs the order secret. |
 | `GET /lookup/{account}` | x402 (P1) | About 0.1 HBAR for one account's observed cash flow and links as JSON. Made for another agent to call before it pays a seller. No job, no LLM, no HCS write. |
-| `GET /health` | No | Liveness, watermark, balance band. |
+| `GET /ledger` | No | The CPA's own books for one network: every entry with its HCS message, a summary per asset, and the reconciliation against the account's balance (section 10). |
+| `GET /health` | No | Liveness, watermark, and the state of the ledger reconciliation. |
 
 **Who can buy a report about whom.** Anyone can order a report on any account, because the data is public. What happens to it depends on who paid:
 
@@ -289,7 +290,7 @@ EXPIRED   (transaction never appeared: back to QUOTED)
 - Before settling, the agent decodes the client's signed transfer, checks its amount, asset and recipient against the order, and stores its transaction ID on the order row as `PAYING`. Only then is the facilitator asked to settle.
 - On start-up the agent resumes every order in `PAID`, `BUILDING` or `PUBLISHING`. For each order left in `PAYING` it looks the stored transaction ID up on the mirror node: found and successful means `PAID`; not found once the transaction's validity window has passed means back to `QUOTED`. A reconciler repeats this every minute, so a slow mirror node leaves an order in `PAYING` instead of failing it.
 - Calling `pay` on an order that is already paid returns its status and report URL with no new charge.
-- A job that cannot finish within 10 minutes of payment moves to `REFUND_DUE`. The signer builds the refund with a fixed transaction ID; the ID is stored and the order becomes `REFUNDING`; only then is it submitted. After a crash the stored ID is looked up: successful means `REFUNDED`, never appeared means it is sent again under a new ID. A refund cannot go out twice.
+- A job that cannot finish within 10 minutes of payment moves to `REFUND_DUE`. The signer builds the refund with a fixed transaction ID; the ID is stored and the order becomes `REFUNDING`; only then is it submitted. After a crash the stored ID is looked up: successful means `REFUNDED`, never appeared means it is sent again under a new ID. A refund cannot go out twice. This path was run on Hedera testnet on Dec 5: a paid job that could not publish was refunded once, in full, and asking the signer again returned the same transaction.
 - The price is fixed when the order is created. A later price change affects new orders only.
 - Crash tests cover the moment just before and just after each outside call: settle, HCS submit, refund.
 
@@ -322,7 +323,7 @@ The order row is locked while this runs, so the same payment header sent twice a
 
 **Claims.** A profile claim (a display name on the board) is accepted only when the purchaser is the subject and the debit was a direct transfer signed by that account (`is_approval` is false). A payment that came through an executor contract has `is_approval: true`; it pays for a report but cannot claim a profile. Paying for a report proves control of the paying account and nothing else. Repository and website links are stored as self-declared text and labelled that way.
 
-**Buyer script.** Many sellers only receive payments and have no x402 client wired to the earning account. The repo ships a small script that takes an account ID and key from the environment, orders a report and pays for it. It is tested on a machine that has never seen the repo.
+**Buyer script.** Many sellers only receive payments and have no x402 client wired to the earning account. The repo ships a small script that takes an account ID and key from the environment, orders a report and pays for it. It is tested on a machine that has never seen the repo. Before it orders anything it asks the mirror node whether the paying account has a key: an account created by a transfer, as a faucet does, has none until it signs one transaction of its own, and the facilitator rejects its payment as a bad signature. The script says so and stops before any money moves. With `--order` and the order secret in `ORDER_SECRET` it pays an order that already exists, such as one quoted on the website, instead of creating its own.
 
 ## 9. Report builder and the LLM boundary
 
@@ -369,15 +370,20 @@ Ledger topic, one message per entry in the CPA's own books:
  "usd":"0.10","ts":"…","counterparty":"0.0.x","order":"…"}
 ```
 
-`kind` is one of `receipt`, `refund`, `input`, `fees`, `capital`, `draw`, `unsolicited`, and, for costs that never touched the account, `offledger_input` and `subsidy`.
+`kind` is one of `receipt`, `refund`, `input`, `fees`, `capital`, `draw`, `unsolicited`, and, for costs that never touched the account, `offledger_input` and `subsidy`. A `fees` message also carries `since`, the cutoff of the fees entry before it.
 
-- `capital` is the seed we put in. It is the first ledger entry, it is never revenue, and we do not top up again. `draw` is money a person moves out above the operating balance.
-- `unsolicited` is anything sent to the account outside an order. It is not revenue.
-- `fees` is one entry per hour summing the network fees the account paid up to a stated cutoff. Publishing a message costs a fee too; that fee falls into the next hour's entry, so the books never chase their own tail.
-- `input` is a cost the account paid on the ledger. `offledger_input` (for example inference billed to a card) and `subsidy` (for example hosting) are costs that never moved the account's balance. They are listed so the books are complete, and they are left out of the reconciliation.
-- A refund is its own kind so that it is never read as money returning to a payer.
+The agent does not write these entries from memory alone. Every few minutes (`LEDGER_RECONCILE_SECONDS`, default 180) and once at start it reads the CPA account's own transactions back from the mirror node and books every one that moved the balance, exactly once, keyed on `(network, consensus_ts)`. A receipt or refund the agent booked while serving an order is recognised and not booked again.
+
+- `capital` is the seed we put in: the transfer that created the account, and any later transfer from an account listed in `CPA_<NET>_CAPITAL_ACCOUNTS`. It is never revenue. On a ledger started with the account it is the first entry. `draw` is a transfer out to one of the operator's accounts (`CPA_<NET>_OWNER_ACCOUNTS`).
+- `receipt` is a settlement matched to a paid order or a paid lookup, and nothing else.
+- `unsolicited` is anything else that credits the account, including a payment that settled outside an order. It is not revenue.
+- `refund` is a transfer out that the signer made for a paid order: it carries the signer's memo naming the payment, and its recipient, asset and amount must equal the order's. A second transfer for the same payment is not a refund. A refund is its own kind so that it is never read as money returning to a payer; its `ts` is the payment's consensus timestamp.
+- `fees` sums the network fees the account itself paid, at most one entry per UTC hour. Its `ts` is the cutoff and its `since` is the previous cutoff: the entry covers every fee after `since` up to and including `ts`. The cutoff is the last balance snapshot the mirror node holds inside the hour, so the books can be checked against a balance at exactly that point. A fee paid after the cutoff, which includes the fee for publishing the entry itself, falls into a later entry. An hour with nothing to book gets no entry. So that the books do not write an entry every hour about their own last message, fees are booked once another entry falls inside the period or the oldest unbooked fee is a day old; until then `/ledger` shows them as `pending_fees`.
+- `input` is a cost the account paid on the ledger through the signer's pay-input operation. `offledger_input` (for example inference billed to a card) and `subsidy` (for example hosting) are costs that never moved the account's balance. They are listed so the books are complete, and they are left out of the reconciliation.
+- Any other transfer out is not booked under a made-up kind. It is listed under `reconciliation.unexplained` on `/ledger` with its transaction, and the reconciliation reads `mismatch` until a person explains it.
+- An entry whose counterparty is one of our own accounts (`CPA_<NET>_RELATED_ACCOUNTS`, such as a test buyer) is marked `related_party`. The summary on `/ledger` gives revenue with and without those entries.
 - A wrong report is corrected by publishing a new one whose `supersedes` names the old one. Nothing is edited.
-- Reconciliation is per asset, at a fixed consensus cutoff: the on-ledger entries up to the cutoff must equal the account's balance change on the mirror node. A difference raises an alert and shows on the `/cpa` page.
+- Reconciliation is per asset, at a fixed consensus cutoff: the on-ledger entries that moved the balance up to the cutoff must add up to the balance the mirror node holds for the account at the cutoff. The mirror node answers a balance question from snapshots taken about every 15 minutes, so the cutoff is always a snapshot timestamp, where the answer is exact. `/ledger` reports the cutoff, the booked and held amounts per asset, their difference, and the mirror-node URL the balance came from, so anyone can repeat the check. A difference shows on the `/cpa` page.
 
 ## 11. Signer boundary
 

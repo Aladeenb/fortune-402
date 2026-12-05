@@ -16,6 +16,15 @@ export interface NetworkConfig {
   facilitatorUrl: string;
   /** The facilitator's fee payer: it pays the network fee and appears in the transaction id. */
   feePayer: AccountId;
+  /**
+   * Accounts whose transfers in are capital we put in ourselves, on top of the funding
+   * that created the account. Empty by default: we do not top up.
+   */
+  capitalAccounts: AccountId[];
+  /** Accounts of the people who run the CPA. A transfer out to one of them is an owner draw. */
+  ownerAccounts: AccountId[];
+  /** Our own accounts, such as a test buyer. Revenue from them is shown apart from external revenue. */
+  relatedAccounts: AccountId[];
 }
 
 export interface AgentConfig {
@@ -40,6 +49,8 @@ export interface AgentConfig {
   confirmDelayMs: number;
   /** Set to switch the note writer on. Absent: reports ship without a note. */
   noteApiKey: string | null;
+  /** How often the ledger is read back from the mirror node and reconciled. */
+  ledgerReconcileMs: number;
 }
 
 export const FACILITATOR_URLS: Record<Network, string> = {
@@ -59,6 +70,23 @@ function intString(env: NodeJS.ProcessEnv, name: string, fallback: string): stri
 function entityId(env: NodeJS.ProcessEnv, name: string, fallback?: string): string | undefined {
   const v = env[name]?.trim() || fallback;
   if (v !== undefined && !ID.test(v)) throw new Error(`${name} must look like 0.0.1234, got "${v}"`);
+  return v;
+}
+
+function idList(env: NodeJS.ProcessEnv, name: string): string[] {
+  const list = (env[name] ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  for (const v of list) if (!ID.test(v)) throw new Error(`${name} must be a comma-separated list of ids like 0.0.1234, got "${v}"`);
+  return [...new Set(list)];
+}
+
+function seconds(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const v = Number(raw);
+  if (!Number.isInteger(v) || v < min) throw new Error(`${name} must be a whole number of seconds, at least ${min}, got "${raw}"`);
   return v;
 }
 
@@ -84,6 +112,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
       lookupPriceRaw: intString(env, `LOOKUP_PRICE_${NET}_RAW`, "10000000"),
       facilitatorUrl: (env[`FACILITATOR_${NET}_URL`]?.trim() || FACILITATOR_URLS[network]).replace(/\/+$/, ""),
       feePayer,
+      capitalAccounts: idList(env, `CPA_${NET}_CAPITAL_ACCOUNTS`),
+      ownerAccounts: idList(env, `CPA_${NET}_OWNER_ACCOUNTS`),
+      relatedAccounts: idList(env, `CPA_${NET}_RELATED_ACCOUNTS`),
     };
   }
   const port = Number(env.AGENT_PORT ?? 8787);
@@ -94,7 +125,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
     signerToken: env.SIGNER_TOKEN ?? "",
     networks,
     orderTtlMs: 15 * 60_000,
-    jobDeadlineMs: 10 * 60_000,
+    // Ten minutes. The override is for testing the refund path and nothing else.
+    jobDeadlineMs: seconds(env, "JOB_DEADLINE_SECONDS", 600, 5) * 1000,
     maxUnpaidOrders: 20,
     maxQueuedJobs: 10,
     jobConcurrency: 2,
@@ -104,5 +136,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
     confirmAttempts: 8,
     confirmDelayMs: 1500,
     noteApiKey: env.NOTE_LLM_API_KEY?.trim() || null,
+    ledgerReconcileMs: seconds(env, "LEDGER_RECONCILE_SECONDS", 180, 10) * 1000,
   };
 }
