@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { verifyReport } from "@fortune402/books";
 import type { Link as HardLink, Network, Report } from "@fortune402/shared";
 import { formatCount, formatShortTs, formatTs, hashscanAccount, hashscanTx, moneyParts, plural } from "@/lib/format";
+import { graphFromReport } from "@/lib/graph-input";
 import { CLUSTER_NOTE, linkLabel, linkSentence } from "@/lib/labels";
 import {
   PUBLIC_SITE,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/paid";
 import { AmountText } from "./Amount";
 import { CopyButton } from "./CopyButton";
+import { EvidenceGraph } from "./EvidenceGraph";
 import { Ext } from "./Ext";
 import { Units } from "./Units";
 
@@ -351,6 +353,8 @@ export function ReportView({ report, visibility, hcs }: Props) {
           Indicators and clusters are descriptive and never move revenue.
         </p>
       </div>
+
+      <EvidenceGraph input={graphFromReport(report)} network={net} linkCenter />
 
       <h2 className="section">Counterparties</h2>
       {counterparties.length === 0 ? (

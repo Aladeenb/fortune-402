@@ -1,0 +1,357 @@
+/* The evidence graph (components/EvidenceGraph.tsx).
+   Same tokens and motion rules as globals.css (docs/DESIGN.md). One colour per meaning, as in
+   the tables: red is a hard link, amber is an indicator, ink is a payer and its payment.
+   Colour never stands alone: a hard link is a solid heavy line, an indicator a thin or
+   dashed one, an account that did not pay is a square. */
+
+.card.eg {
+  /* The two drawings are chosen by the width of this card, not of the screen, so the graph
+     also fits when the account view opens in the phone drawer. */
+  container-type: inline-size;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  /* A label is measured by character count. If one runs long it is cut at the card's edge
+     and the page never scrolls sideways. */
+  overflow: hidden;
+}
+
+.eg-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.eg-wide {
+  display: none;
+}
+
+.eg-narrow {
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+@container (min-width: 820px) {
+  .eg-wide {
+    display: block;
+  }
+
+  .eg-narrow {
+    display: none;
+  }
+}
+
+/* Payments: a wedge, widest at the payer. Lighter than ink so the evidence reads first. */
+.eg-pay path {
+  fill: #5d5b55;
+  fill: color-mix(in srgb, var(--ink) 68%, var(--card));
+}
+
+/* Lines */
+.eg-stroke {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eg-hitline {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10px;
+}
+
+.eg-tone-hard .eg-stroke {
+  stroke: var(--red);
+  stroke-width: 1.9px;
+}
+
+.eg-tone-hard .eg-head {
+  fill: var(--red);
+}
+
+.eg-tone-cluster .eg-stroke {
+  stroke: var(--amber);
+  stroke-width: 1.1px;
+}
+
+.eg-tone-cluster .eg-head {
+  fill: var(--amber);
+}
+
+.eg-tone-muted .eg-stroke {
+  stroke: var(--muted);
+  stroke-width: 1px;
+  stroke-dasharray: 1.5 3;
+}
+
+.eg-tone-muted .eg-head {
+  fill: var(--muted);
+}
+
+/* Money that went back: an indicator, so thinner than a hard link and dashed. */
+.eg-tone-flow .eg-stroke {
+  stroke: var(--amber);
+  stroke-width: 1.4px;
+  stroke-dasharray: 5 3;
+}
+
+.eg-tone-flow .eg-head {
+  fill: var(--amber);
+}
+
+.eg-return.eg-tone-muted .eg-stroke,
+.eg-via.eg-tone-muted .eg-stroke {
+  stroke-dasharray: 5 3;
+}
+
+/* Nodes */
+.eg-center {
+  fill: var(--ink);
+}
+
+/* The double rule of the masthead, as a ring. */
+.eg-center-ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1px;
+}
+
+.eg-payer {
+  stroke: var(--card);
+  stroke-width: 1.5px;
+}
+
+.eg-fill-ink {
+  fill: var(--ink);
+}
+
+.eg-fill-hard {
+  fill: var(--red);
+}
+
+.eg-fill-cluster,
+.eg-fill-flow {
+  fill: var(--amber);
+}
+
+.eg-fill-muted {
+  fill: var(--muted);
+}
+
+.eg-single {
+  fill: none;
+  stroke: var(--amber);
+  stroke-width: 1.3px;
+}
+
+.eg-ancestor {
+  fill: var(--card);
+  stroke-width: 1.7px;
+}
+
+.eg-stroke-hard {
+  stroke: var(--red);
+}
+
+.eg-stroke-cluster,
+.eg-stroke-flow {
+  stroke: var(--amber);
+}
+
+.eg-stroke-muted,
+.eg-stroke-ink {
+  stroke: var(--muted);
+}
+
+.eg-via {
+  fill: var(--amber);
+}
+
+.eg-more {
+  fill: var(--card);
+  stroke: var(--ink);
+  stroke-width: 1.2px;
+  stroke-dasharray: 3 2.5;
+}
+
+.eg-count {
+  font: 700 9.5px/1 var(--mono);
+  fill: var(--card);
+  font-variant-numeric: tabular-nums;
+}
+
+.eg-count-more {
+  fill: var(--ink);
+}
+
+.eg-hull {
+  fill: var(--amber);
+  fill-opacity: 0.09;
+  stroke: none;
+}
+
+.eg-hit {
+  fill: transparent;
+}
+
+/* Labels. The halo is the card colour, so a label stays readable where a line runs under it. */
+.eg-label,
+.eg-edge-label {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+
+.eg-label {
+  font: 11.5px/1 var(--mono);
+  fill: var(--ink);
+}
+
+.eg-narrow .eg-label {
+  font-size: 10.5px;
+}
+
+.eg-id {
+  font-weight: 600;
+}
+
+.eg-id-center {
+  font-weight: 700;
+}
+
+.eg-amount {
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.eg-why,
+.eg-what {
+  font-family: var(--sans);
+}
+
+.eg-what {
+  fill: var(--muted);
+}
+
+.eg-what:first-child {
+  fill: var(--ink);
+  font-weight: 600;
+}
+
+.eg-text-hard {
+  fill: var(--red);
+}
+
+.eg-text-cluster,
+.eg-text-flow {
+  fill: var(--amber);
+}
+
+.eg-text-muted {
+  fill: var(--muted);
+}
+
+.eg-edge-label {
+  font: 600 11px/1 var(--sans);
+  stroke-width: 4px;
+}
+
+.eg-narrow .eg-edge-label {
+  font-size: 10px;
+}
+
+/* A label with no room of its own shows when its node is pointed at or focused. */
+.eg-quiet {
+  opacity: 0;
+  pointer-events: none;
+  stroke-width: 7px;
+  transition: opacity var(--hover) ease;
+}
+
+.eg-node:hover .eg-quiet,
+.eg-node:focus-visible .eg-quiet {
+  opacity: 1;
+}
+
+.eg-node {
+  text-decoration: none;
+}
+
+a.eg-node {
+  cursor: pointer;
+}
+
+/* The focus ring is drawn round the node itself; an outline round a whole label is too loose. */
+.eg-focus {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2px;
+  opacity: 0;
+}
+
+a.eg-node:focus-visible {
+  outline: none;
+}
+
+a.eg-node:focus-visible .eg-focus {
+  opacity: 1;
+}
+
+a.eg-node:focus-visible .eg-id {
+  text-decoration: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.eg-node:hover .eg-id {
+    text-decoration: underline;
+  }
+}
+
+/* Legend and caption */
+.eg-legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 7px 24px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.eg-legend li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+}
+
+.eg-glyph {
+  display: block;
+  flex: none;
+}
+
+.eg figcaption {
+  margin: 12px 0 0;
+  max-width: 96ch;
+}
+
+@media print {
+  .card.eg {
+    break-inside: avoid;
+  }
+
+  /* The cluster tint and the node fills are the meaning; print them as drawn. */
+  .eg-svg,
+  .eg-glyph {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .eg-quiet {
+    display: none;
+  }
+}

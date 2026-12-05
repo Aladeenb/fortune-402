@@ -15,10 +15,12 @@ import {
   twoWaySaysNotEnough,
   twoWaySentence,
 } from "@/lib/labels";
+import { graphFromAccount } from "@/lib/graph-input";
 import { orderHref, reportHref } from "@/lib/paid";
 
 type HardLink = Link;
 import { Amount, AmountText, Count } from "./Amount";
+import { EvidenceGraph } from "./EvidenceGraph";
 import { Ext } from "./Ext";
 
 /** Longer payer lists are cut here; the page says so under the table. */
@@ -274,6 +276,8 @@ export function AccountDetail({ view }: { view: AccountView }) {
           </p>
         </>
       )}
+
+      <EvidenceGraph input={graphFromAccount(view)} network={network} window={view.window} />
 
       <h2 className="section">Counterparties</h2>
       {counterparties.length === 0 ? (
