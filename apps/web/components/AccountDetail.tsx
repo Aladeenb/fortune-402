@@ -1,4 +1,5 @@
 import NextLink from "next/link";
+import { ShowMore } from "./ShowMore";
 import type { FlowSide } from "@fortune402/books";
 import type { Link } from "@fortune402/shared";
 import type { AccountView, Money } from "@/lib/data";
@@ -29,6 +30,8 @@ type HardLink = Link;
 
 /** Longer payer lists are cut here; the page says so under the table. */
 const COUNTERPARTY_LIMIT = 100;
+/** Rows shown before "Show all": a long table hides the rest of the page on a phone. */
+const FOLDED_ROWS = 10;
 
 /** The body of the account view. Used by the account page and by the phone drawer. */
 export function AccountDetail({ view }: { view: AccountView }) {
@@ -366,6 +369,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
           <p>No payers in this window.</p>
         </div>
       ) : (
+        <ShowMore total={shown.length} limit={FOLDED_ROWS} noun="payers">
         <div className="table-wrap">
         <table className="stack">
           <thead>
@@ -381,7 +385,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
           </thead>
           <tbody>
             {shown.map((c, i) => (
-              <tr key={c.payer}>
+              <tr key={c.payer} className={i >= FOLDED_ROWS ? "more" : undefined}>
                 <td className="l skip">{formatCount(i + 1)}</td>
                 <td className="l head">
                   <strong dir="auto">
@@ -419,6 +423,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
                   ) : (
                     <span className="chip green">Clean</span>
                   )}
+                  {c.cluster && " "}
                   {c.cluster && (
                     <Ext
                       href={
@@ -461,6 +466,7 @@ export function AccountDetail({ view }: { view: AccountView }) {
           </tbody>
         </table>
         </div>
+        </ShowMore>
       )}
       {counterparties.length > shown.length && (
         <p className="note">

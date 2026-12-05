@@ -2035,3 +2035,14 @@ table.board .agent-row {
     opacity: 1;
   }
 }
+
+/* A folded table: the rows past the first few wait behind "Show all". */
+.show-more[data-open="false"] tr.more {
+  display: none !important;
+}
+
+.show-more-bar {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
