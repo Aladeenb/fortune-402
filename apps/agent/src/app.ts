@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
@@ -63,6 +64,11 @@ export interface QuoteLimit {
   windowMs: number;
   /** True when a proxy we run sits in front and appends the caller's address to `x-forwarded-for`. */
   trustProxy: boolean;
+  /**
+   * Shared with our own website, which forwards requests to the agent. A request carrying
+   * it in `x-f402-proxy-secret` may name the real caller in `x-f402-client`.
+   */
+  proxySecret?: string;
   now?: () => number;
 }
 
@@ -70,7 +76,15 @@ const DEFAULT_QUOTE_LIMIT: QuoteLimit = {
   max: 5,
   windowMs: 10 * 60_000,
   trustProxy: process.env.TRUST_PROXY === "1",
+  proxySecret: (process.env.AGENT_PROXY_SECRET ?? "").length >= 32 ? process.env.AGENT_PROXY_SECRET : undefined,
 };
+
+function sameSecret(given: string | undefined, expected: string): boolean {
+  if (!given) return false;
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+}
 
 /**
  * One key per caller. An IPv4-mapped address is read as IPv4, and an IPv6 address is cut to
@@ -87,7 +101,11 @@ export function clientKey(address: string): string {
   return full.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
-function clientOf(c: Context, trustProxy: boolean): string {
+function clientOf(c: Context, trustProxy: boolean, proxySecret?: string): string {
+  if (proxySecret && sameSecret(c.req.header("x-f402-proxy-secret"), proxySecret)) {
+    const named = c.req.header("x-f402-client")?.trim();
+    if (named) return clientKey(named);
+  }
   if (trustProxy) {
     // The last entry is the one our own proxy added; earlier ones are whatever the caller sent.
     const last = c.req.header("x-forwarded-for")?.split(",").pop()?.trim();
@@ -145,7 +163,7 @@ export function createApp(cpa: Cpa, quoteLimit: QuoteLimit = DEFAULT_QUOTE_LIMIT
     } catch {
       throw new HttpError(400, "bad_json", "the body must be JSON");
     }
-    if (!takeQuoteSlot(clientOf(c, quoteLimit.trustProxy))) {
+    if (!takeQuoteSlot(clientOf(c, quoteLimit.trustProxy, quoteLimit.proxySecret))) {
       throw new HttpError(429, "too_many_quotes", "too many quotes from this address; pay or wait for one to expire");
     }
     const res = await cpa.createOrder(body);
