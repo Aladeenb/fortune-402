@@ -125,7 +125,11 @@ export function windowStarts(
   };
 }
 
-function buildWindow(
+/**
+ * Books, links, clusters and counterparties for every account in one window. The board
+ * and the paid report both go through here, so they cannot disagree.
+ */
+export function buildWindow(
   network: Network,
   payments: readonly Payment[],
   provenance: readonly AccountProvenance[],
