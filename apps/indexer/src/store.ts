@@ -187,18 +187,15 @@ export async function upsertRecords(
 
   // Remove payment legs this facilitator's reading no longer produces (a rule change, or
   // a record that turned out not to be a payment), then write the current ones.
-  for (const [ts, legs] of legsByTs) {
-    await db
-      .delete(payments)
-      .where(
-        and(
-          eq(payments.network, network),
-          eq(payments.consensusTs, ts),
-          eq(payments.feePayer, feePayer),
-          gte(payments.leg, legs),
-        ),
-      );
-  }
+  // One statement for the whole page: a round trip per record is slow on a remote database.
+  const stale = sql.join(
+    [...legsByTs].map(([ts, legs]) => sql`(${ts}::text, ${legs}::int)`),
+    sql`, `,
+  );
+  await db.execute(sql`
+    DELETE FROM payments p USING (VALUES ${stale}) AS v(consensus_ts, legs)
+    WHERE p.network = ${network} AND p.fee_payer = ${feePayer}
+      AND p.consensus_ts = v.consensus_ts AND p.leg >= v.legs`);
   if (paymentRows.length > 0) {
     await db
       .insert(payments)
