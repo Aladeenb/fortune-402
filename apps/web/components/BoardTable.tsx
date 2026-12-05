@@ -184,10 +184,18 @@ export function BoardTable({ network, window: win, rows }: Props) {
                         row,
                         "agent",
                         <>
-                          <strong dir="auto" title={name ?? undefined}>
-                            {name ?? "unclaimed"}
-                          </strong>
-                          <span className="id">{books.accountId}</span>
+                          {/* An account with no claimed name is known by its id; a bold "unclaimed"
+                              on every row said nothing and hid the one thing that tells rows apart. */}
+                          {name ? (
+                            <>
+                              <strong dir="auto" title={name}>
+                                {name}
+                              </strong>
+                              <span className="id">{books.accountId}</span>
+                            </>
+                          ) : (
+                            <strong className="acct">{books.accountId}</strong>
+                          )}
                         </>,
                       )}
                       <span className="id">
@@ -207,6 +215,17 @@ export function BoardTable({ network, window: win, rows }: Props) {
                             </span>
                           ))}
                           clustered
+                        </span>
+                      )}
+                      {/* The related-party column does not fit a phone; what it says still must. */}
+                      {!isZero(related) && (
+                        <span className="sub-line aside narrow-only" title="Paid by related parties or self-tests. Not counted above.">
+                          {moneyParts(network, related).map((part, n) => (
+                            <span key={part.key}>
+                              <span className="amt">{n > 0 ? `+ ${part.text}` : part.text}</span>{" "}
+                            </span>
+                          ))}
+                          set aside
                         </span>
                       )}
                     </td>
@@ -273,7 +292,7 @@ export function BoardTable({ network, window: win, rows }: Props) {
                 <Drawer.Content className="drawer-content">
                   <div className="drawer-head">
                     <Drawer.Title className="drawer-title" dir="auto">
-                      {selectedName ?? "unclaimed"}
+                      {selectedName ?? selected.books.accountId}
                     </Drawer.Title>
                     <Drawer.Description className="drawer-sub">
                       {network} ·{" "}

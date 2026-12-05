@@ -67,7 +67,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
         <Ext href={hashscanAccount(network, books.accountId)} className="mono">
           {books.accountId} ↗
         </Ext>{" "}
-        · <span dir="auto">{cleanName(view.name) ?? "unclaimed"}</span> ·{" "}
+        · <span dir="auto">{cleanName(view.name) ?? "no name claimed"}</span> ·{" "}
         {publicReport ? <Link href={reportHref(publicReport.id)}>reviewed</Link> : view.reviewed ? "reviewed" : "unreviewed"}{" "}
         · window {formatTs(books.windowStart)} to {formatTs(books.windowEnd)}
       </Masthead>

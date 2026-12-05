@@ -264,6 +264,17 @@ td.l {
   color: var(--muted);
 }
 
+/* Money set aside, under the external figure on a phone where its own column does not fit. */
+.sub-line.aside {
+  color: var(--aside);
+}
+
+/* An account with no claimed name is shown by its id, in the figure face. */
+.acct {
+  font: 500 14.5px/1.3 var(--mono);
+  letter-spacing: -0.01em;
+}
+
 /* The amount stays whole; the word after it may drop to the next line on a phone. */
 .sub-line .amt {
   white-space: nowrap;
@@ -979,7 +990,9 @@ h2.section {
   /* Wide enough for an account id on one line. If a huge figure needs the room, the table
      scrolls sideways rather than squeezing the name to one letter a line. */
   .agent {
-    min-height: 40px;
+    /* A 40 px tap target without the empty line a min-height leaves under a one-line id. */
+    padding: 8px 0;
+    margin: -8px 0;
     min-width: 7em;
     max-width: none;
   }
