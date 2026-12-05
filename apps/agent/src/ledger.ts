@@ -126,6 +126,8 @@ export interface EntryView {
   asset: string;
   amount_raw: string;
   counterparty: string | null;
+  /** For a refund: the time of the payment it returns. */
+  ts: string;
   event_ts: string | null;
 }
 
@@ -420,6 +422,43 @@ export class OwnLedger {
       return { kind: "refund", entryN: n, needsReview: false, note: null };
     }
 
+    // A refund the signer made for a payment whose order this database does not hold (it was
+    // taken by another instance of the agent, or its database was lost). Only the signer can
+    // send a transfer the account pays for, and it refunds only a payment it has checked on
+    // the mirror node, so its memo names a real payment. The credit at that time must then
+    // be exactly this amount and asset, from the account the refund goes to.
+    if (!order && memoTs && m.selfPaid && m.counterparty !== null) {
+      const [paid] = await rows<{ entry_n: unknown }>(
+        t,
+        sql`SELECT entry_n FROM account_moves WHERE network = ${network} AND consensus_ts = ${memoTs}
+              AND part = 'in' AND asset = ${m.asset} AND amount_raw = ${m.amountRaw}
+              AND counterparty = ${m.counterparty} AND entry_n IS NOT NULL`,
+      );
+      if (paid) {
+        const n = await bookEntry(t, now, {
+          network,
+          kind: "refund",
+          asset: m.asset,
+          amountRaw: m.amountRaw,
+          ts: memoTs,
+          counterparty: m.counterparty,
+          orderId: null,
+          idemKey: `refund:${network}:${memoTs}`,
+          eventTs: m.consensusTs,
+          txId: m.txId,
+        });
+        const other = await rows<{ x: number }>(
+          t,
+          sql`SELECT 1 AS x FROM account_moves WHERE network = ${network} AND entry_n = ${n} AND part = 'out'
+              AND consensus_ts <> ${m.consensusTs}`,
+        );
+        if (other.length > 0) return unexplained(`the payment at ${memoTs} was already refunded by another transfer`);
+        await t.execute(sql`UPDATE ledger_entries SET event_ts = coalesce(event_ts, ${m.consensusTs}),
+          tx_id = coalesce(tx_id, ${m.txId}) WHERE network = ${network} AND n = ${n}`);
+        return { kind: "refund", entryN: n, needsReview: false, note: null };
+      }
+    }
+
     // A payment the signer made to an allowlisted provider: it writes this memo, and only
     // the signer can send a transfer the account pays for.
     const input = m.selfPaid && m.counterparty !== null && /^f402 input \S/.test(m.memo);
@@ -641,7 +680,7 @@ export class OwnLedger {
 
     const related = new Set(cfg.relatedAccounts);
     const summary = ledgerSummary(
-      entries.map((e) => ({ kind: e.kind, asset: e.asset, amountRaw: e.amount_raw, counterparty: e.counterparty })),
+      entries.map((e) => ({ kind: e.kind, asset: e.asset, amountRaw: e.amount_raw, counterparty: e.counterparty, ts: e.ts })),
       related,
     ).map((row) => ({ ...row, pending_fees_raw: row.asset === HBAR ? pendingFees.toString() : "0" }));
 

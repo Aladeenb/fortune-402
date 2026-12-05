@@ -6,18 +6,21 @@ The look comes from the wireframes in `docs/images/`: a financial newspaper. The
 
 | Token | Value | Use |
 |---|---|---|
-| `--paper` | `#f6f1e6` | Page background |
-| `--card` | `#fffdf7` | Tables and cards |
-| `--ink` | `#17150f` | Text, heavy rules |
-| `--muted` | `#6b6557` | Secondary text, column heads |
-| `--rule` | `#cfc6b2` | Hairlines |
-| `--red` | `#a8281d` | Masthead accent, related-party figures |
-| `--green` | `#1d6b45` | External revenue |
-| `--amber` | `#8a5a00` | Indicators |
+| `--paper` | `#faf8f3` | Page background |
+| `--card` | `#ffffff` | Tables and cards |
+| `--soft` | `#f3f0e8` | Quiet fills: table heads, chips, hover |
+| `--ink` | `#14130f` | Text, heavy rules |
+| `--muted` | `#6b6658` | Secondary text, column heads |
+| `--rule` | `#ddd8cc` | Hairlines |
+| `--aside` | `#c2410c` | Masthead accent, related-party figures (money set aside) |
+| `--ext` | `#1f4e8c` | External revenue |
+| `--amber` | `#92600a` | Indicators |
 
-- Masthead and headings: Georgia or another serif, bold. Body: system sans. Account IDs, column heads and chips: system monospace.
+Blue and vermilion replace the first green and red: about one man in twelve cannot tell green from red, and those two colours carry the board's main distinction. Every colour passes WCAG AA on the card and on the paper.
+
+- Masthead and headings: Newsreader, bold. Body: IBM Plex Sans. Account IDs, column heads, chips and figures: IBM Plex Mono. All three are loaded with `next/font` and served from this site.
 - Every column of numbers uses `font-variant-numeric: tabular-nums` and is right-aligned.
-- One accent colour per meaning. Red never means "bad team"; it marks money that was set aside.
+- One accent colour per meaning. Vermilion never means "bad team"; it marks money that was set aside.
 - Wording is neutral: "related-party or self-test", "no link found", "not enough history".
 - The page must read well at 375 px wide. On a phone the table keeps rank, agent, external revenue and payers; the rest moves to the account page.
 
