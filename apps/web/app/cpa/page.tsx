@@ -16,6 +16,7 @@ import {
   exactAmount,
   groupNet,
   hashscanTopic,
+  hashscanUrl,
   int,
   kindInfo,
   ledgerEntry,
@@ -31,6 +32,8 @@ import {
 } from "@/lib/paid";
 
 export const dynamic = "force-dynamic";
+// The agent sits behind a tunnel and may take a while to answer.
+export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "The agent's own books · Fortune 402",
@@ -146,10 +149,14 @@ function EntryTime({ net, ts }: { net: Network; ts: string | null }) {
 }
 
 export default async function CpaPage({ searchParams }: { searchParams: Search }) {
-  const [params, health] = await Promise.all([searchParams, agentGet("/health")]);
+  const asked = parseNetwork((await searchParams).network);
+  // Both questions go to the agent at once. With no network asked for, testnet is the guess;
+  // it is asked again only if the agent turns out not to serve testnet.
+  const guess: Network = asked ?? "testnet";
+  const [health, guessed] = await Promise.all([agentGet("/health"), agentGet("/ledger", `?network=${guess}`)]);
   const served = Object.keys(obj(health.body?.networks) ?? {}).flatMap((n) => parseNetwork(n) ?? []);
-  const network: Network = parseNetwork(params.network) ?? (served.includes("testnet") ? "testnet" : (served[0] ?? "testnet"));
-  const ledger = await agentGet("/ledger", `?network=${network}`);
+  const network: Network = asked ?? (served.length > 0 && !served.includes("testnet") ? served[0]! : "testnet");
+  const ledger = network === guess ? guessed : await agentGet("/ledger", `?network=${network}`);
 
   const unreachable = ledger.status >= 500 || (ledger.status !== 200 && ledger.status !== 400) || ledger.body === null;
   const notServed = !unreachable && ledger.status === 400;
@@ -226,7 +233,7 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
                 <h2>The account</h2>
                 <dl className="kv">
                   <dt>CPA account</dt>
-                  <dd>{account ? <Ext href={str(book?.account_hashscan) ?? hashscanAccount(network, account)}>{account} ↗</Ext> : "unknown"}</dd>
+                  <dd>{account ? <Ext href={hashscanUrl(book?.account_hashscan) ?? hashscanAccount(network, account)}>{account} ↗</Ext> : "unknown"}</dd>
                   <dt>Network</dt>
                   <dd>Hedera {network}</dd>
                   {priceAsset && str(net?.price_raw) && (

@@ -12,6 +12,7 @@ import {
   buyCommand,
   countdown,
   exactAmount,
+  hashscanUrl,
   isBeginning,
   network as readNetwork,
   obj,
@@ -323,7 +324,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
                   <>
                     <dt>Published on HCS</dt>
                     <dd>
-                      <Ext href={str(hcs.hashscan_message) ?? str(hcs.hashscan_topic)}>
+                      <Ext href={hashscanUrl(hcs.hashscan_message) ?? hashscanUrl(hcs.hashscan_topic)}>
                         topic {str(hcs.topic_id)} #{str(hcs.sequence_number)} ↗
                       </Ext>
                     </dd>
@@ -354,7 +355,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
                     </dd>
                     <dt>Payment</dt>
                     <dd>
-                      <Ext href={str(payment.hashscan)}>on HashScan ↗</Ext>
+                      <Ext href={hashscanUrl(payment.hashscan)}>on HashScan ↗</Ext>
                     </dd>
                     {typeof direct === "boolean" && (
                       <>
@@ -375,7 +376,7 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
                     <dt>Refund</dt>
                     <dd>
                       {refundRaw && asset ? `${exactAmount(net, asset, refundRaw)} · ` : ""}
-                      <Ext href={str(refund.hashscan)}>on HashScan ↗</Ext>
+                      <Ext href={hashscanUrl(refund.hashscan)}>on HashScan ↗</Ext>
                     </dd>
                   </>
                 )}

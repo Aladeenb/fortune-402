@@ -137,6 +137,14 @@ export function countdown(ms: number): string {
 
 const HASHSCAN = "https://hashscan.io";
 
+/**
+ * A link the agent sent, kept only when it points at HashScan. Anything else the agent
+ * returns is shown as text and never becomes a link target.
+ */
+export function hashscanUrl(value: unknown): string | null {
+  return typeof value === "string" && value.startsWith(`${HASHSCAN}/`) ? value : null;
+}
+
 export function hashscanTopic(net: Network, topic: string): string | null {
   return /^\d+\.\d+\.\d+$/.test(topic) ? `${HASHSCAN}/${net}/topic/${topic}` : null;
 }

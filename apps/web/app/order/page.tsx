@@ -9,6 +9,8 @@ import { DEFAULT_WINDOW, getBoard, isAccountId, parseNetwork, parseWindow } from
 import { ORDER_NETWORKS, exactAmount, obj, str } from "@/lib/paid";
 
 export const dynamic = "force-dynamic";
+// The agent sits behind a tunnel and may take a while to answer.
+export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "Order a review · Fortune 402",

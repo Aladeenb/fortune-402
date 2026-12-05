@@ -9,6 +9,7 @@ import {
   arr,
   exactAmount,
   hashscanTopic,
+  hashscanUrl,
   int,
   isBeginning,
   isCut,
@@ -536,7 +537,7 @@ export function ReportView({ report, visibility, hcs }: Props) {
             <>
               <dt>Published on HCS</dt>
               <dd>
-                <Ext href={str(hcs?.hashscan_topic) ?? hashscanTopic(net, hcsTopic)}>topic {hcsTopic} ↗</Ext>
+                <Ext href={hashscanUrl(hcs?.hashscan_topic) ?? hashscanTopic(net, hcsTopic)}>topic {hcsTopic} ↗</Ext>
                 {hcsSeq && <span className="sub">message #{hcsSeq}</span>}
               </dd>
             </>

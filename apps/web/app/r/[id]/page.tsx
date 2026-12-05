@@ -7,6 +7,8 @@ import { agentGet } from "@/lib/agent-call";
 import { REPORT_ID, obj, str } from "@/lib/paid";
 
 export const dynamic = "force-dynamic";
+// The agent sits behind a tunnel and may take a while to answer.
+export const maxDuration = 60;
 
 interface Props {
   params: Promise<{ id: string }>;
