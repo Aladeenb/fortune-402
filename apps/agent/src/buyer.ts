@@ -82,3 +82,62 @@ export function busyMessage(status: number, step: "order" | "pay", code?: unknow
         : "it is not available right now";
   return `the agent cannot take this at the moment: ${why}. ${charged} Try again in a few minutes.`;
 }
+
+export const ORDER_ID = /^ord_[0-9a-f]{32}$/;
+
+/** An order as the buyer script works with it: what `POST /orders` answers with, plus its state. */
+export interface QuotedOrder {
+  order_id: string;
+  order_secret: string;
+  network: "testnet" | "mainnet";
+  subject: string;
+  visibility_requested: "public" | "private";
+  asset: string;
+  price_raw: string;
+  pay_to: string;
+  expires_at: string;
+  pay_url: string;
+  status_url: string;
+  state: string;
+}
+
+/**
+ * Turn the answer of `GET /orders/{id}` into the order the script pays, for an order that
+ * was created somewhere else (the website's order page). Throws when the answer is not
+ * that order: nothing is paid on a guess.
+ */
+export function orderFromStatus(agentUrl: string, id: string, secret: string, status: unknown): QuotedOrder {
+  const s = (status && typeof status === "object" ? status : {}) as Record<string, unknown>;
+  const text = (key: string, pattern: RegExp): string => {
+    const v = s[key];
+    if (typeof v !== "string" || !pattern.test(v)) throw new Error(`the agent's answer for order ${id} has no usable ${key}`);
+    return v;
+  };
+  if (!ORDER_ID.test(id)) throw new Error("the order id must be ord_ followed by 32 hex characters");
+  if (s.order_id !== id) throw new Error(`the agent answered for a different order than ${id}`);
+  const base = agentUrl.replace(/\/+$/, "");
+  return {
+    order_id: id,
+    order_secret: secret,
+    network: text("network", /^(testnet|mainnet)$/) as "testnet" | "mainnet",
+    subject: text("subject", /^\d+\.\d+\.\d+$/),
+    visibility_requested: text("visibility_requested", /^(public|private)$/) as "public" | "private",
+    asset: text("asset", /^\d+\.\d+\.\d+$/),
+    price_raw: text("price_raw", /^\d+$/),
+    pay_to: text("pay_to", /^\d+\.\d+\.\d+$/),
+    expires_at: text("expires_at", /^\d{4}-\d{2}-\d{2}T/),
+    pay_url: `${base}/orders/${id}/pay`,
+    status_url: `${base}/orders/${id}`,
+    state: text("state", /^[A-Z_]+$/),
+  };
+}
+
+/**
+ * What to do with an order that already exists: pay it, wait for it (it is paid or being
+ * paid: paying again would be refused, and is never charged twice), or stop.
+ */
+export function existingOrderStep(state: string): "pay" | "wait" | "expired" {
+  if (state === "QUOTED") return "pay";
+  if (state === "EXPIRED") return "expired";
+  return "wait";
+}
