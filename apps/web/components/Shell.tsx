@@ -4,13 +4,21 @@ import type { Network } from "@fortune402/shared";
 import type { WindowKey } from "@/lib/data";
 import { NETWORKS, WINDOWS } from "@/lib/data";
 import { REPO_URL, WINDOW_LABEL } from "@/lib/format";
+import "@/app/paid.css";
 
 export function Masthead({ small, children }: { small?: boolean; children: ReactNode }) {
   return (
     <header className="masthead">
-      <Link href="/" className={small ? "mast small" : "mast"} aria-label="Fortune 402, the board">
-        FORTUNE <span>402</span>
-      </Link>
+      <div className="mast-row">
+        <Link href="/" className={small ? "mast small" : "mast"} aria-label="Fortune 402, the board">
+          FORTUNE <span>402</span>
+        </Link>
+        <nav className="mast-nav" aria-label="Sections">
+          <Link href="/">Board</Link>
+          <Link href="/order">Order a review</Link>
+          <Link href="/cpa">The agent&rsquo;s books</Link>
+        </nav>
+      </div>
       <p className="tag">{children}</p>
     </header>
   );
@@ -62,6 +70,8 @@ export function Footer({ children }: { children?: ReactNode }) {
     <footer className="footer">
       {children}
       <nav aria-label="About this board">
+        <Link href="/order">Order a review</Link>
+        <Link href="/cpa">The agent&rsquo;s books</Link>
         <a href={`${DOCS}#rules-version-1`}>Methodology</a>
         <a href={`${DOCS}#3-data-sources-what-was-checked-and-how`}>Coverage</a>
         <a href={`${DOCS}#6-books-and-rules`}>Limits</a>
