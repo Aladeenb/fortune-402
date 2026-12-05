@@ -90,7 +90,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Search
               <li>One x402 transfer</li>
               <li>Report within 10 minutes</li>
               <li>
-                Late? <Info label="Refunds" content="If the report cannot be built within 10 minutes of payment, the payment is sent back. Every receipt and refund is in the agent's books.">Refunded</Info>
+                <Info label="Refunds" content="If the report cannot be built within 10 minutes of payment, the payment is sent back. Every receipt and refund is in the agent's books.">Refunded if late</Info>
               </li>
             </ol>
           </section>

@@ -437,15 +437,15 @@ export function ReportView({ report, visibility, hcs }: Props) {
                           </span>
                         </Ext>
                       ) : c.related === true ? (
-                        <span className="chip red">related-party or self-test</span>
+                        <span className="chip red" title="Paid by a related party or a self-test. Set aside, not counted.">Set aside</span>
                       ) : (
-                        <span className="chip green">no link found</span>
+                        <span className="chip green" title="No account-creation link to the subject. This is not proof that the payer is independent.">Clean</span>
                       )}
                       {cluster && (
                         <>
                           {" "}
                           <Ext href={hashscanAccount(net, cluster)}>
-                            <span className="chip amber">cluster · traces back to {cluster} ↗</span>
+                            <span className="chip amber">Cluster · {cluster} ↗</span>
                           </Ext>
                         </>
                       )}

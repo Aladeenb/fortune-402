@@ -42,7 +42,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export const metadata: Metadata = {
-  title: "The agent's own books · Fortune 402",
+  title: "The agent’s books · Fortune 402",
   description: "Every entry in the Certified Public Agent's own ledger, with its HCS message and the reconciliation status.",
 };
 
@@ -55,9 +55,10 @@ const cpaHref = (network: Network) => (network === "testnet" ? "/cpa" : `/cpa?ne
 
 /** The agent's status word, in plain words. `tone` picks the chip colour. */
 const STATUS: Record<string, { label: string; tone: string }> = {
-  ok: { label: "matches", tone: "green" },
-  mismatch: { label: "does not match", tone: "red" },
-  not_run: { label: "not checked yet", tone: "" },
+  // The same words and colours as the Reconciled tile at the top of the page.
+  ok: { label: "Reconciled", tone: "green" },
+  mismatch: { label: "Difference", tone: "amber" },
+  not_run: { label: "Not run", tone: "" },
 };
 
 const RECONCILIATION: Record<string, string> = {
@@ -74,7 +75,7 @@ function statusSentence(status: string | null, differs: boolean, hasRows: boolea
   if (!status) return "The agent did not report a reconciliation status.";
   const tone = STATUS[status]?.tone;
   if (tone === "green") return MATCHES;
-  if (tone === "red") {
+  if (tone === "amber") {
     const later = `${plural(unexplained, "transfer", "transfers")} out of the account ${unexplained === 1 ? "is" : "are"} not explained by any entry`;
     if (hasRows && !differs && unexplained > 0) {
       return `The entries add up to the account's balance at the cutoff, but ${later}. The books are not complete until ${unexplained === 1 ? "it is" : "they are"} booked.`;
@@ -848,7 +849,7 @@ export default async function CpaPage({ searchParams }: { searchParams: Search }
                           {rows.map((t) => (
                             <tr key={t.kind}>
                               <td className="l kind-cell wrap-ok">
-                                <span className="chip">{t.info.label}</span>
+                                <span className="chip">{entryLabel(t.info.label)}</span>
                                 <span className="sub-line">{t.info.detail}</span>
                               </td>
                               <td>{formatCount(t.count)}</td>
