@@ -42,19 +42,7 @@ export default async function ReportPage({ params }: Props) {
 
   return (
     <div className="wrap">
-      <Masthead>
-        A report by the Certified Public Agent: what the ledger shows about one account, by published rules.
-      </Masthead>
-      <DemoSteps step={2} />
-
-      <div className="bar">
-        <Link className="btn" href="/">
-          ← Board
-        </Link>
-        <Link className="btn" href="/cpa">
-          The agent&rsquo;s books
-        </Link>
-      </div>
+      <Masthead title="Report" aside={<DemoSteps step={2} />} />
 
       <main>
         {!valid ? (
