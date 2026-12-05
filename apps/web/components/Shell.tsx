@@ -5,10 +5,11 @@ import type { WindowKey } from "@/lib/data";
 import { NETWORKS, WINDOWS } from "@/lib/data";
 import { REPO_URL, WINDOW_LABEL } from "@/lib/format";
 import "@/app/paid.css";
+import { Tip } from "./Tips";
 
 export function Masthead({ small, children }: { small?: boolean; children: ReactNode }) {
   return (
-    <header className="masthead" data-tour="mast">
+    <header className="masthead">
       <div className="mast-row">
         <Link href="/" className={small ? "mast small" : "mast"} aria-label="Fortune 402, the board">
           FORTUNE <span>402</span>
@@ -16,9 +17,9 @@ export function Masthead({ small, children }: { small?: boolean; children: React
         <nav className="mast-nav" aria-label="Sections">
           <Link href="/">Board</Link>
           <Link href="/order">Order a review</Link>
-          <Link href="/cpa" data-tour="books">
-            The agent&rsquo;s books
-          </Link>
+          <Tip id="books">
+            <Link href="/cpa">The agent&rsquo;s books</Link>
+          </Tip>
         </nav>
       </div>
       <p className="tag">{children}</p>
@@ -41,7 +42,7 @@ interface TabsProps<T extends string> {
  */
 function Tabs<T extends string>({ label, items, current, text, href }: TabsProps<T>) {
   return (
-    <nav className="tabs" aria-label={label} data-tour={label === "Network" ? "network" : undefined}>
+    <nav className="tabs" aria-label={label}>
       {items.map((item) => (
         <Link
           key={item}

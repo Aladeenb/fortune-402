@@ -4,6 +4,7 @@ import { HACK_START, compareTs, windowStarts } from "@fortune402/books";
 import type { Network } from "@fortune402/shared";
 import { OrderForm, type Offer } from "@/components/OrderForm";
 import { Footer, Masthead } from "@/components/Shell";
+import { DemoSteps } from "@/components/Tips";
 import { agentGet } from "@/lib/agent-call";
 import { DEFAULT_WINDOW, getBoard, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 import { ORDER_NETWORKS, exactAmount, obj, str } from "@/lib/paid";
@@ -64,6 +65,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Search
       <Masthead small>
         The Certified Public Agent sells one thing: a limited-scope review of a Hedera account, paid once over x402.
       </Masthead>
+      <DemoSteps step={2} />
 
       <div className="headline">
         <h1>Order a review</h1>

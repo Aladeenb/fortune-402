@@ -14,6 +14,7 @@
 .mast-nav {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 2px 16px;
   font: 600 11px/1.2 var(--mono);
   letter-spacing: 0.06em;
@@ -21,6 +22,8 @@
 }
 
 .mast-nav a {
+  /* Inline blocks, so a link wrapped for a tip lines up with the others. */
+  display: inline-block;
   padding: 6px 0;
   white-space: nowrap;
   text-decoration-color: transparent;
@@ -564,137 +567,258 @@ table.ledger td.wrap-ok {
   cursor: default;
 }
 
-/* Guided tour. The lit element keeps its place; the rest of the page dims around it. */
-.tour-spot {
-  position: fixed;
-  z-index: 60;
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 2px var(--aside),
-    0 0 0 9999px rgba(20, 19, 15, 0.42);
-  pointer-events: none;
-  /* Moving between two parts already on screen: ease-in-out (docs/DESIGN.md). */
-  transition:
-    top var(--arrive) var(--ease-in-out),
-    left var(--arrive) var(--ease-in-out),
-    width var(--arrive) var(--ease-in-out),
-    height var(--arrive) var(--ease-in-out);
+/* Text for screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-.tour-card {
+/* --- First-visit tips (components/Tips.tsx), after the CipherPhi demo ----------------- */
+
+.tip-anchor {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.tip-anchor.block {
+  display: block;
+}
+
+/* The ring around the thing to use next. It pulses slowly, so the eye finds it. */
+.tip-ring {
   position: fixed;
-  z-index: 61;
-  top: 50%;
-  left: 50%;
-  width: min(340px, calc(100vw - 24px));
-  padding: 16px 16px 14px;
-  border: 1px solid var(--ink);
+  z-index: 70;
+  border: 2px solid var(--aside);
   border-radius: 8px;
-  background: var(--card);
-  box-shadow: 0 12px 32px rgba(20, 19, 15, 0.22);
-  animation: tour-in var(--arrive) var(--ease-out);
+  pointer-events: none;
+  animation: tip-ring 1.6s ease-in-out infinite;
 }
 
-@keyframes tour-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
+@keyframes tip-ring {
+  50% {
+    opacity: 0.35;
   }
 }
 
-.tour-count {
-  margin: 0 0 4px;
-  font: 500 11px/1 var(--mono);
-  letter-spacing: 0.06em;
+.tip {
+  position: fixed;
+  z-index: 71;
+  width: min(360px, calc(100vw - 24px));
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 14.5px/1.5 var(--sans);
+  text-align: left;
+  box-shadow: 0 12px 32px rgba(20, 19, 15, 0.28);
+  animation: tip-in var(--arrive) var(--ease-out) both;
+}
+
+/* The arrow points at the target: up from a bubble below it, down from one above. */
+.tip::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: var(--arrow, 24px);
+  width: 14px;
+  height: 14px;
+  background: var(--ink);
+  transform: rotate(45deg);
+}
+
+.tip.above::before {
+  top: auto;
+  bottom: -7px;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.tip p {
+  margin: 0;
+}
+
+.tip .tip-count {
+  font: 500 11px/1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f4a27a;
+}
+
+.tip .tip-title {
+  margin: 2px 0 6px;
+  font: 700 18px/1.3 var(--serif);
+}
+
+.tip-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.tip .tip-ok {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.tip .link-btn {
+  color: var(--paper);
+  text-decoration-color: rgba(250, 248, 243, 0.4);
+  font-size: 13.5px;
+}
+
+/* --- The notice before the tips, and the closing message --------------------------- */
+
+dialog.notice {
+  width: min(520px, calc(100vw - 32px));
+  padding: 28px 28px 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgba(20, 19, 15, 0.3);
+}
+
+dialog.notice[open] {
+  animation: tip-in var(--arrive) var(--ease-out) both;
+}
+
+dialog.notice::backdrop {
+  background: rgba(20, 19, 15, 0.45);
+}
+
+.notice-kicker {
+  margin: 0 0 6px;
+  font: 500 11px/1.4 var(--mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--aside);
 }
 
-.tour-title {
-  margin: 0 0 6px;
-  font: 700 19px/1.2 var(--serif);
+dialog.notice h2 {
+  margin: 0 0 12px;
+  font: 700 26px/1.2 var(--serif);
 }
 
-.tour-body {
-  margin: 0 0 14px;
-  font-size: 14px;
-  line-height: 1.5;
+dialog.notice p,
+dialog.notice li {
+  font-size: 15px;
+  line-height: 1.55;
 }
 
-.tour-actions {
+dialog.notice ul {
+  padding-left: 18px;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 20px;
+}
+
+/* --- The four steps: Find, Check, Pay, Verify ---------------------------------------- */
+
+.demo-steps {
+  margin: -4px 0 18px;
+}
+
+.demo-steps ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-steps li {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.tour-actions .push {
-  flex: 1;
-}
-
-.tour-actions .link-btn {
-  font-size: 13px;
+  position: relative;
+  padding-top: 10px;
+  font: 500 13px/1.2 var(--sans);
   color: var(--muted);
 }
 
-/* The once-only offer: small, in a corner, and gone for good with one press. */
-.tour-offer {
-  position: fixed;
-  z-index: 50;
-  left: max(16px, env(safe-area-inset-left, 0px));
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  display: flex;
-  align-items: stretch;
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: 0 6px 20px rgba(20, 19, 15, 0.16);
-  overflow: hidden;
-  animation: tour-in var(--arrive) var(--ease-out);
+/* Each state differs by its bar and its mark, not only by colour. */
+.demo-steps .step-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rule);
 }
 
-.tour-offer button {
-  border: 0;
-  background: none;
+.demo-steps li.done .step-bar {
+  background: var(--ink);
+}
+
+.demo-steps li.current .step-bar {
+  background: var(--aside);
+}
+
+.demo-steps .step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--rule);
+  font: 600 11px/1 var(--mono);
+}
+
+.demo-steps li.done .step-num {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.demo-steps li.current {
   color: var(--ink);
-  font: 400 13.5px/1 var(--sans);
-  cursor: pointer;
-}
-
-.tour-offer-go {
-  padding: 11px 6px 11px 16px;
-}
-
-.tour-offer-go strong {
   font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--aside);
-  text-underline-offset: 3px;
 }
 
-.tour-offer-close {
-  padding: 0 14px 0 8px;
-  font-size: 18px !important;
-  color: var(--muted) !important;
+.demo-steps li.current .step-num {
+  border-color: var(--aside);
+  background: var(--aside);
+  color: #fff;
+}
+
+.demo-steps li.done a {
+  color: var(--ink);
+  text-decoration-color: var(--rule);
 }
 
 @media (max-width: 720px) {
-  /* On a phone the card sits at the bottom, clear of the lit element and of the thumb's reach. */
-  .tour-card {
-    top: auto !important;
-    left: 12px !important;
-    right: 12px;
-    bottom: max(12px, env(safe-area-inset-bottom, 0px));
-    width: auto;
+  .demo-steps ol {
+    gap: 6px;
+  }
+
+  .demo-steps li {
+    font-size: 12.5px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-spot {
-    transition: none;
-  }
-
-  .tour-card,
-  .tour-offer {
+  .tip-ring,
+  .tip,
+  dialog.notice[open] {
     animation: none;
   }
 }

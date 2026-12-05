@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import { Toaster } from "sonner";
+import { TipsProvider } from "@/components/Tips";
 import "./globals.css";
 
 // Fetched at build time and served from this site: visitors' browsers never ask Google.
@@ -31,7 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
       <body>
-        {children}
+        <TipsProvider>{children}</TipsProvider>
         {/* Toasts enter and leave from the same edge (bottom). */}
         <Toaster
           position="bottom-center"

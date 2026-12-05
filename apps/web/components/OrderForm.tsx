@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Network } from "@fortune402/shared";
 import type { WindowKey } from "@/lib/data";
 import { WINDOW_LABEL, formatTs } from "@/lib/format";
+import { Tip } from "./Tips";
 import {
   BEGINNING,
   ORDER_ID,
@@ -252,9 +253,11 @@ export function OrderForm({ offers, reachable, initial }: Props) {
               : `${price ? "Fixed when quoted. " : ""}Asking for a quote is free; nothing is charged until you pay it.`}
           </small>
         </div>
-        <button type="submit" className="btn primary" disabled={busy || !canOrder}>
-          {busy ? "Asking the agent…" : "Get a quote"}
-        </button>
+        <Tip id="quote">
+          <button type="submit" className="btn primary" disabled={busy || !canOrder}>
+            {busy ? "Asking the agent…" : "Get a quote"}
+          </button>
+        </Tip>
       </div>
 
       {error && (

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HACK_START } from "@fortune402/books";
 import { OrderTracker } from "@/components/OrderTracker";
 import { Footer, Masthead } from "@/components/Shell";
+import { DemoSteps } from "@/components/Tips";
 import { ORDER_ID } from "@/lib/paid";
 
 // The order itself is read in the browser, because only the browser holds its secret.
@@ -21,6 +22,7 @@ export default async function OrderStatusPage({ params }: { params: Promise<{ id
   return (
     <div className="wrap">
       <Masthead small>A limited-scope review, paid once over x402.</Masthead>
+      <DemoSteps step={2} />
 
       <div className="headline">
         <h1>Your order</h1>

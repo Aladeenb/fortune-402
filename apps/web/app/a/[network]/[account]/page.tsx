@@ -7,6 +7,7 @@ import { Footer, Masthead, WindowTabs } from "@/components/Shell";
 import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 import { accountHref, boardHref, cleanName, formatTs, hashscanAccount } from "@/lib/format";
 import { orderHref, reportHref } from "@/lib/paid";
+import { DemoSteps, Tip } from "@/components/Tips";
 import Link from "next/link";
 
 interface Props {
@@ -71,6 +72,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
         {publicReport ? <Link href={reportHref(publicReport.id)}>reviewed</Link> : view.reviewed ? "reviewed" : "unreviewed"}{" "}
         · window {formatTs(books.windowStart)} to {formatTs(books.windowEnd)}
       </Masthead>
+      <DemoSteps step={1} />
 
       <div className="bar">
         <Link className="btn" href={boardHref(network, window)}>
@@ -80,9 +82,11 @@ export default async function AccountPage({ params, searchParams }: Props) {
         <CopyButton value={books.accountId} done="Account id copied">
           Copy account id
         </CopyButton>
-        <Link className="btn" href={orderHref(books.accountId, network, window)}>
-          Order a review
-        </Link>
+        <Tip id="order">
+          <Link className="btn primary" href={orderHref(books.accountId, network, window)}>
+            Order a review
+          </Link>
+        </Tip>
       </div>
 
       <main>

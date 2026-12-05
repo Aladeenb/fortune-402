@@ -12,6 +12,7 @@ import { Amount, AmountText, Count } from "./Amount";
 import { ChipTip, ChipTipGroup } from "./ChipTip";
 import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
+import { Tip } from "./Tips";
 
 /** Rows whose figures roll when they change. A 300-row board froze for seconds with all of them rolling. */
 const ROLLING_ROWS = 40;
@@ -152,18 +153,14 @@ export function BoardTable({ network, window: win, rows }: Props) {
               <tr>
                 <th className="l">#</th>
                 <th className="l">Agent</th>
-                <th data-tour="external">External revenue</th>
-                <th className="wide-only" data-tour="related">
-                  Related-party or self-test
-                </th>
+                <th>External revenue</th>
+<th className="wide-only">Related-party or self-test</th>
                 <th className="wide-only mid-hide">Paid out</th>
                 <th title="Independent payers: a cluster of payers created by one account counts as one">
                   {/* The long word sets this column's width; it goes where Paid out goes. */}
                   <span className="wide-only mid-hide">Independent </span>payers
                 </th>
-                <th className="l wide-only" data-tour="chips">
-                  Indicators
-                </th>
+<th className="l wide-only">Indicators</th>
               </tr>
             </thead>
             <tbody>
@@ -180,11 +177,13 @@ export function BoardTable({ network, window: win, rows }: Props) {
                 const clusterEvidence = books.indicators.find((ind) => ind.rule === "R6" && ind.evidenceTs)?.evidenceTs;
                 // The creation transaction behind the first link that set revenue aside.
                 const evidence = row.links.find((l) => l.kind === "related");
+                // The first row carries the board's tips: what its figure means, and how to open an agent.
+                const first = (id: "agent" | "revenue", node: ReactNode) => (i === 0 ? <Tip id={id}>{node}</Tip> : node);
                 return (
                   <tr key={books.accountId}>
                     <td className="l rank">{rankText(i)}</td>
                     <td className="l agent-cell">
-                      {agentLink(
+                      {first("agent", agentLink(
                         row,
                         "agent",
                         <>
@@ -201,7 +200,7 @@ export function BoardTable({ network, window: win, rows }: Props) {
                             <strong className="acct">{books.accountId}</strong>
                           )}
                         </>,
-                      )}
+                      ))}
                       <span className="id">
                         {/* Reports do not exist yet, so only a bought one is worth a word. */}
                         {row.reviewed ? "reviewed · " : ""}
@@ -209,7 +208,7 @@ export function BoardTable({ network, window: win, rows }: Props) {
                       </span>
                     </td>
                     <td className="pos">
-                      <Figure parts={moneyParts(network, external)} />
+                      {first("revenue", <Figure parts={moneyParts(network, external)} />)}
                       {!isZero(clustered) && (
                         <span className="sub-line" title="Part of the external revenue above: paid by payers created by one account.">
                           {/* Each asset stays whole; two of them may take two lines on a phone. */}

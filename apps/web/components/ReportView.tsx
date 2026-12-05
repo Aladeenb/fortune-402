@@ -27,6 +27,7 @@ import { AmountText } from "./Amount";
 import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
 import { Units } from "./Units";
+import { Tip } from "./Tips";
 
 /** Longer payer lists are cut here; the page says so under the table and the JSON has them all. */
 const COUNTERPARTY_LIMIT = 200;
@@ -515,42 +516,44 @@ export function ReportView({ report, visibility, hcs }: Props) {
 
       <h2 className="section">Integrity</h2>
       <div className="card">
-        <dl className="kv tall">
-          <dt>Report id</dt>
-          <dd className="plain">
-            <span className="hash">{id}</span>
-          </dd>
-          <dt>
-            SHA-256
-            <span className="sub">over the canonical JSON of the report, without this field</span>
-          </dt>
-          <dd className="plain">
-            <span className="hash">{sha256 ?? "missing"}</span>
-            {matches === true && <span className="sub">recomputed on this page from the data shown: it matches</span>}
-            {matches === false && (
-              <strong className="sub-strong">
-                Recomputed on this page from the data shown: it does not match. Do not rely on this copy.
-              </strong>
+        <Tip id="integrity" block>
+          <dl className="kv tall">
+            <dt>Report id</dt>
+            <dd className="plain">
+              <span className="hash">{id}</span>
+            </dd>
+            <dt>
+              SHA-256
+              <span className="sub">over the canonical JSON of the report, without this field</span>
+            </dt>
+            <dd className="plain">
+              <span className="hash">{sha256 ?? "missing"}</span>
+              {matches === true && <span className="sub">recomputed on this page from the data shown: it matches</span>}
+              {matches === false && (
+                <strong className="sub-strong">
+                  Recomputed on this page from the data shown: it does not match. Do not rely on this copy.
+                </strong>
+              )}
+            </dd>
+            {hcsTopic && (
+              <>
+                <dt>Published on HCS</dt>
+                <dd>
+                  <Ext href={hashscanUrl(hcs?.hashscan_topic) ?? hashscanTopic(net, hcsTopic)}>topic {hcsTopic} ↗</Ext>
+                  {hcsSeq && <span className="sub">message #{hcsSeq}</span>}
+                </dd>
+              </>
             )}
-          </dd>
-          {hcsTopic && (
-            <>
-              <dt>Published on HCS</dt>
-              <dd>
-                <Ext href={hashscanUrl(hcs?.hashscan_topic) ?? hashscanTopic(net, hcsTopic)}>topic {hcsTopic} ↗</Ext>
-                {hcsSeq && <span className="sub">message #{hcsSeq}</span>}
-              </dd>
-            </>
-          )}
-          {hcsTs && (
-            <>
-              <dt>HCS message</dt>
-              <dd>
-                <Ext href={hashscanTx(net, hcsTs)}>{formatTs(hcsTs)} ↗</Ext>
-              </dd>
-            </>
-          )}
-        </dl>
+            {hcsTs && (
+              <>
+                <dt>HCS message</dt>
+                <dd>
+                  <Ext href={hashscanTx(net, hcsTs)}>{formatTs(hcsTs)} ↗</Ext>
+                </dd>
+              </>
+            )}
+          </dl>
+        </Tip>
         {!hcsTopic && (
           <p className="note">
             {isPublic

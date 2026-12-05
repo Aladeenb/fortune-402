@@ -31,6 +31,7 @@ import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
 import { Units } from "./Units";
 import { WalletPay } from "./WalletPay";
+import { Tip, rememberPaidReport } from "./Tips";
 import { WALLETCONNECT_PROJECT_ID } from "@/lib/wallet-config";
 
 const POLL_QUOTED_MS = 4000;
@@ -142,6 +143,12 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
     return () => clearInterval(tick);
   }, [state, expired]);
 
+  // An order this browser followed to delivery ends the demo on its report page.
+  useEffect(() => {
+    const reportId = str(obj(order?.report)?.report_id);
+    if (str(order?.state) === "DELIVERED" && reportId) rememberPaidReport(reportId);
+  }, [order]);
+
   // A word when the order moves on, so a person looking elsewhere on the page notices.
   useEffect(() => {
     if (!state) return;
@@ -248,6 +255,17 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
   const direct = payment?.direct_transfer;
   const refundRaw = str(refund?.amount_raw);
 
+  const progress = (
+    <ol className="steps" style={{ ["--steps" as string]: path.length }}>
+      {path.map((step, i) => (
+        <li key={step} data-step={at < 0 ? "todo" : i < at ? "done" : i === at ? "now" : "todo"} aria-current={i === at ? "step" : undefined}>
+          <span className="n">{i < at || (i === at && info.final && shown !== "EXPIRED") ? "✓" : i + 1}</span>
+          {STEP_LABEL[step] ?? step}
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
     <div className="grid">
       <main>
@@ -265,14 +283,14 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
             {working ? " This page checks every few seconds; there is no need to reload it." : ""}
           </p>
 
-          <ol className="steps" style={{ ["--steps" as string]: path.length }}>
-            {path.map((step, i) => (
-              <li key={step} data-step={at < 0 ? "todo" : i < at ? "done" : i === at ? "now" : "todo"} aria-current={i === at ? "step" : undefined}>
-                <span className="n">{i < at || (i === at && info.final && shown !== "EXPIRED") ? "✓" : i + 1}</span>
-                {STEP_LABEL[step] ?? step}
-              </li>
-            ))}
-          </ol>
+          {/* The progress tip waits until there is progress to watch. */}
+          {working ? (
+            <Tip id="progress" block>
+              {progress}
+            </Tip>
+          ) : (
+            progress
+          )}
 
           {problem === "unreachable" && (
             <p className="note">The agent did not answer the last check. This page is still trying.</p>
@@ -292,9 +310,11 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
           {shown === "DELIVERED" && reportId && (
             <div className="result arrive">
               <div className="actions">
-                <Link className="btn primary" href={reportHref(reportId, reportVisibility === "public" ? null : secret)}>
-                  Read the report →
-                </Link>
+                <Tip id="report">
+                  <Link className="btn primary" href={reportHref(reportId, reportVisibility === "public" ? null : secret)}>
+                    Read the report →
+                  </Link>
+                </Tip>
                 <span className="note" style={{ margin: 0 }}>
                   {reportVisibility === "public"
                     ? "Public: anyone with the link can read it, and its hash is on HCS."
@@ -398,7 +418,9 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
             {WALLETCONNECT_PROJECT_ID && asset && priceRaw && payTo && price && (
               <>
                 <h3 className="sub-head first">With a wallet</h3>
-                <WalletPay quote={{ orderId: id, network: net, asset, priceRaw, payTo }} subject={subject} price={price} />
+                <Tip id="wallet" block>
+                  <WalletPay quote={{ orderId: id, network: net, asset, priceRaw, payTo }} subject={subject} price={price} />
+                </Tip>
               </>
             )}
 
