@@ -1,0 +1,26 @@
+{
+  "name": "@fortune402/signer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "setup": "tsx src/cli.ts setup",
+    "keygen": "tsx src/cli.ts keygen",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@fortune402/books": "workspace:*",
+    "@fortune402/shared": "workspace:*",
+    "@hiero-ledger/sdk": "^2.91.0",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "vitest": "^3.2.4"
+  }
+}

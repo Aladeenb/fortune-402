@@ -36,7 +36,7 @@ A transfer sent after an account exists never creates a link, so nobody can fram
 
 ## Run it
 
-Needs Node 22.18 or later and pnpm. No keys are required.
+Needs Node 22.18 or later, pnpm, and [gitleaks](https://github.com/gitleaks/gitleaks#installing) (`brew install gitleaks`): the pre-commit hook scans every commit for keys and refuses to run without it. No keys are required.
 
 ```
 pnpm install

@@ -8,3 +8,7 @@ export * from "./links";
 export * from "./clusters";
 export * from "./books";
 export * from "./snapshot";
+export * from "./canonical";
+export * from "./evidence";
+export * from "./hcs";
+export * from "./note";
