@@ -30,6 +30,8 @@ import { Code } from "./Code";
 import { CopyButton } from "./CopyButton";
 import { Ext } from "./Ext";
 import { Units } from "./Units";
+import { WalletPay } from "./WalletPay";
+import { WALLETCONNECT_PROJECT_ID } from "@/lib/wallet";
 
 const POLL_QUOTED_MS = 4000;
 const POLL_WORKING_MS = 2500;
@@ -389,11 +391,18 @@ export function OrderTracker({ id, hackStart }: { id: string; hackStart: string 
           <section className="card">
             <h2>How to pay</h2>
             <p className="wide">
-              Payment is one x402 transfer of {price ?? "the quoted price"} to the agent&rsquo;s account. This site
-              does not connect to a browser wallet. Pay from a terminal or from an agent:
+              Payment is one x402 transfer of {price ?? "the quoted price"} to the agent&rsquo;s account.
+              {WALLETCONNECT_PROJECT_ID ? " Pay with a Hedera wallet such as HashPack, from a terminal, or from an agent." : " Pay from a terminal or from an agent:"}
             </p>
 
-            <h3 className="sub-head first">From a terminal, with the buyer script</h3>
+            {WALLETCONNECT_PROJECT_ID && asset && priceRaw && payTo && price && (
+              <>
+                <h3 className="sub-head first">With a wallet</h3>
+                <WalletPay quote={{ orderId: id, network: net, asset, priceRaw, payTo }} subject={subject} price={price} />
+              </>
+            )}
+
+            <h3 className={WALLETCONNECT_PROJECT_ID ? "sub-head" : "sub-head first"}>From a terminal, with the buyer script</h3>
             <p className="wide">
               Clone <Ext href={REPO_URL}>the repository ↗</Ext>, run <span className="mono">pnpm install</span>, then
               this. The account id and key are read from the environment, used to sign one transfer, and never
