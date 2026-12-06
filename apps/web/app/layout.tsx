@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Mono, Inter_Tight } from "next/font/google";
 import { Toaster } from "sonner";
+import { Analytics } from "@vercel/analytics/next";
 import { Latest } from "@/components/Latest";
 import { Navbar } from "@/components/Navbar";
 import { TipsProvider } from "@/components/Tips";
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             },
           }}
         />
+        <Analytics />
       </body>
     </html>
   );
