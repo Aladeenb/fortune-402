@@ -110,4 +110,4 @@ Most of the code and documents here were written with Claude Code, directed and 
 
 ## Team
 
-Hemang Vora and Aladeen. MIT licence.
+Hemang Vora and Aladdin Battikh
