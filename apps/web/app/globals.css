@@ -1152,7 +1152,19 @@ h2.section {
 
   /* On a phone the board keeps rank, agent, external revenue and payers. The copy button
      would cost the payers column; the account page has one beside the id. */
-  table.board .copy-id {
+  table.board /* An id that copies when clicked: looks like the text it is, with a copy cursor. */
+.copy-text {
+  all: unset;
+  cursor: copy;
+  border-radius: 6px;
+}
+
+.copy-text:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.copy-id {
     display: none;
   }
 
