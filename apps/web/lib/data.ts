@@ -20,6 +20,7 @@ import { operatorAccount } from "./operator";
 import { readDatabase } from "./source-db";
 import { readSnapshotFile } from "./source-file";
 import { readSnapshotUrl } from "./source-url";
+import { egoModel, networkModel, type NetModel } from "./network-graph";
 
 export type WindowKey = "hackathon" | "7d" | "all";
 
@@ -176,6 +177,32 @@ export async function getAccount(
   } catch (err) {
     console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
     return { status: "disconnected" };
+  }
+}
+
+// One model per snapshot window: the snapshot objects are cached by their sources, so a
+// page reload inside their cache time does not build the model again.
+const networkCache = new WeakMap<object, NetModel>();
+
+/**
+ * One agent's corner of the x402 economy in the window: who paid it, whom it paid, and who
+ * those accounts trade with. Null when there is no data source or the agent has no payment.
+ */
+export async function getAgentNetwork(network: Network, accountId: AccountId, window: WindowKey): Promise<NetModel | null> {
+  const snapshot = await load();
+  if (!snapshot) return null;
+  try {
+    const win = snapshot.networks[network].windows?.[window];
+    if (!win) return null;
+    let model = networkCache.get(win);
+    if (!model) {
+      model = networkModel(win, operatorAccount(network));
+      networkCache.set(win, model);
+    }
+    return egoModel(model, accountId);
+  } catch (err) {
+    console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
   }
 }
 

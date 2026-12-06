@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccountDetail } from "@/components/AccountDetail";
+import { AgentGraph } from "@/components/AgentGraph";
 import { Ext } from "@/components/Ext";
 import { CopyId, CopyText } from "@/components/CopyId";
 import { Identicon } from "@/components/Identicon";
 import { Footer, Masthead, WindowTabs } from "@/components/Shell";
-import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
+import { DEFAULT_WINDOW, getAccount, getAgentNetwork, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
 import { accountHref, boardHref, cleanName, formatTs, hashscanAccount } from "@/lib/format";
 import { orderHref, reportHref } from "@/lib/paid";
 import { DemoSteps, QuestMark } from "@/components/Tips";
@@ -29,7 +30,10 @@ export default async function AccountPage({ params, searchParams }: Props) {
   if (!network || !isAccountId(accountId)) notFound();
   const window = parseWindow(search.window) ?? DEFAULT_WINDOW;
 
-  const result = await getAccount(network, accountId, window);
+  const [result, agentNetwork] = await Promise.all([
+    getAccount(network, accountId, window),
+    getAgentNetwork(network, accountId, window),
+  ]);
   if (result.status === "not_found") notFound();
 
   if (result.status === "disconnected") {
@@ -106,6 +110,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
       </div>
 
       <main>
+        <AgentGraph model={agentNetwork} network={network} window={window} />
         <AccountDetail view={view} />
       </main>
 

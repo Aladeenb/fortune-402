@@ -1,0 +1,331 @@
+/* The network graph (components/NetworkGraph.tsx). Tokens from globals.css (docs/DESIGN.md):
+   ink for payments, related blue for what the rules set aside, flagged red for money going
+   both ways (an indicator), clean green for an agent that earns and also spends. Colour
+   never stands alone: a creation step is dashed, a buyer is a small dot. */
+
+.card.ng {
+  padding: 16px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+}
+
+.ng-svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+
+.ng-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ng-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ng-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ng-group {
+  fill: none;
+  stroke: var(--soft);
+}
+
+.ng-edge {
+  fill: none;
+  stroke: #b4b4b4;
+  stroke-linecap: round;
+}
+
+.ng-edge.related {
+  stroke: var(--related);
+}
+
+.ng-edge.two-way {
+  stroke: var(--flagged);
+}
+
+.ng-create {
+  stroke: var(--related);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+  opacity: 0.8;
+}
+
+.ng-head {
+  fill: #b4b4b4;
+}
+
+.ng-head.related,
+.ng-head.create {
+  fill: var(--related);
+}
+
+.ng-head.two-way {
+  fill: var(--flagged);
+}
+
+.ng-node circle,
+.ng-swatch {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  fill: var(--paper);
+  transition: stroke-width var(--hover) ease;
+}
+
+.ng-node.both circle,
+.ng-swatch.both {
+  fill: var(--clean);
+}
+
+.ng-node.buyer circle,
+.ng-swatch.buyer {
+  fill: var(--rule);
+  stroke: #9a9a9a;
+  stroke-width: 0.6;
+}
+
+.ng-node.op circle {
+  fill: var(--ink);
+  stroke: var(--clean);
+  stroke-width: 3;
+}
+
+.ng-node text {
+  font: 500 11px/1 var(--mono);
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 3px;
+  pointer-events: none;
+}
+
+.ng-node.op text {
+  font-weight: 700;
+}
+
+.ng-node:hover circle,
+.ng-node:focus-visible circle {
+  stroke-width: 3;
+}
+
+.ng-node:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ng-node circle {
+    transition: none;
+  }
+}
+
+.ng-node.center circle {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.ng-node.center text {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.ng-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* The live drawing (components/AgentGraphLive.tsx). */
+.ngl {
+  position: relative;
+}
+
+.ngl-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-pop);
+  background: radial-gradient(circle at 50% 50%, var(--soft), var(--paper) 70%);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.ngl-svg:active {
+  cursor: grabbing;
+}
+
+.ngl-tools {
+  position: absolute;
+  top: 10px;
+  z-index: 3;
+  right: 10px;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+}
+
+.ngl-tools button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  font: 600 13px/1 var(--sans);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background var(--hover) ease, transform var(--press) var(--ease-out);
+}
+
+.ngl-tools button:hover {
+  background: var(--soft);
+}
+
+.ngl-tools button:active {
+  transform: scale(0.96);
+}
+
+.ngl .dim {
+  opacity: 0.12;
+}
+
+.ngl .ng-node,
+.ngl .ng-edge,
+.ngl .ng-create {
+  transition: opacity 180ms ease;
+}
+
+.ngl .ng-node {
+  cursor: pointer;
+}
+
+.ngl .ng-node circle {
+  transition: stroke-width var(--hover) ease;
+}
+
+.ngl .ng-node.hot circle {
+  stroke-width: 3.5;
+}
+
+.ngl-card {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pop);
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  font-size: 13px;
+  pointer-events: none;
+  transform: translate(14px, 14px);
+  animation: ngl-in var(--tip) var(--ease-out);
+}
+
+.ngl-card .mono {
+  font: 600 13px/1.2 var(--mono);
+}
+
+.ngl-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@keyframes ngl-in {
+  from {
+    opacity: 0;
+    transform: translate(14px, 18px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ngl-card {
+    animation: none;
+  }
+}
+
+.ngl-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+}
+
+.ngl-back {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+  transition: transform var(--press) var(--ease-out), opacity var(--hover) ease;
+}
+
+.ngl-back:hover {
+  opacity: 0.85;
+}
+
+.ngl-back:active {
+  transform: scale(0.97);
+}
+
+.ngl-back .mono {
+  font: 600 12px/1 var(--mono);
+}
+
+.ngl-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ngl-trail li + li::before {
+  content: "›";
+  margin-right: 4px;
+}
+
+.ngl-trail li button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  color: var(--ink);
+  font: 500 12px/1.4 var(--mono);
+  cursor: pointer;
+}
+
+.ngl-trail li button:hover {
+  background: var(--rule);
+}
+
+.ngl-trail li[aria-current] {
+  font-weight: 700;
+  color: var(--ink);
+}
