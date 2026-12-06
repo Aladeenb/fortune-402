@@ -552,8 +552,10 @@ export function Tip({ id, children, block, seen }: { id: TipId; children: ReactN
 /**
  * The three steps: Check, Pay, Verify. Steps reached before link back to the page where
  * this browser last was for them; the current one carries aria-current; the rest are text.
+ * `links` sets where a step leads from this page, reached or not: the account page sends Pay
+ * to the order form for that account.
  */
-export function DemoSteps({ step }: { step: 0 | 1 | 2 }) {
+export function DemoSteps({ step, links }: { step: 0 | 1 | 2; links?: Partial<Record<0 | 1 | 2, string>> }) {
   const [memory, setMemory] = useState<{ furthest: number; href: (string | null)[] }>({
     furthest: step,
     href: [null, null, null],
@@ -571,11 +573,18 @@ export function DemoSteps({ step }: { step: 0 | 1 | 2 }) {
   return (
     <ol className="step-pills" aria-label="Progress">
       {STEPS.map((name, i) => {
-        const state = i === step ? "current" : i <= memory.furthest && memory.href[i] ? "done" : "todo";
+        const fixed = i === step ? undefined : links?.[i as 0 | 1 | 2];
+        const reached = i <= memory.furthest && memory.href[i];
+        const state = i === step ? "current" : reached ? "done" : fixed ? "next" : "todo";
+        const href = fixed ?? memory.href[i];
         return (
           <li key={name} className={state} aria-current={state === "current" ? "step" : undefined}>
-            {state === "done" ? (
-              <Link href={memory.href[i]!}>
+            {state === "next" && href ? (
+              <Link href={href}>
+                {i + 1} {name}
+              </Link>
+            ) : state === "done" && href ? (
+              <Link href={href}>
                 <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
                   <path d="M2 6.5 L5 9 L10 3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

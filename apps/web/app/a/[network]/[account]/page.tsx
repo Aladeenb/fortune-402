@@ -80,7 +80,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
               <span className={view.reviewed ? "chip green" : "chip"}>{view.reviewed ? "Reviewed" : "Unreviewed"}</span>
             )}
           </div>
-          <DemoSteps step={0} />
+          <DemoSteps step={0} links={{ 1: orderHref(books.accountId, network, window) }} />
         </div>
         <p className="tag small">
           Hedera {network}

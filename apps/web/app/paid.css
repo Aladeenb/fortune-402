@@ -1124,14 +1124,16 @@ td .tag-line {
   color: #ffffff;
 }
 
-.step-pills li.done a {
+.step-pills li.done a,
+.step-pills li.next a {
   color: var(--ink);
   text-decoration: none;
   transition: background-color var(--hover) ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .step-pills li.done a:hover {
+  .step-pills li.done a:hover,
+  .step-pills li.next a:hover {
     background: var(--soft);
   }
 }
