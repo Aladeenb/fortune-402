@@ -100,7 +100,7 @@ p {
 }
 
 .wrap {
-  max-width: 1240px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 0 max(32px, env(safe-area-inset-right, 0px)) 40px max(32px, env(safe-area-inset-left, 0px));
 }
@@ -333,7 +333,7 @@ p {
 /* Layout */
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) 300px;
   gap: 26px;
   align-items: start;
 }
@@ -2070,14 +2070,28 @@ table.board .agent-row {
 
 .board .last-paid {
   display: block;
-  margin: 4px 0 0 40px;
-  font: 500 11px/1.2 var(--mono);
+  margin: 2px 0 0 40px;
+  font: 500 11px/1.3 var(--mono);
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
 }
 
+/* With the line under each agent, slimmer rows keep a page of the board on one screen. */
+table.board td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
 .board .last-paid:hover {
   color: var(--ink);
   text-decoration: underline;
+}
+
+/* On a phone the line under each agent wraps under its id instead of widening the table. */
+@media (max-width: 720px) {
+  .board .last-paid {
+    margin-left: 0;
+    white-space: normal;
+  }
 }
