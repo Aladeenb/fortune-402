@@ -10,7 +10,7 @@ import { Ticks } from "@/components/Ticks";
 import { Welcome } from "@/components/Welcome";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board as BoardData, type WindowKey } from "@/lib/data";
 import Link from "next/link";
-import { accountHref, boardHref, formatTs, moneyText, plural } from "@/lib/format";
+import { accountHref, boardHref, formatShortTs, formatTs, moneyText, plural } from "@/lib/format";
 import { orderHref } from "@/lib/paid";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -71,6 +71,11 @@ async function Board({ network, window }: { network: Network; window: WindowKey 
   );
   const live = (
     <span className="live-wrap">
+      {board.watermark && (
+        <span className="data-through" title={`Every payment settled up to ${formatTs(board.watermark)} is counted`}>
+          Data through {formatShortTs(board.watermark)} UTC
+        </span>
+      )}
       <Live seconds={REFRESH_S} />
       <Info label="Coverage" content={<Coverage board={board} />} small />
     </span>

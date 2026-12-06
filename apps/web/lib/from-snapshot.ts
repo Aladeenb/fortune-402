@@ -2,6 +2,7 @@
 // Pure: no file or network access here.
 
 import {
+  compareTs,
   INDICATOR_VERSION,
   SNAPSHOT_VERSION,
   rankRows,
@@ -112,6 +113,7 @@ export function boardFromSnapshot(
         reviewed: reviewed.has(books.accountId),
         links: win.accounts[books.accountId]?.links ?? [],
         flow: flow[books.accountId] ?? null,
+        lastPaidTs: lastPaid(win, books.accountId),
       }))
     : [];
   return {
@@ -125,6 +127,15 @@ export function boardFromSnapshot(
     ruleVersion: snapshot.ruleVersion,
     intermediaryListVersion: snapshot.intermediaryListVersion,
   };
+}
+
+/** The latest payment the account received in the window, from its counterparties. */
+function lastPaid(win: SnapshotWindow, accountId: AccountId): string | null {
+  let best: string | null = null;
+  for (const c of win.accounts[accountId]?.counterparties ?? []) {
+    if (best === null || compareTs(c.lastSeenTs, best) > 0) best = c.lastSeenTs;
+  }
+  return best;
 }
 
 /** The link shown for a payer: one that moves revenue first, then an inconclusive one. */
