@@ -172,6 +172,7 @@
 .ngl-tools {
   position: absolute;
   top: 10px;
+  z-index: 3;
   right: 10px;
   z-index: 1;
   display: flex;
@@ -259,4 +260,72 @@
   .ngl-card {
     animation: none;
   }
+}
+
+.ngl-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+}
+
+.ngl-back {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+  transition: transform var(--press) var(--ease-out), opacity var(--hover) ease;
+}
+
+.ngl-back:hover {
+  opacity: 0.85;
+}
+
+.ngl-back:active {
+  transform: scale(0.97);
+}
+
+.ngl-back .mono {
+  font: 600 12px/1 var(--mono);
+}
+
+.ngl-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ngl-trail li + li::before {
+  content: "›";
+  margin-right: 4px;
+}
+
+.ngl-trail li button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  color: var(--ink);
+  font: 500 12px/1.4 var(--mono);
+  cursor: pointer;
+}
+
+.ngl-trail li button:hover {
+  background: var(--rule);
+}
+
+.ngl-trail li[aria-current] {
+  font-weight: 700;
+  color: var(--ink);
 }

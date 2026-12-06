@@ -68,6 +68,34 @@ const ROLE: Record<LiveNode["kind"], string> = {
   buyer: "Buys only",
 };
 
+/** The agents walked through by clicking in the graph, kept for this tab only. */
+interface Trail {
+  steps: { id: string; href: string }[];
+  /** The agent the last click went to; a trail found on any other page is stale. */
+  to: string;
+}
+
+const TRAIL_KEY = "f402-graph-trail";
+
+function readTrail(current: string | null): Trail["steps"] {
+  try {
+    const t = JSON.parse(sessionStorage.getItem(TRAIL_KEY) ?? "null") as Trail | null;
+    if (t && t.to === current && Array.isArray(t.steps)) return t.steps;
+  } catch {
+    // A broken entry is the same as none.
+  }
+  sessionStorage.removeItem(TRAIL_KEY);
+  return [];
+}
+
+function writeTrail(steps: Trail["steps"], to: string) {
+  try {
+    sessionStorage.setItem(TRAIL_KEY, JSON.stringify({ steps: steps.slice(-8), to } satisfies Trail));
+  } catch {
+    // Storage may be off; the graph still works without a trail.
+  }
+}
+
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const clampK = (k: number) => Math.min(K_MAX, Math.max(K_MIN, k));
 
@@ -96,6 +124,29 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
   const hoverRef = useRef<string | null>(null);
   const reduce = useRef(false);
   const [hover, setHover] = useState<string | null>(null);
+  const center = nodes.find((n) => n.kind === "center") ?? null;
+  const [trail, setTrail] = useState<Trail["steps"]>([]);
+
+  useEffect(() => {
+    setTrail(readTrail(center?.id ?? null));
+  }, [center?.id]);
+
+  /** Open another agent's page, remembering this one so the reader can come back. */
+  function go(id: string) {
+    const n = byId.get(id);
+    if (!n || !center || id === center.id) return;
+    const back = trail.findIndex((t) => t.id === id);
+    const steps = back >= 0 ? trail.slice(0, back) : [...trail, { id: center.id, href: center.href }];
+    writeTrail(steps, id);
+    router.push(n.href, { scroll: false });
+  }
+
+  function goBack(index: number) {
+    const step = trail[index];
+    if (!step) return;
+    writeTrail(trail.slice(0, index), step.id);
+    router.push(step.href, { scroll: false });
+  }
 
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const neighbours = useMemo(() => {
@@ -359,7 +410,7 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
     if (!d?.id) return;
     const b = bodies.current.get(d.id);
     if (b && byId.get(d.id)!.kind !== "center") b.fixed = false;
-    if (!d.moved) router.push(byId.get(d.id)!.href);
+    if (!d.moved) go(d.id);
     else reheat(0.12);
   }
 
@@ -392,6 +443,25 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
 
   return (
     <div className="ngl">
+      {trail.length > 0 && center && (
+        <nav className="ngl-trail" aria-label="Agents you came through">
+          <button type="button" className="ngl-back" onClick={() => goBack(trail.length - 1)}>
+            ← Back to <span className="mono">{trail[trail.length - 1]!.id}</span>
+          </button>
+          <ol>
+            {trail.map((t, i) => (
+              <li key={`${t.id}-${i}`}>
+                <button type="button" className="mono" onClick={() => goBack(i)}>
+                  {t.id}
+                </button>
+              </li>
+            ))}
+            <li aria-current="page" className="mono">
+              {center.id}
+            </li>
+          </ol>
+        </nav>
+      )}
       <div className="ngl-tools" role="group" aria-label="Graph controls">
         <button type="button" onClick={() => zoomAt(W / 2, H / 2, 1.3)} aria-label="Zoom in">
           +
@@ -514,11 +584,12 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
           {hoverNode.received > 0 && <span>Received {plural(hoverNode.received, "payment", "payments")}</span>}
           {hoverNode.made > 0 && <span>Made {plural(hoverNode.made, "payment", "payments")}</span>}
           <span className="ngl-hint">
-            Trades with {plural(neighbours.get(hoverNode.id)?.size ?? 0, "account", "accounts")} here · click to open
+            Trades with {plural(neighbours.get(hoverNode.id)?.size ?? 0, "account", "accounts")} here
+            {hoverNode.kind === "center" ? "" : " · click to see its graph"}
           </span>
         </div>
       )}
-      <p className="ng-note">Drag a node to pull it · scroll to zoom · drag the background to pan · click a node to open it.</p>
+      <p className="ng-note">Drag a node to pull it · scroll to zoom · drag the background to pan · click a node to see its graph; Back returns here.</p>
     </div>
   );
 }
