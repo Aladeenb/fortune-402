@@ -64,8 +64,10 @@ interface Props {
   network: Network;
   window: WindowKey;
   rows: BoardRow[];
-  /** The network and window pills and the live mark, left of the search field. */
+  /** The network and window pills, left of the search field. */
   controls?: ReactNode;
+  /** The live mark, right of the search field. */
+  live?: ReactNode;
   /** The column beside the table. */
   aside?: ReactNode;
 }
@@ -81,7 +83,7 @@ function pageList(count: number, current: number): (number | null)[] {
   return out;
 }
 
-export function BoardTable({ network, window: win, rows, controls, aside }: Props) {
+export function BoardTable({ network, window: win, rows, controls, live, aside }: Props) {
   const [selected, setSelected] = useState<BoardRow | null>(null);
   const [open, setOpen] = useState(false);
   /** Rows whose chips were all opened. */
@@ -253,6 +255,7 @@ export function BoardTable({ network, window: win, rows, controls, aside }: Prop
           />
           <kbd aria-hidden="true">/</kbd>
         </label>
+        {live}
       </div>
 
       <div className="grid">

@@ -153,7 +153,8 @@ export const WINDOW_LABEL: Record<WindowKey, string> = {
 
 export function boardHref(network: Network, window: WindowKey): string {
   const params = new URLSearchParams();
-  if (network !== "mainnet") params.set("network", network);
+  // "testnet" is the default network (lib/data.ts); the other is spelled out.
+  if (network !== "testnet") params.set("network", network);
   // "7d" is the default window (lib/data.ts); any other is spelled out.
   if (window !== "7d") params.set("window", window);
   const query = params.toString();

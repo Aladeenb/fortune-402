@@ -67,11 +67,13 @@ async function Board({ network, window }: { network: Network; window: WindowKey 
     <div className="board-controls">
       <NetworkTabs current={network} href={(n) => boardHref(n, window)} />
       <WindowTabs current={window} href={(w) => boardHref(network, w)} />
-      <span className="live-wrap">
-        <Live seconds={REFRESH_S} />
-        <Info label="Coverage" content={<Coverage board={board} />} small />
-      </span>
     </div>
+  );
+  const live = (
+    <span className="live-wrap">
+      <Live seconds={REFRESH_S} />
+      <Info label="Coverage" content={<Coverage board={board} />} small />
+    </span>
   );
 
   const sideColumn = (
@@ -114,10 +116,13 @@ async function Board({ network, window }: { network: Network; window: WindowKey 
       <Welcome />
 
       {board.connected && board.rows.length > 0 ? (
-        <BoardTable network={network} window={window} rows={board.rows} controls={controls} aside={sideColumn} />
+        <BoardTable network={network} window={window} rows={board.rows} controls={controls} live={live} aside={sideColumn} />
       ) : (
         <>
-          <div className="board-bar">{controls}</div>
+          <div className="board-bar">
+            {controls}
+            {live}
+          </div>
           <div className="grid">
             <main>
               {!board.connected ? (

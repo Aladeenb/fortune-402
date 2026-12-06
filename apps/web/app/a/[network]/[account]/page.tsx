@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AccountDetail } from "@/components/AccountDetail";
 import { Ext } from "@/components/Ext";
-import { CopyId } from "@/components/CopyId";
+import { CopyId, CopyText } from "@/components/CopyId";
 import { Identicon } from "@/components/Identicon";
 import { Footer, Masthead, WindowTabs } from "@/components/Shell";
 import { DEFAULT_WINDOW, getAccount, isAccountId, parseNetwork, parseWindow } from "@/lib/data";
@@ -65,7 +65,9 @@ export default async function AccountPage({ params, searchParams }: Props) {
         <div className="page-title">
           <div className="acct-title">
             <Identicon id={books.accountId} cell={8} />
-            <h1>{books.accountId}</h1>
+            <h1>
+              <CopyText id={books.accountId} />
+            </h1>
             <CopyId id={books.accountId} />
             <Ext href={hashscanAccount(network, books.accountId)} className="quiet">
               HashScan ↗
@@ -78,7 +80,7 @@ export default async function AccountPage({ params, searchParams }: Props) {
               <span className={view.reviewed ? "chip green" : "chip"}>{view.reviewed ? "Reviewed" : "Unreviewed"}</span>
             )}
           </div>
-          <DemoSteps step={0} />
+          <DemoSteps step={0} links={{ 1: orderHref(books.accountId, network, window) }} />
         </div>
         <p className="tag small">
           Hedera {network}

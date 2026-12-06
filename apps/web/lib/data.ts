@@ -26,7 +26,8 @@ export type WindowKey = "hackathon" | "7d" | "all";
 export const NETWORKS: readonly Network[] = ["mainnet", "testnet"];
 /** The windows offered as tabs. "hackathon" still parses, so older links keep working. */
 export const WINDOWS: readonly WindowKey[] = ["7d", "all"];
-export const DEFAULT_NETWORK: Network = "mainnet";
+/** Testnet holds the hackathon's traffic, so a first visit lands there. `boardHref` in lib/format.ts must agree. */
+export const DEFAULT_NETWORK: Network = "testnet";
 export const DEFAULT_WINDOW: WindowKey = "7d";
 
 /** An amount as the books keep it: integer strings per asset, plus exact USD when it has been computed. */

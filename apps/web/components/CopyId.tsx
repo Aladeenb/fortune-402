@@ -4,18 +4,33 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 /** A round icon button that copies an account id. It sits beside the id, never inside a link. */
+async function copyId(id: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(id);
+    toast.success(`${id} copied`);
+    return true;
+  } catch {
+    toast.error("Could not copy. Select the id and copy it by hand.");
+    return false;
+  }
+}
+
+/** The id itself, as text that copies on click: the account page's headline. */
+export function CopyText({ id }: { id: string }) {
+  return (
+    <button type="button" className="copy-text" onClick={() => void copyId(id)} title="Copy the id">
+      {id}
+    </button>
+  );
+}
+
 export function CopyId({ id, className }: { id: string; className?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(id);
-      toast.success(`${id} copied`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.error("Could not copy. Select the id and copy it by hand.");
-    }
+    if (!(await copyId(id))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   }
 
   return (

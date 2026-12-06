@@ -1152,7 +1152,19 @@ h2.section {
 
   /* On a phone the board keeps rank, agent, external revenue and payers. The copy button
      would cost the payers column; the account page has one beside the id. */
-  table.board .copy-id {
+  table.board /* An id that copies when clicked: looks like the text it is, with a copy cursor. */
+.copy-text {
+  all: unset;
+  cursor: copy;
+  border-radius: 6px;
+}
+
+.copy-text:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.copy-id {
     display: none;
   }
 
@@ -1332,8 +1344,9 @@ h2.section {
   gap: 12px;
 }
 
+/* Filters, then search, then the live mark: in that order, left to right. */
 .board-bar .board-controls {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 }
 
 .live-wrap {
@@ -1373,7 +1386,6 @@ h2.section {
 
 /* Search: on the right of the controls; "/" focuses it. */
 .search {
-  margin-left: auto;
   flex: 0 1 320px;
   min-width: 220px;
   display: flex;
@@ -1725,9 +1737,10 @@ dialog.welcome h2 {
 }
 
 @media (max-width: 720px) {
+  /* A phone: filters and the live mark on one line, search on its own line below. */
   .search {
-    margin-left: 0;
     flex: 1 1 100%;
+    order: 1;
   }
 
   /* A phone keeps rank, id, revenue and payers in view: no icon, a narrower rank. */
