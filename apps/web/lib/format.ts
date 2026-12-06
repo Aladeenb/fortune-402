@@ -139,6 +139,24 @@ export function formatTs(ts: ConsensusTs): string {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/**
+ * How long ago a ledger time was, for times within a day: "just now", "4 min ago",
+ * "2 h 5 min ago", "7 h ago". Older times, and times in the future, read as
+ * "Dec 3 17:42 UTC".
+ */
+export function agoText(ts: ConsensusTs, nowMs: number): string {
+  const d = date(ts);
+  if (!d) return "unknown";
+  const s = Math.floor((nowMs - d.getTime()) / 1000);
+  if (s < -60 || s >= 24 * 3600) return `${formatShortTs(ts)} UTC`;
+  if (s < 45) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return h < 3 && rest > 0 ? `${h} h ${rest} min ago` : `${h} h ago`;
+}
+
 /** "Dec 3 17:42" (UTC) */
 export function formatShortTs(ts: ConsensusTs): string {
   const d = date(ts);

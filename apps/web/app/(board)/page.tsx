@@ -1,6 +1,7 @@
 import { INDICATOR_VERSION, wasScanned } from "@fortune402/books";
 import { Suspense } from "react";
 import type { Network } from "@fortune402/shared";
+import { Ago } from "@/components/Ago";
 import { BoardLoading } from "@/components/BoardLoading";
 import { BoardTable } from "@/components/BoardTable";
 import { Info } from "@/components/Info";
@@ -10,7 +11,7 @@ import { Ticks } from "@/components/Ticks";
 import { Welcome } from "@/components/Welcome";
 import { DEFAULT_NETWORK, DEFAULT_WINDOW, getBoard, parseNetwork, parseWindow, type Board as BoardData, type WindowKey } from "@/lib/data";
 import Link from "next/link";
-import { accountHref, boardHref, formatShortTs, formatTs, moneyText, plural } from "@/lib/format";
+import { accountHref, boardHref, formatTs, moneyText, plural } from "@/lib/format";
 import { orderHref } from "@/lib/paid";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -73,7 +74,7 @@ async function Board({ network, window }: { network: Network; window: WindowKey 
     <span className="live-wrap">
       {board.watermark && (
         <span className="data-through" title={`Every payment settled up to ${formatTs(board.watermark)} is counted`}>
-          Data through {formatShortTs(board.watermark)} UTC
+          <Ago ts={board.watermark} prefix="Data through " />
         </span>
       )}
       <Live seconds={REFRESH_S} />
