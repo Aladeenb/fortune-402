@@ -47,50 +47,7 @@ export function NetworkGraph({ layout, network, window, stats, fit = false }: Pr
     `${formatCount(stats.related)} were set aside by the rules, ${formatCount(stats.twoWayPairs)} pairs pay each other.`;
   return (
     <section className="card ng">
-      <ul className="ng-legend" aria-label="Legend">
-        <li>
-          <svg width="18" height="18" aria-hidden="true">
-            <circle cx="9" cy="9" r="7" className="ng-swatch both" />
-          </svg>
-          Sells and buys
-        </li>
-        <li>
-          <svg width="18" height="18" aria-hidden="true">
-            <circle cx="9" cy="9" r="7" className="ng-swatch seller" />
-          </svg>
-          Sells only; bigger means more payments received
-        </li>
-        <li>
-          <svg width="18" height="18" aria-hidden="true">
-            <circle cx="9" cy="9" r="3.5" className="ng-swatch buyer" />
-          </svg>
-          Buys only
-        </li>
-        <li>
-          <svg width="28" height="18" aria-hidden="true">
-            <line x1="2" y1="9" x2="26" y2="9" className="ng-edge payment" />
-          </svg>
-          Payment, payer to payee
-        </li>
-        <li>
-          <svg width="28" height="18" aria-hidden="true">
-            <line x1="2" y1="9" x2="26" y2="9" className="ng-edge related" />
-          </svg>
-          Set aside: related accounts
-        </li>
-        <li>
-          <svg width="28" height="18" aria-hidden="true">
-            <line x1="2" y1="9" x2="26" y2="9" className="ng-edge two-way" />
-          </svg>
-          Money both ways
-        </li>
-        <li>
-          <svg width="28" height="18" aria-hidden="true">
-            <line x1="2" y1="9" x2="26" y2="9" className="ng-create" />
-          </svg>
-          One account created the other
-        </li>
-      </ul>
+      <NetworkLegend />
       <svg
         className="ng-svg"
         viewBox={box}
@@ -175,5 +132,55 @@ export function NetworkGraph({ layout, network, window, stats, fit = false }: Pr
         </p>
       )}
     </section>
+  );
+}
+
+/** What each mark means. Shared by the still and the live drawing. */
+export function NetworkLegend() {
+  return (
+      <ul className="ng-legend" aria-label="Legend">
+        <li>
+          <svg width="18" height="18" aria-hidden="true">
+            <circle cx="9" cy="9" r="7" className="ng-swatch both" />
+          </svg>
+          Sells and buys
+        </li>
+        <li>
+          <svg width="18" height="18" aria-hidden="true">
+            <circle cx="9" cy="9" r="7" className="ng-swatch seller" />
+          </svg>
+          Sells only; bigger means more payments received
+        </li>
+        <li>
+          <svg width="18" height="18" aria-hidden="true">
+            <circle cx="9" cy="9" r="3.5" className="ng-swatch buyer" />
+          </svg>
+          Buys only
+        </li>
+        <li>
+          <svg width="28" height="18" aria-hidden="true">
+            <line x1="2" y1="9" x2="26" y2="9" className="ng-edge payment" />
+          </svg>
+          Payment, payer to payee
+        </li>
+        <li>
+          <svg width="28" height="18" aria-hidden="true">
+            <line x1="2" y1="9" x2="26" y2="9" className="ng-edge related" />
+          </svg>
+          Set aside: related accounts
+        </li>
+        <li>
+          <svg width="28" height="18" aria-hidden="true">
+            <line x1="2" y1="9" x2="26" y2="9" className="ng-edge two-way" />
+          </svg>
+          Money both ways
+        </li>
+        <li>
+          <svg width="28" height="18" aria-hidden="true">
+            <line x1="2" y1="9" x2="26" y2="9" className="ng-create" />
+          </svg>
+          One account created the other
+        </li>
+      </ul>
   );
 }

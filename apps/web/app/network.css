@@ -148,3 +148,107 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+
+/* The live drawing (components/AgentGraphLive.tsx). */
+.ngl {
+  position: relative;
+}
+
+.ngl-svg {
+  display: block;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.ngl-svg:active {
+  cursor: grabbing;
+}
+
+.ngl-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+}
+
+.ngl-tools button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  font: 600 13px/1 var(--sans);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background var(--hover) ease, transform var(--press) var(--ease-out);
+}
+
+.ngl-tools button:hover {
+  background: var(--soft);
+}
+
+.ngl-tools button:active {
+  transform: scale(0.96);
+}
+
+.ngl .dim {
+  opacity: 0.12;
+}
+
+.ngl .ng-node,
+.ngl .ng-edge,
+.ngl .ng-create {
+  transition: opacity var(--hover) ease;
+}
+
+.ngl .ng-node.hot circle {
+  stroke-width: 3.5;
+}
+
+.ngl-card {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pop);
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  font-size: 13px;
+  pointer-events: none;
+  transform: translate(14px, 14px);
+  animation: ngl-in var(--tip) var(--ease-out);
+}
+
+.ngl-card .mono {
+  font: 600 13px/1.2 var(--mono);
+}
+
+.ngl-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@keyframes ngl-in {
+  from {
+    opacity: 0;
+    transform: translate(14px, 18px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ngl-card {
+    animation: none;
+  }
+}
