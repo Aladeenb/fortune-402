@@ -13,18 +13,21 @@ export interface AgentAnswer {
 }
 
 /**
- * The agent's health, kept for a short while. Order and Books both open with it, and each read
- * crosses the agent's tunnel. Only a good answer is kept, so an agent that comes back shows at once.
+ * Answers kept for a short while, per path and query. Order and Books open with the agent's health,
+ * and Books with its ledger; each read crosses the agent's tunnel. Only a good answer is kept, so
+ * an agent that comes back shows at once. The ledger changes only when the agent is paid or refunds.
  */
-const HEALTH_TTL_MS = 30_000;
-let health: { at: number; answer: AgentAnswer } | null = null;
+const TTL_MS: Record<string, number> = { "/health": 30_000, "/ledger": 15_000 };
+const kept = new Map<string, { at: number; answer: AgentAnswer }>();
 
 /** GET one fixed agent path. Never throws. Repeated calls in one request are made once. */
 export const agentGet = cache(async (path: string, search = ""): Promise<AgentAnswer> => {
-  const isHealth = path === "/health" && search === "";
-  if (isHealth && health && Date.now() - health.at < HEALTH_TTL_MS) return health.answer;
+  const ttl = TTL_MS[path];
+  const key = `${path}${search}`;
+  const hit = ttl ? kept.get(key) : undefined;
+  if (ttl && hit && Date.now() - hit.at < ttl) return hit.answer;
   const answer = await read(path, search);
-  if (isHealth && answer.status === 200 && answer.body !== null) health = { at: Date.now(), answer };
+  if (ttl && answer.status === 200 && answer.body !== null) kept.set(key, { at: Date.now(), answer });
   return answer;
 });
 
