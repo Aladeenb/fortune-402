@@ -8,9 +8,12 @@ interface Props {
   network: Network;
   window: WindowKey;
   stats: NetStats;
+  /** One group only: crop the drawing to it, centre it, and drop its frame. */
+  fit?: boolean;
 }
 
 function role(n: PlacedNode): string {
+  if (n.center) return "the agent on this page";
   if (n.operator) return "the CPA agent that runs this board";
   if (n.sells && n.buys) return "sells and buys";
   return n.sells ? "sells" : "buys";
@@ -24,6 +27,7 @@ function nodeTitle(n: PlacedNode): string {
 }
 
 function nodeClass(n: PlacedNode): string {
+  if (n.center) return "ng-node center";
   if (n.operator) return "ng-node op";
   if (n.sells && n.buys) return "ng-node both";
   return n.sells ? "ng-node seller" : "ng-node buyer";
@@ -34,7 +38,9 @@ function nodeClass(n: PlacedNode): string {
  * payer and payee. Plain SVG rendered on the server; every node is a link to its account
  * page. Connected groups are drawn in their own squares, largest first.
  */
-export function NetworkGraph({ layout, network, window, stats }: Props) {
+export function NetworkGraph({ layout, network, window, stats, fit = false }: Props) {
+  const frame = fit && layout.groups[0] ? layout.groups[0] : null;
+  const box = frame ? `${frame.x - 4} ${frame.y - 4} ${frame.size + 8} ${frame.size + 8}` : `-4 -4 ${layout.width + 8} ${layout.height + 8}`;
   const label =
     `Graph of ${plural(stats.accounts, "account", "accounts")} and ${plural(stats.links, "payment link", "payment links")}: ` +
     `${formatCount(stats.both)} accounts both sell and buy, ${formatCount(stats.agentToAgent)} links go from one seller to another, ` +
@@ -87,7 +93,8 @@ export function NetworkGraph({ layout, network, window, stats }: Props) {
       </ul>
       <svg
         className="ng-svg"
-        viewBox={`-4 -4 ${layout.width + 8} ${layout.height + 8}`}
+        viewBox={box}
+        style={frame ? { maxWidth: Math.round(frame.size * 1.25), margin: "0 auto", minWidth: 0 } : undefined}
         role="img"
         aria-label={label}
       >
@@ -107,7 +114,7 @@ export function NetworkGraph({ layout, network, window, stats }: Props) {
             </marker>
           ))}
         </defs>
-        {layout.groups.map((g) => (
+        {!frame && layout.groups.map((g) => (
           <rect key={`${g.x},${g.y}`} x={g.x} y={g.y} width={g.size} height={g.size} rx="12" className="ng-group" />
         ))}
         <g>
@@ -144,13 +151,20 @@ export function NetworkGraph({ layout, network, window, stats }: Props) {
             <a key={n.id} href={accountHref(network, n.id, window)} className={nodeClass(n)}>
               <title>{nodeTitle(n)}</title>
               <circle cx={n.x} cy={n.y} r={n.r} />
-              {n.label && (
-                <text x={n.x + n.r + 4} y={n.y + 4}>
-                  {n.operator ? `CPA ${n.id}` : n.id}
-                </text>
-              )}
             </a>
           ))}
+        </g>
+        {/* Labels last, so no circle covers one. */}
+        <g aria-hidden="true">
+          {layout.nodes
+            .filter((n) => n.label)
+            .map((n) => (
+              <g key={`l${n.id}`} className={nodeClass(n)}>
+                <text x={n.x + n.r + 4} y={n.y + 4}>
+                  {n.operator && !n.center ? `CPA ${n.id}` : n.id}
+                </text>
+              </g>
+            ))}
         </g>
       </svg>
       {layout.hidden.groups > 0 && (

@@ -20,7 +20,7 @@ import { operatorAccount } from "./operator";
 import { readDatabase } from "./source-db";
 import { readSnapshotFile } from "./source-file";
 import { readSnapshotUrl } from "./source-url";
-import { networkModel, type NetModel } from "./network-graph";
+import { egoModel, networkModel, type NetModel } from "./network-graph";
 
 export type WindowKey = "hackathon" | "7d" | "all";
 
@@ -180,31 +180,29 @@ export async function getAccount(
   }
 }
 
-export type NetworkResult =
-  | { status: "ok"; model: NetModel; watermark: ConsensusTs | null }
-  | { status: "disconnected" };
-
 // One model per snapshot window: the snapshot objects are cached by their sources, so a
 // page reload inside their cache time does not build the model again.
 const networkCache = new WeakMap<object, NetModel>();
 
-/** Every account paid or paying over x402 in the window, and who paid whom. */
-export async function getNetwork(network: Network, window: WindowKey): Promise<NetworkResult> {
+/**
+ * One agent's corner of the x402 economy in the window: who paid it, whom it paid, and who
+ * those accounts trade with. Null when there is no data source or the agent has no payment.
+ */
+export async function getAgentNetwork(network: Network, accountId: AccountId, window: WindowKey): Promise<NetModel | null> {
   const snapshot = await load();
-  if (!snapshot) return { status: "disconnected" };
+  if (!snapshot) return null;
   try {
-    const net = snapshot.networks[network];
-    const win = net.windows?.[window];
-    if (!win) return { status: "ok", model: networkModel({ accounts: {} }, null), watermark: net.watermark };
+    const win = snapshot.networks[network].windows?.[window];
+    if (!win) return null;
     let model = networkCache.get(win);
     if (!model) {
       model = networkModel(win, operatorAccount(network));
       networkCache.set(win, model);
     }
-    return { status: "ok", model, watermark: net.watermark };
+    return egoModel(model, accountId);
   } catch (err) {
     console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
-    return { status: "disconnected" };
+    return null;
   }
 }
 

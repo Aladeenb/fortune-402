@@ -161,14 +161,6 @@ export function boardHref(network: Network, window: WindowKey): string {
   return query ? `/?${query}` : "/";
 }
 
-export function networkHref(network: Network, window: WindowKey): string {
-  const params = new URLSearchParams();
-  if (network !== "testnet") params.set("network", network);
-  if (window !== "7d") params.set("window", window);
-  const query = params.toString();
-  return query ? `/network?${query}` : "/network";
-}
-
 export function accountHref(network: Network, accountId: string, window: WindowKey): string {
   const params = new URLSearchParams();
   if (window !== "7d") params.set("window", window);

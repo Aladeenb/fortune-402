@@ -25,6 +25,8 @@ export interface NetNode {
   buys: boolean;
   /** The account that runs the board. */
   operator: boolean;
+  /** The agent whose page this graph is on. */
+  center?: boolean;
 }
 
 export interface NetEdge {
@@ -145,6 +147,60 @@ export function networkModel(win: Pick<SnapshotWindow, "accounts">, operator: Ac
   };
 }
 
+function statsOf(nodes: readonly NetNode[], edges: readonly NetEdge[], creations: readonly NetCreation[]): NetStats {
+  const keys = new Set(edges.map((e) => pairKey(e.payer, e.payee)));
+  const sells = new Set(edges.map((e) => e.payee));
+  return {
+    accounts: nodes.length,
+    sellers: nodes.filter((n) => n.sells).length,
+    buyers: nodes.filter((n) => n.buys).length,
+    both: nodes.filter((n) => n.sells && n.buys).length,
+    links: edges.length,
+    payments: edges.reduce((s, e) => s + e.payments, 0),
+    agentToAgent: edges.filter((e) => sells.has(e.payer)).length,
+    twoWayPairs: edges.filter((e) => keys.has(pairKey(e.payee, e.payer))).length / 2,
+    related: edges.filter((e) => e.kind === "related").length,
+    creations: creations.length,
+  };
+}
+
+/**
+ * One agent's corner of the economy: the agent, every account it paid or was paid by, and
+ * (up to `hops` steps out) who those accounts trade with. Past the first step, the busiest
+ * links come first and at most `cap` accounts are kept in all. Null when the agent has no
+ * payment in the window.
+ */
+export function egoModel(model: NetModel, center: AccountId, hops = 2, cap = 60): NetModel | null {
+  if (!model.nodes.some((n) => n.id === center)) return null;
+  const nbrs = new Map<AccountId, { id: AccountId; payments: number }[]>();
+  const add = (a: AccountId, b: AccountId, payments: number) => {
+    (nbrs.get(a) ?? nbrs.set(a, []).get(a)!).push({ id: b, payments });
+  };
+  for (const e of model.edges) {
+    add(e.payer, e.payee, e.payments);
+    add(e.payee, e.payer, e.payments);
+  }
+  const keep = new Set<AccountId>([center]);
+  let ring: AccountId[] = [center];
+  for (let hop = 1; hop <= hops && ring.length > 0; hop += 1) {
+    const next = new Map<AccountId, number>();
+    for (const id of ring) {
+      for (const n of nbrs.get(id) ?? []) {
+        if (!keep.has(n.id)) next.set(n.id, (next.get(n.id) ?? 0) + n.payments);
+      }
+    }
+    const ordered = [...next.entries()].sort((a, b) => b[1] - a[1] || compareIds(a[0], b[0])).map(([id]) => id);
+    // The first step is the agent's own trading partners: all of them stay.
+    const room = hop === 1 ? ordered.length : Math.max(0, cap - keep.size);
+    ring = ordered.slice(0, room);
+    for (const id of ring) keep.add(id);
+  }
+  const edges = model.edges.filter((e) => keep.has(e.payer) && keep.has(e.payee));
+  const creations = model.creations.filter((c) => keep.has(c.creator) && keep.has(c.account));
+  const nodes = model.nodes.filter((n) => keep.has(n.id)).map((n) => ({ ...n, center: n.id === center }));
+  return { nodes, edges, creations, stats: statsOf(nodes, edges, creations) };
+}
+
 // ---------------------------------------------------------------------------------------
 // Layout
 
@@ -239,7 +295,11 @@ export function groupsOf(model: NetModel): AccountId[][] {
  * Starts from a sunflower spiral in id order and runs a fixed number of steps with a fixed
  * cooling schedule, so it never depends on chance.
  */
-function placeGroup(ids: readonly AccountId[], pairs: ReadonlyArray<[number, number]>): { x: number; y: number }[] {
+function placeGroup(
+  ids: readonly AccountId[],
+  pairs: ReadonlyArray<[number, number]>,
+  pinned = -1,
+): { x: number; y: number }[] {
   const n = ids.length;
   if (n === 1) return [{ x: 0.5, y: 0.5 }];
   if (n === 2) return [{ x: 0.15, y: 0.5 }, { x: 0.85, y: 0.5 }];
@@ -292,6 +352,10 @@ function placeGroup(ids: readonly AccountId[], pairs: ReadonlyArray<[number, num
       px[i]! += (dx[i]! / d) * move;
       py[i]! += (dy[i]! / d) * move;
     }
+    if (pinned >= 0) {
+      px[pinned] = 0.5;
+      py[pinned] = 0.5;
+    }
   }
   // Fit into the unit square, keeping the aspect.
   let minX = Infinity;
@@ -303,6 +367,13 @@ function placeGroup(ids: readonly AccountId[], pairs: ReadonlyArray<[number, num
     maxX = Math.max(maxX, px[i]!);
     minY = Math.min(minY, py[i]!);
     maxY = Math.max(maxY, py[i]!);
+  }
+  if (pinned >= 0) {
+    // Keep the pinned account in the middle: scale by the furthest reach from it.
+    let reach = 0;
+    for (let i = 0; i < n; i += 1) reach = Math.max(reach, Math.abs(px[i]! - 0.5), Math.abs(py[i]! - 0.5));
+    const scale = reach > 0 ? 0.5 / reach : 1;
+    return ids.map((_, i) => ({ x: 0.5 + (px[i]! - 0.5) * scale, y: 0.5 + (py[i]! - 0.5) * scale }));
   }
   const span = Math.max(maxX - minX, maxY - minY) || 1;
   const offX = (1 - (maxX - minX) / span) / 2;
@@ -327,7 +398,7 @@ export function layoutNetwork(model: NetModel, options: LayoutOptions): NetLayou
 
   const maxReceived = Math.max(1, ...model.nodes.map((n) => n.received));
   const radius = (n: NetNode): number =>
-    n.operator ? 11 : n.sells ? 4.5 + 13 * Math.sqrt(n.received / maxReceived) : 3;
+    n.center ? 13 : n.operator ? 11 : n.sells ? 4.5 + 13 * Math.sqrt(n.received / maxReceived) : 3;
   const labelled = new Set(
     [...model.nodes]
       .filter((n) => n.sells)
@@ -360,7 +431,7 @@ export function layoutNetwork(model: NetModel, options: LayoutOptions): NetLayou
       const b = index.get(c.account);
       if (a !== undefined && b !== undefined) pairs.push([a, b]);
     }
-    const unit = placeGroup(ids, pairs);
+    const unit = placeGroup(ids, pairs, ids.findIndex((id) => byId.get(id)!.center));
     const pad = 24;
     ids.forEach((id, i) => {
       const n = byId.get(id)!;
@@ -374,7 +445,7 @@ export function layoutNetwork(model: NetModel, options: LayoutOptions): NetLayou
 
   const nodes: PlacedNode[] = model.nodes.flatMap((n) => {
     const p = pos.get(n.id);
-    return p ? [{ ...n, x: round(p.x), y: round(p.y), r: round(p.r), label: n.operator || labelled.has(n.id) }] : [];
+    return p ? [{ ...n, x: round(p.x), y: round(p.y), r: round(p.r), label: Boolean(n.center) || n.operator || labelled.has(n.id) }] : [];
   });
   const maxPayments = Math.max(1, ...model.edges.map((e) => e.payments));
   const edges: PlacedEdge[] = model.edges.flatMap((e) => {

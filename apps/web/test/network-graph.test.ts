@@ -135,3 +135,36 @@ describe("layoutNetwork", () => {
     expect(ms).toBeLessThan(3000);
   });
 });
+
+describe("egoModel", () => {
+  const model = networkModel(WINDOW, "0.0.99");
+
+  it("keeps the agent, its trading partners and theirs, and marks the agent", async () => {
+    const { egoModel } = await import("@/lib/network-graph");
+    const ego = egoModel(model, "0.0.20")!;
+    expect(ego.nodes.map((n) => n.id)).toEqual(["0.0.10", "0.0.20", "0.0.30"]);
+    expect(ego.nodes.filter((n) => n.center).map((n) => n.id)).toEqual(["0.0.20"]);
+    expect(ego.stats.links).toBe(3);
+    expect(ego.stats.twoWayPairs).toBe(1);
+  });
+
+  it("stops after one step when asked, and caps the second step", async () => {
+    const { egoModel } = await import("@/lib/network-graph");
+    expect(egoModel(model, "0.0.30", 1)!.nodes.map((n) => n.id)).toEqual(["0.0.10", "0.0.30"]);
+    expect(egoModel(model, "0.0.30", 2, 2)!.nodes.map((n) => n.id)).toEqual(["0.0.10", "0.0.30"]);
+  });
+
+  it("is null for an account with no payment in the window", async () => {
+    const { egoModel } = await import("@/lib/network-graph");
+    expect(egoModel(model, "0.0.12345")).toBeNull();
+  });
+
+  it("draws the agent in the middle", async () => {
+    const { egoModel } = await import("@/lib/network-graph");
+    const l = layoutNetwork(egoModel(model, "0.0.10")!, { width: 600, minGroup: 1, maxGroups: 1 });
+    const g = l.groups[0]!;
+    const c = l.nodes.find((n) => n.center)!;
+    expect(Math.abs(c.x - (g.x + g.size / 2))).toBeLessThan(1);
+    expect(Math.abs(c.y - (g.y + g.size / 2))).toBeLessThan(1);
+  });
+});

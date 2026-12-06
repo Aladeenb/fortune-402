@@ -130,3 +130,21 @@
     transition: none;
   }
 }
+
+.ng-node.center circle {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.ng-node.center text {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.ng-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
