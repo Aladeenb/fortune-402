@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 const LINKS = [
   { href: "/", label: "Board", match: (p: string) => p === "/" || p.startsWith("/a/") },
+  { href: "/network", label: "Network", match: (p: string) => p.startsWith("/network") },
   { href: "/order", label: "Order a review", match: (p: string) => p.startsWith("/order") || p.startsWith("/r/") },
   { href: "/cpa", label: "Books", match: (p: string) => p.startsWith("/cpa") },
 ] as const;

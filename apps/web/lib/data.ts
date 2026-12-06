@@ -20,6 +20,7 @@ import { operatorAccount } from "./operator";
 import { readDatabase } from "./source-db";
 import { readSnapshotFile } from "./source-file";
 import { readSnapshotUrl } from "./source-url";
+import { networkModel, type NetModel } from "./network-graph";
 
 export type WindowKey = "hackathon" | "7d" | "all";
 
@@ -173,6 +174,34 @@ export async function getAccount(
   try {
     const view = accountFromSnapshot(snapshot, network, accountId, window);
     return view ? { status: "ok", view } : { status: "not_found" };
+  } catch (err) {
+    console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
+    return { status: "disconnected" };
+  }
+}
+
+export type NetworkResult =
+  | { status: "ok"; model: NetModel; watermark: ConsensusTs | null }
+  | { status: "disconnected" };
+
+// One model per snapshot window: the snapshot objects are cached by their sources, so a
+// page reload inside their cache time does not build the model again.
+const networkCache = new WeakMap<object, NetModel>();
+
+/** Every account paid or paying over x402 in the window, and who paid whom. */
+export async function getNetwork(network: Network, window: WindowKey): Promise<NetworkResult> {
+  const snapshot = await load();
+  if (!snapshot) return { status: "disconnected" };
+  try {
+    const net = snapshot.networks[network];
+    const win = net.windows?.[window];
+    if (!win) return { status: "ok", model: networkModel({ accounts: {} }, null), watermark: net.watermark };
+    let model = networkCache.get(win);
+    if (!model) {
+      model = networkModel(win, operatorAccount(network));
+      networkCache.set(win, model);
+    }
+    return { status: "ok", model, watermark: net.watermark };
   } catch (err) {
     console.error(`data source is malformed: ${err instanceof Error ? err.message : String(err)}`);
     return { status: "disconnected" };
