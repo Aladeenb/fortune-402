@@ -1,6 +1,7 @@
 "use client";
 
 import { Drawer } from "@base-ui/react/drawer";
+import { Ago } from "./Ago";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,7 +18,7 @@ import type { Network } from "@fortune402/shared";
 import type { AccountView, BoardRow, Money, WindowKey } from "@/lib/data";
 import { CopyId } from "./CopyId";
 import { orderHref } from "@/lib/paid";
-import { accountHref, cleanName, formatCount, hashscanAccount, isZero, moneyParts, sameMoney } from "@/lib/format";
+import { accountHref, cleanName, formatCount, formatTs, hashscanAccount, hashscanTx, isZero, moneyParts, sameMoney } from "@/lib/format";
 import { rowChips } from "@/lib/labels";
 import { AccountDetail } from "./AccountDetail";
 import { Amount, AmountText, Count } from "./Amount";
@@ -328,6 +329,17 @@ export function BoardTable({ network, window: win, rows, controls, live, aside }
                       ))}
                       <CopyId id={books.accountId} />
                       </div>
+                      {row.lastPaidTs && (
+                        <a
+                          className="last-paid"
+                          href={hashscanTx(network, row.lastPaidTs) ?? undefined}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={`Last x402 payment received: ${formatTs(row.lastPaidTs)}. Opens HashScan.`}
+                        >
+                          <Ago ts={row.lastPaidTs} prefix="Last paid " />
+                        </a>
+                      )}
                     </td>
                     <td className="pos">
                       <Figure parts={moneyParts(network, external)} />

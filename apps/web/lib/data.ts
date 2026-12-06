@@ -48,6 +48,8 @@ export interface BoardRow {
   links: Link[];
   /** Indicators R4 and R2. Display only; null when there is nothing to show. */
   flow: AccountIndicators | null;
+  /** The latest payment this account received in the window. Null when none is indexed. */
+  lastPaidTs: ConsensusTs | null;
 }
 
 export interface Board {

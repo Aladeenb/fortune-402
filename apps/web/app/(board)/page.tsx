@@ -1,6 +1,7 @@
 import { INDICATOR_VERSION, wasScanned } from "@fortune402/books";
 import { Suspense } from "react";
 import type { Network } from "@fortune402/shared";
+import { Ago } from "@/components/Ago";
 import { BoardLoading } from "@/components/BoardLoading";
 import { BoardTable } from "@/components/BoardTable";
 import { Info } from "@/components/Info";
@@ -71,6 +72,11 @@ async function Board({ network, window }: { network: Network; window: WindowKey 
   );
   const live = (
     <span className="live-wrap">
+      {board.watermark && (
+        <span className="data-through" title={`Every payment settled up to ${formatTs(board.watermark)} is counted`}>
+          <Ago ts={board.watermark} prefix="Data through " />
+        </span>
+      )}
       <Live seconds={REFRESH_S} />
       <Info label="Coverage" content={<Coverage board={board} />} small />
     </span>
