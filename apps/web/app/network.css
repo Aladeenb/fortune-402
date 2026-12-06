@@ -157,9 +157,9 @@
 .ngl-svg {
   display: block;
   width: 100%;
-  max-width: 820px;
-  margin: 0 auto;
   height: auto;
+  border-radius: var(--r-pop);
+  background: radial-gradient(circle at 50% 50%, var(--soft), var(--paper) 70%);
   touch-action: none;
   user-select: none;
   cursor: grab;
@@ -171,8 +171,8 @@
 
 .ngl-tools {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: 10px;
+  right: 10px;
   z-index: 1;
   display: flex;
   gap: 6px;
@@ -206,7 +206,15 @@
 .ngl .ng-node,
 .ngl .ng-edge,
 .ngl .ng-create {
-  transition: opacity var(--hover) ease;
+  transition: opacity 180ms ease;
+}
+
+.ngl .ng-node {
+  cursor: pointer;
+}
+
+.ngl .ng-node circle {
+  transition: stroke-width var(--hover) ease;
 }
 
 .ngl .ng-node.hot circle {

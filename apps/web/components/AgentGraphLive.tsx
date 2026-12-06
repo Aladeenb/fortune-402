@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export interface LiveNode {
   id: string;
-  /** Start position from the server layout, in the drawing's own px. */
+  /** Start position from the server layout, in a square of side `size`. */
   x: number;
   y: number;
   r: number;
@@ -41,8 +41,24 @@ interface Body {
   y: number;
   vx: number;
   vy: number;
+  hx: number;
+  hy: number;
   fixed: boolean;
 }
+
+interface View {
+  x: number;
+  y: number;
+  k: number;
+}
+
+/** The drawing is wide, like the card it sits in. */
+const W = 1200;
+const H = 640;
+/** Pixels per frame. */
+const MAX_SPEED = 10;
+const K_MIN = 0.4;
+const K_MAX = 4;
 
 const ROLE: Record<LiveNode["kind"], string> = {
   center: "The agent on this page",
@@ -52,30 +68,35 @@ const ROLE: Record<LiveNode["kind"], string> = {
   buyer: "Buys only",
 };
 
-/** Pixels per frame. */
-const MAX_SPEED = 9;
-
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+const clampK = (k: number) => Math.min(K_MAX, Math.max(K_MIN, k));
 
 /**
- * The agent's trading graph as a live picture. It starts from the server's layout, springs
- * out from the agent, and settles. Drag a node and the others follow; scroll to zoom, drag
- * the background to move around; hover a node to light up who it trades with; click it to
- * open its page. Under reduced motion it starts settled and never animates by itself.
+ * The agent's trading graph as a live picture. Positions are written straight to the SVG on
+ * every frame (React renders the structure once), so motion stays smooth. It grows out of
+ * the agent, settles, and then zooms to fit. Drag a node and its neighbours follow; scroll
+ * or pinch to zoom; drag the background to pan; hover to light up a node's trading partners;
+ * click to open it. Under reduced motion it starts settled and moves only when dragged.
  */
 export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
   const router = useRouter();
   const svg = useRef<SVGSVGElement>(null);
-  const bodies = useRef<Map<string, Body>>(new Map());
+  const world = useRef<SVGGElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const nodeEls = useRef(new Map<string, SVGGElement>());
+  const labelEls = useRef(new Map<string, SVGTextElement>());
+  const edgeEls = useRef(new Map<string, SVGLineElement>());
+  const bodies = useRef(new Map<string, Body>());
   const alpha = useRef(1);
+  const view = useRef<View>({ x: 0, y: 0, k: 1 });
+  const target = useRef<View>({ x: 0, y: 0, k: 1 });
+  const fitted = useRef(false);
   const frame = useRef<number | null>(null);
-  const [, setTick] = useState(0);
-  const [hover, setHover] = useState<string | null>(null);
-  const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const drag = useRef<{ id: string | null; moved: boolean; sx: number; sy: number; vx: number; vy: number } | null>(null);
-  const [still, setStill] = useState(false);
+  const hoverRef = useRef<string | null>(null);
+  const reduce = useRef(false);
+  const [hover, setHover] = useState<string | null>(null);
 
-  const centerId = nodes.find((n) => n.kind === "center")?.id ?? null;
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const neighbours = useMemo(() => {
     const m = new Map<string, Set<string>>();
@@ -90,49 +111,72 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
     }
     return m;
   }, [edges, creations]);
-  const springs = useMemo(
-    () => [...edges.map((e) => [e.payer, e.payee] as const), ...creations.map((c) => [c.creator, c.account] as const)],
+  const lines = useMemo(
+    () => [
+      ...creations.map((c) => ({ key: `c${c.creator}>${c.account}`, from: c.creator, to: c.account, offset: 0 })),
+      ...edges.map((e) => ({ key: `${e.payer}>${e.payee}`, from: e.payer, to: e.payee, offset: e.kind === "two-way" ? 2.5 : 0 })),
+    ],
     [edges, creations],
   );
 
-  // Bodies start bunched at the agent, so the graph springs out on first paint.
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setStill(reduce);
-    const mid = size / 2;
-    const map = new Map<string, Body>();
-    for (const n of nodes) {
-      const s = reduce ? 1 : 0.08;
-      map.set(n.id, { x: mid + (n.x - mid) * s, y: mid + (n.y - mid) * s, vx: 0, vy: 0, fixed: n.kind === "center" });
+  // ---- drawing: write positions straight to the elements -------------------------------
+  function paint() {
+    const v = view.current;
+    world.current?.setAttribute("transform", `translate(${v.x.toFixed(2)} ${v.y.toFixed(2)}) scale(${v.k.toFixed(4)})`);
+    for (const [id, b] of bodies.current) {
+      nodeEls.current.get(id)?.setAttribute("transform", `translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`);
+      const t = labelEls.current.get(id);
+      if (t) {
+        t.setAttribute("x", (b.x + byId.get(id)!.r + 4).toFixed(1));
+        t.setAttribute("y", (b.y + 4).toFixed(1));
+        t.setAttribute("font-size", (12 / Math.sqrt(v.k)).toFixed(2));
+      }
     }
-    bodies.current = map;
-    alpha.current = reduce ? 0 : 1;
-    setTick((t) => t + 1);
-    if (!reduce) start();
-    return () => {
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-      frame.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, size]);
+    for (const l of lines) {
+      const el = edgeEls.current.get(l.key);
+      const a = bodies.current.get(l.from);
+      const b = bodies.current.get(l.to);
+      if (!el || !a || !b) continue;
+      const ra = byId.get(l.from)!.r;
+      const rb = byId.get(l.to)!.r + 3;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const ux = dx / d;
+      const uy = dy / d;
+      const ox = -uy * l.offset;
+      const oy = ux * l.offset;
+      el.setAttribute("x1", (a.x + ux * ra + ox).toFixed(1));
+      el.setAttribute("y1", (a.y + uy * ra + oy).toFixed(1));
+      el.setAttribute("x2", (b.x - ux * rb + ox).toFixed(1));
+      el.setAttribute("y2", (b.y - uy * rb + oy).toFixed(1));
+    }
+    const h = hoverRef.current;
+    const c = card.current;
+    if (c && h) {
+      const b = bodies.current.get(h);
+      if (b) {
+        c.style.left = `${((b.x * v.k + v.x) / W) * 100}%`;
+        c.style.top = `${((b.y * v.k + v.y) / H) * 100}%`;
+      }
+    }
+  }
 
+  // ---- physics -------------------------------------------------------------------------
   function step() {
-    const list = [...bodies.current.entries()];
+    const list = [...bodies.current.values()];
     const a = alpha.current;
-    const mid = size / 2;
-    const ideal = Math.max(40, size / (2.2 * Math.sqrt(Math.max(1, list.length))));
-    // Pull toward the server layout: it keeps the picture readable and stable.
-    for (const [id, b] of list) {
-      const home = byId.get(id)!;
-      b.vx += (home.x - b.x) * 0.012 * a;
-      b.vy += (home.y - b.y) * 0.012 * a;
-      b.vx += (mid - b.x) * 0.002 * a;
-      b.vy += (mid - b.y) * 0.002 * a;
+    const ideal = Math.max(40, Math.sqrt((W * H) / Math.max(1, list.length)) * 0.5);
+    for (const b of list) {
+      b.vx += (b.hx - b.x) * 0.02 * a;
+      b.vy += (b.hy - b.y) * 0.02 * a;
+      // The card is wide: squeeze gently toward the middle line so the graph spreads sideways.
+      b.vy += (H / 2 - b.y) * 0.012 * a;
     }
     for (let i = 0; i < list.length; i += 1) {
-      const [, p] = list[i]!;
+      const p = list[i]!;
       for (let j = i + 1; j < list.length; j += 1) {
-        const [, q] = list[j]!;
+        const q = list[j]!;
         let dx = p.x - q.x;
         let dy = p.y - q.y;
         let d2 = dx * dx + dy * dy;
@@ -142,83 +186,146 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
           d2 = dx * dx + dy * dy;
         }
         if (d2 > ideal * ideal * 9) continue;
-        const f = ((ideal * ideal) / d2) * 0.06 * a;
+        const f = ((ideal * ideal) / d2) * 0.05 * a;
         p.vx += dx * f;
         p.vy += dy * f;
         q.vx -= dx * f;
         q.vy -= dy * f;
       }
     }
-    for (const [from, to] of springs) {
-      const p = bodies.current.get(from);
-      const q = bodies.current.get(to);
+    for (const l of lines) {
+      const p = bodies.current.get(l.from);
+      const q = bodies.current.get(l.to);
       if (!p || !q) continue;
       const dx = q.x - p.x;
       const dy = q.y - p.y;
       const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const f = ((d - ideal) / d) * 0.04 * a;
+      const f = ((d - ideal) / d) * 0.035 * a;
       p.vx += dx * f;
       p.vy += dy * f;
       q.vx -= dx * f;
       q.vy -= dy * f;
     }
-    for (const [, b] of list) {
+    for (const b of list) {
       if (b.fixed) {
         b.vx = 0;
         b.vy = 0;
         continue;
       }
-      b.vx *= 0.82;
-      b.vy *= 0.82;
-      // A speed limit, so the first frames grow out of the agent instead of exploding.
-      const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-      if (v > MAX_SPEED) {
-        b.vx *= MAX_SPEED / v;
-        b.vy *= MAX_SPEED / v;
+      b.vx *= 0.8;
+      b.vy *= 0.8;
+      const s = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      if (s > MAX_SPEED) {
+        b.vx *= MAX_SPEED / s;
+        b.vy *= MAX_SPEED / s;
       }
       b.x += b.vx;
       b.y += b.vy;
     }
-    alpha.current = Math.max(0, a * 0.985 - 0.0005);
+    alpha.current = Math.max(0, a * 0.982 - 0.0004);
+    // Once it has mostly settled, zoom to fit, once.
+    if (!fitted.current && alpha.current < 0.12) {
+      fitted.current = true;
+      target.current = fitView();
+    }
   }
 
-  function start() {
-    if (frame.current !== null) return;
-    const loop = () => {
-      step();
-      setTick((t) => t + 1);
-      frame.current = alpha.current > 0.004 || drag.current?.id ? requestAnimationFrame(loop) : null;
-    };
-    frame.current = requestAnimationFrame(loop);
+  /** The view that shows every node with a margin, centred. */
+  function fitView(): View {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const [id, b] of bodies.current) {
+      const r = byId.get(id)!.r + (byId.get(id)!.label ? 70 : 8);
+      x0 = Math.min(x0, b.x - 8);
+      y0 = Math.min(y0, b.y - 12);
+      x1 = Math.max(x1, b.x + r);
+      y1 = Math.max(y1, b.y + 12);
+    }
+    if (!Number.isFinite(x0)) return { x: 0, y: 0, k: 1 };
+    const k = clampK(Math.min((W - 24) / (x1 - x0 || 1), (H - 24) / (y1 - y0 || 1)));
+    return { k, x: W / 2 - ((x0 + x1) / 2) * k, y: H / 2 - ((y0 + y1) / 2) * k };
+  }
+
+  function loop() {
+    const moving = alpha.current > 0.003 || drag.current?.id;
+    if (moving && !reduce.current) step();
+    // Ease the view toward its target.
+    const v = view.current;
+    const t = target.current;
+    const ease = reduce.current ? 1 : 0.18;
+    v.x += (t.x - v.x) * ease;
+    v.y += (t.y - v.y) * ease;
+    v.k += (t.k - v.k) * ease;
+    const settled = Math.abs(t.x - v.x) < 0.1 && Math.abs(t.y - v.y) < 0.1 && Math.abs(t.k - v.k) < 0.001;
+    if (settled) Object.assign(v, t);
+    paint();
+    frame.current = moving || !settled ? requestAnimationFrame(loop) : null;
+  }
+
+  function kick() {
+    if (frame.current === null) frame.current = requestAnimationFrame(loop);
   }
 
   function reheat(to: number) {
-    if (still) return;
+    if (reduce.current) return;
     alpha.current = Math.max(alpha.current, to);
-    start();
+    kick();
   }
 
-  /** Pointer position in the drawing's own px. */
-  function toWorld(clientX: number, clientY: number) {
-    const el = svg.current!;
-    const rect = el.getBoundingClientRect();
-    const sx = ((clientX - rect.left) / rect.width) * size;
-    const sy = ((clientY - rect.top) / rect.height) * size;
-    return { x: (sx - view.x) / view.k, y: (sy - view.y) / view.k, sx, sy };
+  // ---- set up --------------------------------------------------------------------------
+  useEffect(() => {
+    reduce.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sx = (W * 0.96) / size;
+    const sy = (H * 0.8) / size;
+    const map = new Map<string, Body>();
+    for (const n of nodes) {
+      const hx = W / 2 + (n.x - size / 2) * sx;
+      const hy = H / 2 + (n.y - size / 2) * sy;
+      const s = reduce.current ? 1 : 0.05;
+      map.set(n.id, { x: W / 2 + (hx - W / 2) * s, y: H / 2 + (hy - H / 2) * s, vx: 0, vy: 0, hx, hy, fixed: n.kind === "center" });
+    }
+    bodies.current = map;
+    alpha.current = reduce.current ? 0 : 1;
+    fitted.current = false;
+    view.current = { x: 0, y: 0, k: 1 };
+    target.current = reduce.current ? fitView() : { x: 0, y: 0, k: 1 };
+    if (reduce.current) view.current = { ...target.current };
+    paint();
+    kick();
+    return () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, size]);
+
+  // ---- input ---------------------------------------------------------------------------
+  function toLocal(clientX: number, clientY: number) {
+    const rect = svg.current!.getBoundingClientRect();
+    return { sx: ((clientX - rect.left) / rect.width) * W, sy: ((clientY - rect.top) / rect.height) * H };
+  }
+
+  function zoomAt(sx: number, sy: number, by: number) {
+    const t = target.current;
+    const k = clampK(t.k * by);
+    target.current = { k, x: sx - ((sx - t.x) / t.k) * k, y: sy - ((sy - t.y) / t.k) * k };
+    kick();
   }
 
   function onNodeDown(e: React.PointerEvent, id: string) {
     e.stopPropagation();
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    drag.current = { id, moved: false, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+    svg.current?.setPointerCapture(e.pointerId);
+    drag.current = { id, moved: false, sx: e.clientX, sy: e.clientY, vx: 0, vy: 0 };
     const b = bodies.current.get(id);
     if (b) b.fixed = true;
-    reheat(0.3);
+    reheat(0.25);
   }
 
   function onBackgroundDown(e: React.PointerEvent) {
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    drag.current = { id: null, moved: false, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+    svg.current?.setPointerCapture(e.pointerId);
+    drag.current = { id: null, moved: false, sx: e.clientX, sy: e.clientY, vx: target.current.x, vy: target.current.y };
   }
 
   function onMove(e: React.PointerEvent) {
@@ -228,15 +335,21 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
     if (d.id) {
       const b = bodies.current.get(d.id);
       if (!b) return;
-      const w = toWorld(e.clientX, e.clientY);
-      b.x = w.x;
-      b.y = w.y;
-      reheat(0.2);
-      if (still) setTick((t) => t + 1);
+      const { sx, sy } = toLocal(e.clientX, e.clientY);
+      const v = view.current;
+      b.x = (sx - v.x) / v.k;
+      b.y = (sy - v.y) / v.k;
+      b.hx = b.x;
+      b.hy = b.y;
+      reheat(0.18);
+      if (reduce.current) paint();
     } else {
       const rect = svg.current!.getBoundingClientRect();
-      const scale = size / rect.width;
-      setView((v) => ({ ...v, x: d.vx + (e.clientX - d.sx) * scale, y: d.vy + (e.clientY - d.sy) * scale }));
+      const scale = W / rect.width;
+      const next = { ...target.current, x: d.vx + (e.clientX - d.sx) * scale, y: d.vy + (e.clientY - d.sy) * scale };
+      target.current = next;
+      view.current = { ...next };
+      paint();
     }
   }
 
@@ -245,98 +358,82 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
     drag.current = null;
     if (!d?.id) return;
     const b = bodies.current.get(d.id);
-    if (b && d.id !== centerId) b.fixed = false;
+    if (b && byId.get(d.id)!.kind !== "center") b.fixed = false;
     if (!d.moved) router.push(byId.get(d.id)!.href);
-    else reheat(0.15);
+    else reheat(0.12);
   }
 
-  // A wheel listener that is not passive, so the page does not scroll while zooming.
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const rect = el.getBoundingClientRect();
-      const sx = ((e.clientX - rect.left) / rect.width) * size;
-      const sy = ((e.clientY - rect.top) / rect.height) * size;
-      setView((v) => {
-        const k = Math.min(4, Math.max(0.5, v.k * Math.exp(-e.deltaY * 0.0015)));
-        return { k, x: sx - ((sx - v.x) / v.k) * k, y: sy - ((sy - v.y) / v.k) * k };
-      });
+      const { sx, sy } = toLocal(e.clientX, e.clientY);
+      zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0018));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [size]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const zoom = (by: number) =>
-    setView((v) => {
-      const k = Math.min(4, Math.max(0.5, v.k * by));
-      const m = size / 2;
-      return { k, x: m - ((m - v.x) / v.k) * k, y: m - ((m - v.y) / v.k) * k };
-    });
+  function setHot(id: string | null) {
+    hoverRef.current = id;
+    setHover(id);
+  }
+
+  useEffect(() => {
+    paint();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hover]);
 
   const lit = hover ? new Set([hover, ...(neighbours.get(hover) ?? [])]) : null;
-  const pos = (id: string) => bodies.current.get(id) ?? { x: size / 2, y: size / 2 };
   const hoverNode = hover ? byId.get(hover) : null;
-  const hoverPos = hover ? pos(hover) : null;
-
-  function seg(from: string, to: string, offset: number) {
-    const a = pos(from);
-    const b = pos(to);
-    const ra = byId.get(from)?.r ?? 3;
-    const rb = (byId.get(to)?.r ?? 3) + 3;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const d = Math.sqrt(dx * dx + dy * dy) || 1;
-    const ux = dx / d;
-    const uy = dy / d;
-    return {
-      x1: a.x + ux * ra - uy * offset,
-      y1: a.y + uy * ra + ux * offset,
-      x2: b.x - ux * rb - uy * offset,
-      y2: b.y - uy * rb + ux * offset,
-    };
-  }
+  const kindClass = (n: LiveNode) => (n.kind === "operator" ? "op" : n.kind);
 
   return (
     <div className="ngl">
       <div className="ngl-tools" role="group" aria-label="Graph controls">
-        <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in">
+        <button type="button" onClick={() => zoomAt(W / 2, H / 2, 1.3)} aria-label="Zoom in">
           +
         </button>
-        <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out">
+        <button type="button" onClick={() => zoomAt(W / 2, H / 2, 1 / 1.3)} aria-label="Zoom out">
           −
         </button>
-        <button type="button" onClick={() => setView({ x: 0, y: 0, k: 1 })}>
-          Reset
+        <button
+          type="button"
+          onClick={() => {
+            target.current = fitView();
+            kick();
+          }}
+        >
+          Fit
         </button>
-        {!still && (
-          <button
-            type="button"
-            onClick={() => {
-              for (const b of bodies.current.values()) {
-                if (b.fixed) continue;
-                b.vx += (Math.random() - 0.5) * 14;
-                b.vy += (Math.random() - 0.5) * 14;
-              }
-              reheat(0.6);
-            }}
-          >
-            Shake
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            for (const b of bodies.current.values()) {
+              if (b.fixed) continue;
+              b.vx += (Math.random() - 0.5) * 16;
+              b.vy += (Math.random() - 0.5) * 16;
+            }
+            fitted.current = false;
+            reheat(0.5);
+          }}
+        >
+          Shake
+        </button>
       </div>
       <svg
         ref={svg}
         className="ngl-svg"
-        viewBox={`0 0 ${size} ${size}`}
+        viewBox={`0 0 ${W} ${H}`}
         onPointerDown={onBackgroundDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={() => !drag.current && setHot(null)}
         role="img"
-        aria-label={`Live graph of ${plural(nodes.length, "account", "accounts")} and ${plural(edges.length, "payment link", "payment links")}. Drag to move, scroll to zoom.`}
+        aria-label={`Live graph of ${plural(nodes.length, "account", "accounts")} and ${plural(edges.length, "payment link", "payment links")}. Drag a node to move it, scroll to zoom.`}
       >
         <defs>
           {(["payment", "related", "two-way", "create"] as const).map((k) => (
@@ -345,74 +442,83 @@ export function AgentGraphLive({ size, nodes, edges, creations }: Props) {
             </marker>
           ))}
         </defs>
-        <rect x={-size * 4} y={-size * 4} width={size * 9} height={size * 9} fill="transparent" />
-        <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+        <rect width={W} height={H} fill="transparent" />
+        <g ref={world}>
           {creations.map((c) => {
-            const s = seg(c.creator, c.account, 0);
+            const key = `c${c.creator}>${c.account}`;
             const on = !lit || (lit.has(c.creator) && lit.has(c.account));
             return (
-              <line key={`c${c.creator}>${c.account}`} {...s} className={`ng-create${on ? "" : " dim"}`} markerEnd="url(#ngl-create)" />
+              <line
+                key={key}
+                ref={(el) => {
+                  if (el) edgeEls.current.set(key, el);
+                  else edgeEls.current.delete(key);
+                }}
+                className={`ng-create${on ? "" : " dim"}`}
+                markerEnd="url(#ngl-create)"
+              />
             );
           })}
           {edges.map((e) => {
-            const on = !lit || (lit.has(e.payer) && lit.has(e.payee) && (e.payer === hover || e.payee === hover));
+            const key = `${e.payer}>${e.payee}`;
+            const on = !lit || e.payer === hover || e.payee === hover;
             return (
               <line
-                key={`${e.payer}>${e.payee}`}
-                {...seg(e.payer, e.payee, e.kind === "two-way" ? 2.5 : 0)}
+                key={key}
+                ref={(el) => {
+                  if (el) edgeEls.current.set(key, el);
+                  else edgeEls.current.delete(key);
+                }}
                 strokeWidth={on && hover ? e.width + 1 : e.width}
                 className={`ng-edge ${e.kind}${on ? "" : " dim"}`}
                 markerEnd={`url(#ngl-${e.kind})`}
               />
             );
           })}
+          {nodes.map((n) => (
+            <g
+              key={n.id}
+              ref={(el) => {
+                if (el) nodeEls.current.set(n.id, el);
+                else nodeEls.current.delete(n.id);
+              }}
+              className={`ng-node ${kindClass(n)}${!lit || lit.has(n.id) ? "" : " dim"}${hover === n.id ? " hot" : ""}`}
+              onPointerDown={(e) => onNodeDown(e, n.id)}
+              onPointerEnter={() => !drag.current && setHot(n.id)}
+              onPointerLeave={() => !drag.current && setHot(null)}
+            >
+              <circle r={n.r} />
+            </g>
+          ))}
           {nodes.map((n) => {
-            const p = pos(n.id);
-            const on = !lit || lit.has(n.id);
+            const shown = n.label || n.id === hover || (lit?.has(n.id) && n.kind !== "buyer");
             return (
-              <g
-                key={n.id}
-                className={`ng-node ${n.kind === "operator" ? "op" : n.kind}${on ? "" : " dim"}${hover === n.id ? " hot" : ""}`}
-                transform={`translate(${p.x} ${p.y})`}
-                onPointerDown={(e) => onNodeDown(e, n.id)}
-                onPointerEnter={() => setHover(n.id)}
-                onPointerLeave={() => setHover((h) => (h === n.id ? null : h))}
-                style={{ cursor: "grab" }}
-              >
-                <circle r={n.r} />
+              <g key={`l${n.id}`} className={`ng-node ${kindClass(n)}`} aria-hidden="true" style={{ opacity: shown ? 1 : 0 }}>
+                <text
+                  ref={(el) => {
+                    if (el) labelEls.current.set(n.id, el);
+                    else labelEls.current.delete(n.id);
+                  }}
+                >
+                  {n.kind === "operator" ? `CPA ${n.id}` : n.id}
+                </text>
               </g>
             );
           })}
-          {nodes
-            .filter((n) => n.label || n.id === hover || (lit?.has(n.id) && n.kind !== "buyer"))
-            .map((n) => {
-              const p = pos(n.id);
-              return (
-                <g key={`l${n.id}`} className={`ng-node ${n.kind === "operator" ? "op" : n.kind}`} aria-hidden="true">
-                  <text x={p.x + n.r + 4} y={p.y + 4} fontSize={12 / Math.sqrt(view.k)}>
-                    {n.kind === "operator" ? `CPA ${n.id}` : n.id}
-                  </text>
-                </g>
-              );
-            })}
         </g>
       </svg>
-      {hoverNode && hoverPos && (
-        <div
-          className="ngl-card"
-          style={{
-            left: `${((hoverPos.x * view.k + view.x) / size) * 100}%`,
-            top: `${((hoverPos.y * view.k + view.y) / size) * 100}%`,
-          }}
-        >
+      {hoverNode && (
+        <div ref={card} className="ngl-card">
           <span className="mono">{hoverNode.id}</span>
           <span>{ROLE[hoverNode.kind]}</span>
           {hoverNode.received > 0 && <span>Received {plural(hoverNode.received, "payment", "payments")}</span>}
           {hoverNode.made > 0 && <span>Made {plural(hoverNode.made, "payment", "payments")}</span>}
-          <span className="ngl-hint">Trades with {plural(neighbours.get(hoverNode.id)?.size ?? 0, "account", "accounts")} here · click to open</span>
+          <span className="ngl-hint">
+            Trades with {plural(neighbours.get(hoverNode.id)?.size ?? 0, "account", "accounts")} here · click to open
+          </span>
         </div>
       )}
-      <p className="ng-note">Drag a node to pull it around · scroll to zoom · drag the background to move · click a node to open it.</p>
+      <p className="ng-note">Drag a node to pull it · scroll to zoom · drag the background to pan · click a node to open it.</p>
     </div>
   );
 }
